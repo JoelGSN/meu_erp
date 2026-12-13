@@ -5,7 +5,7 @@
   - Compatibilidade: aceita API_ACESSO_TOKEN do .env como fallback tecnico.
 */
 import crypto from 'node:crypto';
-import { extrairTokenSessao, validarSessaoPorToken } from '../auth.js';
+import { extrairTokenSessao, validarSessaoPorToken } from '../auth/auth.js';
 import { obterConfigAcessoApiBancoInter } from '../config/bancoInterConfig.js';
 
 function tokensIguais(a, b) {

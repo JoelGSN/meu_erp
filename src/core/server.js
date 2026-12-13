@@ -29,22 +29,22 @@ import {
   sincronizarBancoInter,
   listarContasBancoInter,
   listarTransacoesBancoInter,
-} from './sync.js';
-import { atualizarItemBancoInterNaPluggy } from './atualizacao_pluggy/atualizarItemBancoInter.js';
+} from '../extrato/sync.js';
+import { atualizarItemBancoInterNaPluggy } from '../atualizacao_pluggy/atualizarItemBancoInter.js';
 import {
   BANCO_INTER_CONFIG,
   obterUrlLocal,
   obterConfigWebhookBancoInter,
-} from './config/bancoInterConfig.js';
+} from '../config/bancoInterConfig.js';
 import {
   validarAssinaturaWebhookBancoInter,
   processarEventoWebhookBancoInter,
   extrairNomeEventoWebhookBancoInter,
   listarEventosWebhookBancoInter,
   ehEventoWebhookSuportado,
-} from './bancoInterWebhook.js';
-import { obterCredenciaisPluggy } from './config/bancoInterConfig.js';
-import { autenticarSessao, exigirFlag } from './middleware/autenticarSessao.js';
+} from '../pix/bancoInterWebhook.js';
+import { obterCredenciaisPluggy } from '../config/bancoInterConfig.js';
+import { autenticarSessao, exigirFlag } from '../middleware/autenticarSessao.js';
 import {
   obterStatusCadastroProprietario,
   cadastrarProprietario,
@@ -61,19 +61,21 @@ import {
   limparAuditoriaAntiga,
   registrarAuditoria,
   encerrarTodasSessoes,
-} from './auth.js';
+} from '../auth/auth.js';
 import { get, run } from './db.js';
-import { listarConciliacao, obterResumoConciliacao, conciliarGrupo, desfazerConciliacaoGrupo } from './conciliacao.js';
+import { listarConciliacao, obterResumoConciliacao, conciliarGrupo, desfazerConciliacaoGrupo } from '../conciliacao/conciliacao.js';
 import {
   obterOuCriarRecebedorPixBancoInter,
   atualizarStatusCobrancaRecebimentoPixBancoInter,
   listarCobrancasRecebimentoPixBancoInter,
   gerarCobrancaRecebimentoPixComAtualizacaoInteligente,
-} from './bancoInterPix.js';
+  listarCobrancasParaValidacaoPix,
+  inutilizarCobrancaPix,
+} from '../pix/bancoInterPix.js';
 import {
   listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix,
   listarBancosCadastrados, criarBancoCadastrado, atualizarBancoCadastrado, removerBancoCadastrado, obterBancoCadastradoPorId,
-} from './cadastrosPixBancos.js';
+} from '../pix/cadastrosPixBancos.js';
 
 // Descobre diretório atual deste arquivo (src/)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -81,8 +83,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Cria a aplicação Express.
 const app = express();
 
-// Caminho da pasta do frontend (HTML/CSS/JS separados).
-const caminhoFrontend = path.join(__dirname, '..', 'frontend');
+// Caminho da pasta do frontend (estrutura modular).
+const caminhoFrontend = path.join(__dirname, '..', '..', 'frontend');
 const caminhoUploadsBancos = path.join(caminhoFrontend, 'uploads', 'bancos');
 fs.mkdirSync(caminhoUploadsBancos, { recursive: true });
 
@@ -188,7 +190,8 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Serve os arquivos estáticos do frontend (index.html, css, js).
+// Serve os arquivos estáticos do frontend (módulos + compartilhado + uploads).
+// Serve os arquivos estáticos do frontend (módulos + compartilhado + uploads).
 app.use('/uploads', express.static(path.join(caminhoFrontend, 'uploads'), {
   dotfiles: 'deny',
   index: false,
@@ -196,7 +199,29 @@ app.use('/uploads', express.static(path.join(caminhoFrontend, 'uploads'), {
     res.setHeader('X-Content-Type-Options', 'nosniff');
   },
 }));
-app.use(express.static(caminhoFrontend));
+app.use('/compartilhado', express.static(path.join(caminhoFrontend, 'compartilhado'), { dotfiles: 'deny', index: false }));
+app.use('/modulos', express.static(path.join(caminhoFrontend, 'modulos'), { dotfiles: 'deny', index: false }));
+
+// Mapeamento explícito das rotas públicas de HTML para frontend/modulos/*.
+const paginasHtml = {
+  '/': 'modulos/login/login.html',
+  '/login.html': 'modulos/login/login.html',
+  '/menu.html': 'modulos/menu/menu.html',
+  '/menu-financeiro.html': 'modulos/menu/menu-financeiro.html',
+  '/menu-contas-receber.html': 'modulos/menu/menu-contas-receber.html',
+  '/index.html': 'modulos/extrato/extrato.html',
+  '/extrato.html': 'modulos/extrato/extrato.html',
+  '/recebimento-pix.html': 'modulos/recebimento-pix/recebimento-pix.html',
+  '/cadastro.html': 'modulos/cadastro/cadastro.html',
+  '/conciliacao.html': 'modulos/conciliacao/conciliacao.html',
+  '/validacao-pix.html': 'modulos/validacao-pix/validacao-pix.html',
+  '/opcoes.html': 'modulos/opcoes/opcoes.html',
+};
+for (const [rotaPublica, arquivoRelativo] of Object.entries(paginasHtml)) {
+  app.get(rotaPublica, (_req, res) => {
+    res.sendFile(path.join(caminhoFrontend, arquivoRelativo));
+  });
+}
 
 /*
   ROTA: GET /health
@@ -562,6 +587,24 @@ app.post(BANCO_INTER_CONFIG.rotas.pixCobrancas, async (req, res, next) => {
   }
 });
 
+app.get('/api/pix/cobrancas/validacao', exigirFlag('flag_conciliacao'), async (req, res, next) => {
+  try {
+    const dataInicial = String(req.query?.dataInicial || '').trim() || null;
+    const dataFinal = String(req.query?.dataFinal || '').trim() || null;
+    const limite = req.query?.limite ?? req.query?.limit ?? 200;
+    const cobrancas = await listarCobrancasParaValidacaoPix({ limite, dataInicial, dataFinal });
+    res.json({ ok: true, cobrancas });
+  } catch (erro) { next(erro); }
+});
+
+app.post('/api/pix/cobrancas/:id/inutilizar', exigirFlag('flag_conciliacao'), async (req, res, next) => {
+  try {
+    const r = await inutilizarCobrancaPix(req.params.id);
+    await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'PIX_COBRANCA_INUTILIZADA', detalhe: 'Cobrança Pix inutilizada: ' + String(req.params.id || ''), ip: ipDoReq(req) });
+    res.json({ ok: true, ...r });
+  } catch (erro) { next(erro); }
+});
+
 app.get(BANCO_INTER_CONFIG.rotas.pixCobrancas, async (req, res, next) => {
   try {
     const limite = req.query?.limite ?? req.query?.limit ?? 20;
@@ -663,11 +706,15 @@ app.get(BANCO_INTER_CONFIG.rotas.conciliacaoResumo, exigirFlag('flag_conciliacao
   try { res.json({ ok: true, resumo: await obterResumoConciliacao() }); } catch (e) { next(e); }
 });
 app.get(BANCO_INTER_CONFIG.rotas.conciliacaoLancamentos, exigirFlag('flag_conciliacao'), async (req, res, next) => {
-  try { res.json({ ok: true, ...(await listarConciliacao({ limite: req.query?.limite || 200 })) }); } catch (e) { next(e); }
+  try {
+    const itemId = String(req.query?.itemId || '').trim();
+    const dataInicial = String(req.query?.dataInicial || '').trim() || null;
+    const dataFinal = String(req.query?.dataFinal || '').trim() || null;
+    res.json({ ok: true, ...(await listarConciliacao({ limite: req.query?.limite || 200, itemId: itemId || null, dataInicial, dataFinal })) });
+  } catch (e) { next(e); }
 });
 app.post(BANCO_INTER_CONFIG.rotas.conciliacaoConciliar, exigirFlag('flag_conciliacao'), async (req, res, next) => {
   try {
-    if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para conciliar.')) return;
     const r = await conciliarGrupo({ ...(req.body || {}), usuario: req.usuarioAutenticado });
     await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'CONCILIACAO_GRUPO', detalhe: `Grupo ${r.grupoNumero} conciliado (extrato=${r.totalExtrato} pix=${r.totalPix})`, ip: ipDoReq(req) });
     res.json({ ok: true, resultado: r });
@@ -675,7 +722,6 @@ app.post(BANCO_INTER_CONFIG.rotas.conciliacaoConciliar, exigirFlag('flag_concili
 });
 app.post(BANCO_INTER_CONFIG.rotas.conciliacaoDesfazer, exigirFlag('flag_conciliacao'), async (req, res, next) => {
   try {
-    if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para desfazer a conciliacao.')) return;
     const r = await desfazerConciliacaoGrupo(req.params.id);
     await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'CONCILIACAO_DESFEITA', detalhe: `Grupo ${req.params.id} desfeito`, ip: ipDoReq(req) });
     res.json({ ok: true, ...r });
@@ -750,7 +796,7 @@ app.use((erro, _req, res, _next) => {
   res.status(status).json(corpo);
 });
 
-// Inicializa o banco (cria tabelas se necessǭrio) antes de subir o servidor.
+// Inicializa o banco (cria tabelas se necessário) antes de subir o servidor.
 await initDb();
 
 // Limpeza opcional de arquivos antigos de bancos legados (se existirem).
@@ -760,7 +806,7 @@ for (const nomeArquivoLegado of ['database.sqlite', 'pluggy.sqlite']) {
     try {
       fs.unlinkSync(caminhoLegado);
     } catch {
-      // Se nǜo conseguir apagar, nǜo impede o servidor de iniciar.
+      // Se não conseguir apagar, não impede o servidor de iniciar.
     }
   }
 }
@@ -788,7 +834,7 @@ if (ehExecucaoDireta && !rodandoNaVercel) {
     console.log(`\nEncerrando servidor (${sinal})...`);
 
     const forcarSaida = setTimeout(() => {
-      console.error('Encerramento for?ado por timeout.');
+      console.error('Encerramento forçado por timeout.');
       process.exit(1);
     }, 5000);
     forcarSaida.unref?.();

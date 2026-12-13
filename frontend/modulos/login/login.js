@@ -1,23 +1,21 @@
-﻿/*
+/*
   Login/cadastro do proprietário (usuário único).
   - Não expõe token de API na UI.
   - Token de sessão salvo em sessionStorage.
 */
 const CHAVE_SESSAO = 'api_banco_sessao_token';
-let loginEmAndamento = false;
-let cadastroEmAndamento = false;
 
 function el(id) { return document.getElementById(id); }
 function setStatus(id, msg, erro) {
   const n = el(id);
   if (!n) return;
   n.textContent = msg || '';
-  n.style.color = erro  'var(--bad)' : 'var(--muted)';
+  n.style.color = erro ? 'var(--bad)' : 'var(--muted)';
 }
 
 function setPainelCadastroVisivel(visivel) {
   const painel = el('painelCadastro');
-  if (painel) painel.style.display = visivel  'block' : 'none';
+  if (painel) painel.style.display = visivel ? 'block' : 'none';
 }
 
 async function api(path, options = {}) {
@@ -32,7 +30,7 @@ async function carregarStatus() {
   try {
     const s = await api('/api/auth/status');
     if (s.sessaoValida) {
-      window.location.replace('/index.html');
+      window.location.replace('/menu.html');
       return;
     }
     if (!s.cadastroPermitido) {
@@ -48,52 +46,33 @@ async function carregarStatus() {
 }
 
 async function cadastrar() {
-  if (cadastroEmAndamento) return;
   const username = (el('cadUsuario').value || '').trim() || 'proprietario';
   const senha = el('cadSenha').value || '';
   const senha2 = el('cadSenha2').value || '';
   if (senha !== senha2) return setStatus('statusCadastro', 'As senhas não conferem.', true);
-  cadastroEmAndamento = true;
-  const btn = el('btnCadastrar');
-  if (btn) btn.disabled = true;
   setStatus('statusCadastro', 'Cadastrando...');
   try {
     await api('/api/auth/cadastro', { method: 'POST', body: JSON.stringify({ username, senha }) });
     setStatus('statusCadastro', 'Cadastro realizado. Agora faça login.');
     el('cadSenha').value = ''; el('cadSenha2').value = '';
+    el('btnCadastrar').disabled = true;
   } catch (e) {
     setStatus('statusCadastro', e.message, true);
-    if (btn) btn.disabled = false;
-  } finally {
-    cadastroEmAndamento = false;
   }
 }
 
 async function entrar() {
-  if (loginEmAndamento) return;
   const username = (el('loginUsuario').value || '').trim() || 'proprietario';
   const senha = el('loginSenha').value || '';
-  loginEmAndamento = true;
-  const btn = el('btnEntrar');
-  if (btn) btn.disabled = true;
   setStatus('statusLogin', 'Entrando...');
   try {
     const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, senha }) });
     sessionStorage.setItem(CHAVE_SESSAO, r.tokenSessao || '');
     el('loginSenha').value = '';
-    window.location.replace('/index.html');
+    window.location.replace('/menu.html');
   } catch (e) {
     setStatus('statusLogin', e.message, true);
-    if (btn) btn.disabled = false;
-  } finally {
-    loginEmAndamento = false;
   }
-}
-
-function aoPressionarEnterNoLogin(evento) {
-  if (evento.key !== 'Enter') return;
-  evento.preventDefault();
-  entrar();
 }
 
 const btnMostrarCadastro = el('btnMostrarCadastro');
@@ -104,8 +83,4 @@ const btnCadastrar = el('btnCadastrar');
 if (btnCadastrar) btnCadastrar.addEventListener('click', cadastrar);
 const btnEntrar = el('btnEntrar');
 if (btnEntrar) btnEntrar.addEventListener('click', entrar);
-const loginUsuario = el('loginUsuario');
-if (loginUsuario) loginUsuario.addEventListener('keydown', aoPressionarEnterNoLogin);
-const loginSenha = el('loginSenha');
-if (loginSenha) loginSenha.addEventListener('keydown', aoPressionarEnterNoLogin);
 carregarStatus();

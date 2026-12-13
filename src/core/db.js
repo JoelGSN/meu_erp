@@ -31,7 +31,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ehVercel = process.env.VERCEL === '1';
 const dbDir = ehVercel
   ? path.join('/tmp', 'api_banco_db')
-  : path.resolve(__dirname, '../database');
+  : path.resolve(__dirname, '../../database');
 
 // Caminho completo do arquivo do banco SQLite.
 const dbPath = path.join(dbDir, 'banco.sqlite');

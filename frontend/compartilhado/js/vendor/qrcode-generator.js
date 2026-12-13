@@ -1,4 +1,4 @@
-/**
+﻿/**
  * qrcode-generator (MIT) - vendored locally for offline QR rendering.
  * Source: https://github.com/kazuhikoarase/qrcode-generator
  * Copyright (c) 2009 Kazuhiko Arase
@@ -33,7 +33,7 @@
       _this.isDark=function(row,col){ if (row<0||_moduleCount<=row||col<0||_moduleCount<=col) throw new Error(row+','+col); return _modules[row][col]; };
       _this.getModuleCount=function(){ return _moduleCount; };
       _this.make=function(){ if (_typeNumber<1){ var typeNumber=1; for (;typeNumber<40;typeNumber++){ var rsBlocks=QRRSBlock.getRSBlocks(typeNumber,_errorCorrectionLevel); var buffer=qrBitBuffer(); for (var i=0;i<_dataList.length;i++){ var data=_dataList[i]; buffer.put(data.getMode(),4); buffer.put(data.getLength(),QRUtil.getLengthInBits(data.getMode(),typeNumber)); data.write(buffer);} var totalDataCount=0; for (var i2=0;i2<rsBlocks.length;i2++) totalDataCount+=rsBlocks[i2].dataCount; if (buffer.getLengthInBits()<=totalDataCount*8) break; } _typeNumber=typeNumber; } makeImpl(false,getBestMaskPattern()); };
-      _this.createSvgTag=function(opts){ opts=opts||{}; var cellSize=opts.cellSize||4; var margin=(opts.margin==null)?(cellSize*2):opts.margin; var size=_this.getModuleCount()*cellSize+margin*2; var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'"><rect width="100%" height="100%" fill="#ffffff"/><path d="'; for (var r=0;r<_this.getModuleCount();r++) for (var c=0;c<_this.getModuleCount();c++) if (_this.isDark(r,c)){ var x=margin+c*cellSize,y=margin+r*cellSize; svg+='M'+x+','+y+'h'+cellSize+'v'+cellSize+'h-'+cellSize+'z'; } svg+='" fill="#000000"/></svg>'; return svg; };
+      _this.createSvgTag=function(opts){ opts=opts||{}; var cellSize=opts.cellSize||4; var margin=opts.margin==null?cellSize*2:opts.margin; var size=_this.getModuleCount()*cellSize+margin*2; var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'"><rect width="100%" height="100%" fill="#ffffff"/><path d="'; for (var r=0;r<_this.getModuleCount();r++) for (var c=0;c<_this.getModuleCount();c++) if (_this.isDark(r,c)){ var x=margin+c*cellSize,y=margin+r*cellSize; svg+='M'+x+','+y+'h'+cellSize+'v'+cellSize+'h-'+cellSize+'z'; } svg+='" fill="#000000"/></svg>'; return svg; };
       return _this;
     };
     qrcode.stringToBytes=function(s){ var bytes=[]; for (var i=0;i<s.length;i++) bytes.push(s.charCodeAt(i)&0xff); return bytes; };
@@ -63,4 +63,4 @@
     return qrcode;
   }();
   if (typeof module==='object' && module.exports) module.exports=qrcodeFactory; else global.qrcode=qrcodeFactory;
-})(typeof self!=='undefined' ? self : this);
+})(typeof self!=='undefined'?self:this);

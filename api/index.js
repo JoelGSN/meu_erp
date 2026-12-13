@@ -1,2 +1,2 @@
-﻿import app from '../src/server.js';
+﻿import app from '../src/core/server.js';
 export default app;

@@ -6,8 +6,8 @@ const CHAVE_SESSAO = 'api_banco_sessao_token';
 const el = (id) => document.getElementById(id);
 
 function getSessaoToken() { return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
-function limparSessaoLocal() { sessionStorage.removeItem(CHAVE_SESSAO); }
-function setStatus(id, msg, erro) { const n = el(id); if (!n) return; n.textContent = msg || ''; n.style.color = erro  'var(--bad)' : 'var(--muted)'; }
+function limparSessaoLocal() { try { sessionStorage.removeItem(CHAVE_SESSAO); } catch(_){} try { localStorage.removeItem(CHAVE_SESSAO); } catch(_){} }
+function setStatus(id, msg, erro) { const n = el(id); if (!n) return; n.textContent = msg || ''; n.style.color = erro ? 'var(--bad)' : 'var(--muted)'; }
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -17,18 +17,9 @@ async function api(path, options = {}) {
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     if (resp.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
-    if (resp.status === 403) { const e = new Error(data.error || 'Acesso negado para este modulo.'); e.status = 403; throw e; }
     throw new Error(data.error || 'Erro na requisição.');
   }
   return data;
-}
-
-function temFlag(flag) { const u = window.__usuarioAutenticado; return !!u && (String(u.perfil) === 'PROPRIETARIO' || Number(u.flags.[flag]) === 1); }
-function aplicarPermissoesNaTela() {
-  if (!temFlag('flag_cadastros')) {
-    ['btnSalvarChavePix','btnCancelarEdicaoChave','btnSalvarBanco','btnCancelarEdicaoBanco','btnRemoverLogoBanco'].forEach(id => { const n = el(id); if (n) n.classList.add('oculto-por-permissao'); });
-    setStatus('statusBanco', 'Perfil sem permissao de cadastro: visualizacao/bloqueio aplicado.', true);
-  }
 }
 
 async function garantirAutenticacao() {
@@ -128,7 +119,7 @@ function renderChaves(chaves) {
     el('chavePixIdEdicao').value = c.id;
     el('pixApelido').value = c.apelido || '';
     el('pixTipo').value = c.tipo || 'EMAIL';
-    el('pixChave').value = (c.tipo === 'CPF')  '' : (c.chaveMascarada || '');
+    el('pixChave').value = (c.tipo === 'CPF') ? '' : (c.chaveMascarada || '');
     if (c.tipo === 'CPF') el('pixChave').placeholder = 'Deixe em branco para manter CPF atual';
     el('btnSalvarChavePix').textContent = 'Salvar alterações da chave';
     atualizarAjudaChave();
@@ -143,7 +134,7 @@ function renderChaves(chaves) {
       descricao: `Digite sua senha para remover a chave "${c.apelido}".`,
       textoConfirmar: 'Remover'
     });
-    if (!senha) { setStatus('statusChavePix', 'Remoção cancelada. A senha não foi informada.'); return; }
+    if (!senha) { setStatus('statusChavePix', 'Remocao cancelada. A senha nao foi informada.'); return; }
     try {
       await api(`/api/cadastros/chaves-pix/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify({ senhaConfirmacao: senha }) });
       setStatus('statusChavePix', 'Chave Pix removida.');
@@ -161,7 +152,7 @@ function renderBancos(bancos) {
     <tr>
       <td>
         <div style="display:flex;gap:8px;align-items:center">
-          ${b.logoUrl  `<img src="${b.logoUrl}" alt="Logo ${b.nomeBanco || 'banco'}" style="width:28px;height:28px;object-fit:contain;border-radius:6px;background:var(--cor-branco);padding:2px">` : `<span style="width:28px;height:28px;border-radius:6px;background:var(--cor-fundo-botao-secundario);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--cor-texto-secundario)">—</span>`}
+          ${b.logoUrl ? `<img src="${b.logoUrl}" alt="Logo ${b.nomeBanco || 'banco'}" style="width:28px;height:28px;object-fit:contain;border-radius:6px;background:var(--cor-branco);padding:2px">` : `<span style="width:28px;height:28px;border-radius:6px;background:var(--cor-fundo-botao-secundario);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--cor-texto-secundario)">—</span>`}
           <div>${b.nomeBanco || '-'}<div style="color:var(--muted);font-size:11px">${b.instituicaoNomePluggy || ''}</div></div>
         </div>
       </td>
@@ -207,7 +198,7 @@ function renderBancos(bancos) {
       descricao: `Digite sua senha para remover o banco "${b.nomeBanco}".`,
       textoConfirmar: 'Remover'
     });
-    if (!senha) { setStatus('statusBanco', 'Remoção cancelada. A senha não foi informada.'); return; }
+    if (!senha) { setStatus('statusBanco', 'Remocao cancelada. A senha nao foi informada.'); return; }
     try {
       await api(`/api/cadastros/bancos/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify({ senhaConfirmacao: senha }) });
       setStatus('statusBanco', 'Banco removido.');
@@ -229,17 +220,17 @@ async function salvarChavePix() {
   const id = el('chavePixIdEdicao').value.trim();
   const payload = { apelido: el('pixApelido').value, tipo: el('pixTipo').value, chave: el('pixChave').value };
   const senha = await window.pedirSenhaModal({
-    titulo: id  'Confirmar edicao de chave Pix' : 'Confirmar cadastro de chave Pix',
+    titulo: id ? 'Confirmar edicao de chave Pix' : 'Confirmar cadastro de chave Pix',
     descricao: 'Digite sua senha para confirmar esta acao.',
-    textoConfirmar: id  'Salvar alteracoes' : 'Cadastrar'
+    textoConfirmar: id ? 'Salvar alteracoes' : 'Cadastrar'
   });
-  if (!senha) { setStatus('statusChavePix', 'Ação cancelada. A senha não foi informada.'); return; }
-  setStatus('statusChavePix', id  'Validando senha e salvando alteracoes...' : 'Validando senha e cadastrando chave Pix...');
+  if (!senha) { setStatus('statusChavePix', 'Acao cancelada. A senha nao foi informada.'); return; }
+  setStatus('statusChavePix', id ? 'Validando senha e salvando alteracoes...' : 'Validando senha e cadastrando chave Pix...');
   try {
     const body = JSON.stringify({ ...payload, senhaConfirmacao: senha });
     if (id) await api(`/api/cadastros/chaves-pix/${encodeURIComponent(id)}`, { method: 'PUT', body });
     else await api('/api/cadastros/chaves-pix', { method: 'POST', body });
-    setStatus('statusChavePix', id  'Chave Pix atualizada com sucesso.' : 'Chave Pix cadastrada com sucesso.');
+    setStatus('statusChavePix', id ? 'Chave Pix atualizada com sucesso.' : 'Chave Pix cadastrada com sucesso.');
     limparFormChave();
     await carregarChaves();
   } catch (e) { setStatus('statusChavePix', e.message, true); }
@@ -276,12 +267,12 @@ async function salvarBanco() {
     cidadeRecebedor: el('bancoCidade').value || 'SAO PAULO',
   };
   const senha = await window.pedirSenhaModal({
-    titulo: id  'Confirmar edicao de banco' : 'Confirmar cadastro de banco',
+    titulo: id ? 'Confirmar edicao de banco' : 'Confirmar cadastro de banco',
     descricao: 'Digite sua senha para confirmar esta acao.',
-    textoConfirmar: id  'Salvar alteracoes' : 'Cadastrar'
+    textoConfirmar: id ? 'Salvar alteracoes' : 'Cadastrar'
   });
-  if (!senha) { setStatus('statusBanco', 'Ação cancelada. A senha não foi informada.'); return; }
-  setStatus('statusBanco', id  'Validando senha e resolvendo dados na Pluggy...' : 'Validando senha e resolvendo dados na Pluggy...');
+  if (!senha) { setStatus('statusBanco', 'Acao cancelada. A senha nao foi informada.'); return; }
+  setStatus('statusBanco', id ? 'Validando senha e resolvendo dados na Pluggy...' : 'Validando senha e resolvendo dados na Pluggy...');
   try {
     let logoUrl;
     if (logoArquivoSelecionado) logoUrl = await enviarLogoBanco(senha);
@@ -293,7 +284,7 @@ async function salvarBanco() {
     const body = JSON.stringify(bodyObj);
     if (id) await api(`/api/cadastros/bancos/${encodeURIComponent(id)}`, { method: 'PUT', body });
     else await api('/api/cadastros/bancos', { method: 'POST', body });
-    setStatus('statusBanco', id  'Banco atualizado com sucesso (resolucao automatica concluida).' : 'Banco cadastrado com sucesso (resolucao automatica concluida).');
+    setStatus('statusBanco', id ? 'Banco atualizado com sucesso (resolucao automatica concluida).' : 'Banco cadastrado com sucesso (resolucao automatica concluida).');
     limparFormBanco();
     await carregarBancos();
   } catch (e) { setStatus('statusBanco', e.message, true); }
@@ -307,7 +298,20 @@ async function hardRefreshSeguro() {
   const url = new URL(window.location.href); url.searchParams.set('_hr', Date.now().toString());
   window.location.replace(url.toString());
 }
-async function sair() { try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) {} limparSessaoLocal(); window.location.replace('/login.html'); }
+async function sair(evento) {
+  if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
+  const token = getSessaoToken();
+  try { sessionStorage.removeItem(CHAVE_SESSAO); localStorage.removeItem(CHAVE_SESSAO); } catch (_) {}
+  limparSessaoLocal();
+  try {
+    if (token) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 1500);
+      await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-session-token': token }, keepalive: true, signal: ctrl.signal }).catch(function () {}).finally(function () { clearTimeout(timer); });
+    }
+  } catch (_) {}
+  window.location.replace('/login.html');
+}
 
 function configurarEventos() {
   el('pixTipo').addEventListener('change', atualizarAjudaChave);
@@ -337,7 +341,7 @@ function configurarEventos() {
     atualizarPreviewLogoBanco('');
   });
   el('botaoHardRefresh').addEventListener('click', hardRefreshSeguro);
-  el('botaoSair').addEventListener('click', sair);
+  const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
 }
 
 (async function iniciar() {
@@ -345,8 +349,6 @@ function configurarEventos() {
   configurarEventos();
   const ok = await garantirAutenticacao();
   if (!ok) return;
-  if (window.__usuarioAutenticado) aplicarPermissoesNaTela();
-  else document.addEventListener('usuario-carregado', aplicarPermissoesNaTela, { once: true });
   atualizarAjudaChave();
   limparFormBanco();
   await Promise.all([carregarChaves(), carregarBancos()]);

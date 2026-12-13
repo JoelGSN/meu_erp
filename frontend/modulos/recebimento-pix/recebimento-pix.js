@@ -9,7 +9,7 @@
 
 const CHAVE_SESSAO = 'api_banco_sessao_token';
 const CHAVE_MSG_WHATS = 'api_banco_pix_msg_whatsapp';
-const MSG_PADRAO_WHATS = 'Ola! Segue a cobranca Pix.';
+const MSG_PADRAO_WHATS = 'Olá! Segue a cobrança Pix.';
 const formatadorMoedaBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const estadoPix = { cobrancas: [], filtroHistorico: 'todos', ultimaCobranca: null, bancosCadastrados: [] };
 
@@ -18,7 +18,7 @@ function formatarMoeda(v) { return formatadorMoedaBRL.format(Number(v || 0)); }
 function formatarDataHoraBR(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime())  String(iso) : d.toLocaleString('pt-BR');
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('pt-BR');
 }
 function statusConcluido(status) {
   const s = String(status || '').trim().toUpperCase();
@@ -26,7 +26,7 @@ function statusConcluido(status) {
 }
 
 function getSessaoToken() { return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
-function limparSessaoLocal() { sessionStorage.removeItem(CHAVE_SESSAO); }
+function limparSessaoLocal() { try { sessionStorage.removeItem(CHAVE_SESSAO); } catch(_){} try { localStorage.removeItem(CHAVE_SESSAO); } catch(_){} }
 
 async function chamarApi(caminho, opcoes = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opcoes.headers || {}) };
@@ -36,19 +36,9 @@ async function chamarApi(caminho, opcoes = {}) {
   const dados = await resposta.json().catch(() => ({}));
   if (!resposta.ok) {
     if (resposta.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
-    if (resposta.status === 403) { const e = new Error(dados.error || 'Acesso negado para este modulo.'); e.status = 403; throw e; }
     throw new Error(dados.error || 'Erro na requisição');
   }
   return dados;
-}
-
-function temFlag(flag) { const u = window.__usuarioAutenticado; return !!u && (String(u.perfil) === 'PROPRIETARIO' || Number(u.flags.[flag]) === 1); }
-function ocultarPorId(id){ const n=pegarElemento(id); if(n) n.classList.add('oculto-por-permissao'); }
-function aplicarPermissoesNaTela() {
-  if (!temFlag('flag_recebimento')) {
-    ['botaoCriarCobrancaPix','botaoFecharQr','botaoRegistrarRecebedorPix','botaoAlternarHistorico','btnBaixarQrWhats','btnCopiarQrWhats','btnCopiarMensagemWhats','btnEnviarWhats','btnCopiarCopiaColaUltimo','btnCopiarLinkUltimo'].forEach(ocultarPorId);
-    const st = pegarElemento('statusPix'); if (st) { st.style.color='var(--bad)'; st.textContent='Voce nao tem permissao para acoes de recebimento Pix neste perfil.'; }
-  }
 }
 
 async function copiarTextoComFeedback(texto, rotulo, statusEl) {
@@ -67,39 +57,37 @@ function pareceImagemQrCode(valor) {
   const t = String(valor || '').trim();
   if (!t) return false;
   if (t.startsWith('data:image/')) return true;
-  if (/^https:\/\//i.test(t) && /\.(png|jpg|jpeg|gif|svg|webp)(\|#|$)/i.test(t)) return true;
+  if (/^https?:\/\//i.test(t) && /\.(png|jpg|jpeg|gif|svg|webp)(\?|#|$)/i.test(t)) return true;
   return /^[A-Za-z0-9+/=\s]+$/.test(t) && t.replace(/\s+/g,'').length > 500 && !t.startsWith('000201');
 }
 
 function renderizarQrCodeVisual(cobranca) {
-  const copiaECola = String(cobranca.pixCopiaECola || '').trim();
-  const qrCodePix = String(cobranca.qrCodePix || '').trim();
-  const legado = Boolean(cobranca.legadoNaoOficial || cobranca.meioPagamentoOficial === 'LEGADO_NAO_OFICIAL');
+  const copiaECola = String(cobranca?.pixCopiaECola || '').trim();
+  const qrCodePix = String(cobranca?.qrCodePix || '').trim();
+  const legado = Boolean(cobranca?.legadoNaoOficial || cobranca?.meioPagamentoOficial === 'LEGADO_NAO_OFICIAL');
   if (legado) return '<div class="status" style="color:var(--warn)">QR Code local legado identificado. Não é cobrança oficial da Pluggy.</div>';
   const fonteQr = copiaECola || qrCodePix;
-  if (!fonteQr) return '<div class="status" style="color:var(--warn)">Pix copia e cola indisponível para gerar o QR Code.</div>';
+  if (!fonteQr) return '<div class="status" style="color:var(--warn)">Código Pix copia e cola não disponível para gerar o QR Code.</div>';
 
-  if (pareceImagemQrCode(fonteQr) && !String(fonteQr).trim().startsWith('000201')) {
-    const src = fonteQr.startsWith('data:image/') || /^https:\/\//i.test(fonteQr)  fonteQr : `data:image/png;base64,${fonteQr.replace(/\s+/g,'')}`;
+  if (pareceImagemQrCode(fonteQr) && !fonteQr.startsWith('000201')) {
+    const src = fonteQr.startsWith('data:image/') || /^https?:\/\//i.test(fonteQr) ? fonteQr : `data:image/png;base64,${fonteQr.replace(/\s+/g,'')}`;
     return `<div style="background:var(--cor-branco);padding:8px;border-radius:8px;display:inline-block"><img src="${src}" alt="QR Code Pix" style="width:220px;height:220px;object-fit:contain;display:block"></div>`;
   }
   try {
-    const fnQr = (typeof qrcode === 'function')  qrcode : (typeof window !== 'undefined' && typeof window.qrcode === 'function'  window.qrcode : null);
-    if (!fnQr) throw new Error('Biblioteca de QR Code não carregada.');
-    const qr = fnQr(0, 'M');
+    if (typeof qrcode !== 'function') throw new Error('Biblioteca de QR Code não carregada.');
+    const qr = qrcode(0, 'M');
     qr.addData(fonteQr);
     qr.make();
     return `<div style="background:var(--cor-branco);padding:8px;border-radius:8px;display:inline-block">${qr.createSvgTag({cellSize:4,margin:8,scalable:true})}</div>`;
-  } catch (e) {
-    console.error('Falha ao renderizar QR Code Pix:', e);
-    const motivo = (e && e.message)  String(e.message) : 'erro desconhecido';
-    const seguro = /secret|token|senha|password|key/i.test(motivo)  'falha interna' : motivo;
-    return `<div class="status" style="color:var(--bad)">Erro ao renderizar QR Code (${seguro}). Use o Pix copia e cola.</div>`;
+  } catch (erro) {
+    console.warn('Falha ao renderizar QR Code Pix.', erro && erro.message ? erro.message : erro);
+    return '<div class="status" style="color:var(--bad)">Não foi possível renderizar o QR Code. Use o código Pix copia e cola.</div>';
   }
 }
+
 function obterMensagemPadraoWhats() {
   const salvo = localStorage.getItem(CHAVE_MSG_WHATS);
-  return (salvo && salvo.trim())  salvo : MSG_PADRAO_WHATS;
+  return (salvo && salvo.trim()) ? salvo : MSG_PADRAO_WHATS;
 }
 
 function salvarMensagemPadraoWhats(valor) {
@@ -123,24 +111,24 @@ function telefoneWhatsValido(digitos) {
 
 function montarMensagemWhats() {
   const cobranca = estadoPix.ultimaCobranca;
-  const padrao = (pegarElemento('whatsMensagemPadrao').value || '').trim() || MSG_PADRAO_WHATS;
+  const padrao = (pegarElemento('whatsMensagemPadrao')?.value || '').trim() || MSG_PADRAO_WHATS;
   const linhas = [padrao, ''];
   if (cobranca) {
     if (cobranca.cobrarDe) linhas.push(`Cobrar de: ${cobranca.cobrarDe}`);
     if (cobranca.valor !== undefined && cobranca.valor !== null && cobranca.valor !== '') linhas.push(`Valor: ${formatarMoeda(cobranca.valor)}`);
-    const nome = String(cobranca.bancoUtilizado.nomeBanco || '').trim();
+    const nome = String(cobranca?.bancoUtilizado?.nomeBanco || '').trim();
     if (nome) linhas.push(`Recebedor/Banco: ${nome}`);
-    const chave = cobranca.chavePixUtilizada || {};
-    const chaveTxt = [chave.apelido, chave.tipo  `[${chave.tipo}]` : '', chave.chaveMascarada].filter(Boolean).join(' ').trim();
+    const chave = cobranca?.chavePixUtilizada || {};
+    const chaveTxt = [chave.apelido, chave.tipo ? `[${chave.tipo}]` : '', chave.chaveMascarada].filter(Boolean).join(' ').trim();
     if (chaveTxt) linhas.push(`Chave Pix: ${chaveTxt}`);
-    if (cobranca.descricao) linhas.push(`Descricao: ${cobranca.descricao}`);
+    if (cobranca.descricao) linhas.push(`Descrição: ${cobranca.descricao}`);
     const copia = String(cobranca.pixCopiaECola || '').trim();
     if (copia) { linhas.push('', 'Pix copia e cola:', copia); }
     const link = String(cobranca.linkPagamento || '').trim();
     if (link) { linhas.push('', `Link de pagamento: ${link}`); }
     linhas.push('', 'QR Code: anexo/imagem (baixe o QR Code na tela e anexe no WhatsApp).');
   } else {
-    linhas.push('Gere um QR Code Pix na tela para incluir os dados da cobranca.');
+    linhas.push('Gere um QR Code Pix na tela para incluir os dados da cobrança.');
   }
   return linhas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -214,7 +202,7 @@ async function baixarQrCodeWhats() {
   const status = pegarElemento('statusWhats');
   try {
     const blob = await obterQrCodePngBlob();
-    if (!blob) { if (status) { status.style.color='var(--bad)'; status.textContent='Nenhum QR Code visual disponivel para baixar. Gere o QR Code primeiro.'; } return; }
+    if (!blob) { if (status) { status.style.color='var(--bad)'; status.textContent='Nenhum QR Code visual disponível para baixar. Gere o QR Code primeiro.'; } return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -223,7 +211,7 @@ async function baixarQrCodeWhats() {
     URL.revokeObjectURL(url);
     if (status) { status.style.color='var(--muted)'; status.textContent='QR Code baixado. Anexe a imagem no WhatsApp antes de enviar.'; }
   } catch (_) {
-    if (status) { status.style.color='var(--bad)'; status.textContent='Nao foi possivel baixar o QR Code automaticamente.'; }
+    if (status) { status.style.color='var(--bad)'; status.textContent='Não foi possível baixar o QR Code automaticamente.'; }
   }
 }
 
@@ -233,27 +221,27 @@ async function copiarQrCodeWhats() {
     const blob = await obterQrCodePngBlob();
     if (!blob) { if (status) { status.style.color='var(--bad)'; status.textContent='Nenhum QR Code visual disponivel para copiar. Gere o QR Code primeiro.'; } return; }
     if (!navigator.clipboard || typeof ClipboardItem === 'undefined' || !navigator.clipboard.write) {
-      if (status) { status.style.color='var(--warn)'; status.textContent='Seu navegador nao permite copiar imagem automaticamente. Clique em "Baixar QR Code" e anexe no WhatsApp.'; }
+      if (status) { status.style.color='var(--warn)'; status.textContent='Seu navegador não permite copiar imagem automaticamente. Clique em "Baixar QR Code" e anexe no WhatsApp.'; }
       return;
     }
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    if (status) { status.style.color='var(--muted)'; status.textContent='QR Code copiado. No WhatsApp aberto (wa.me envia apenas texto), cole com Ctrl+V ou anexe a imagem na conversa.'; }
+    if (status) { status.style.color='var(--muted)'; status.textContent='QR Code copiado. No WhatsApp, cole com Ctrl+V ou anexe a imagem na conversa.'; }
   } catch (_) {
-    if (status) { status.style.color='var(--warn)'; status.textContent='Nao foi possivel copiar a imagem do QR Code. Use "Baixar QR Code" e anexe no WhatsApp.'; }
+    if (status) { status.style.color='var(--warn)'; status.textContent='Não foi possível copiar a imagem do QR Code. Use "Baixar QR Code" e anexe no WhatsApp.'; }
   }
 }
 
 function enviarWhatsApp() {
   const status = pegarElemento('statusWhats');
   const telEl = pegarElemento('whatsTelefone');
-  const digitos = normalizarTelefoneWhats(telEl.value || '');
-  if (!digitos) { if (status) { status.style.color='var(--bad)'; status.textContent='Informe o telefone do destinatario (com DDD).'; } telEl.focus(); return; }
-  if (!telefoneWhatsValido(digitos)) { if (status) { status.style.color='var(--bad)'; status.textContent='Telefone invalido. Use DDD + numero (ex.: 11999999999). DDI 55 sera aplicado automaticamente quando necessario.'; } telEl.focus(); return; }
+  const digitos = normalizarTelefoneWhats(telEl?.value || '');
+  if (!digitos) { if (status) { status.style.color='var(--bad)'; status.textContent='Informe o telefone do destinatário (com DDD).'; } telEl?.focus(); return; }
+  if (!telefoneWhatsValido(digitos)) { if (status) { status.style.color='var(--bad)'; status.textContent='Telefone inválido. Use DDD + número (ex.: 11999999999). O DDI 55 será aplicado automaticamente quando necessário.'; } telEl?.focus(); return; }
   const msg = montarMensagemWhats();
   atualizarPreviewWhats();
-  const url = `https://wa.me/${digitos}text=${encodeURIComponent(msg)}`;
+  const url = `https://wa.me/${digitos}?text=${encodeURIComponent(msg)}`;
   window.open(url, '_blank', 'noopener,noreferrer');
-  if (status) { status.style.color='var(--muted)'; status.textContent='WhatsApp aberto em nova aba. Se necessario, anexe o QR Code baixado.'; }
+  if (status) { status.style.color='var(--muted)'; status.textContent='WhatsApp aberto em nova aba. Se necessário, anexe o QR Code baixado.'; }
 }
 
 function limparQrCodeTela() {
@@ -281,14 +269,14 @@ function renderizarUltimoQrCode(cobranca) {
   const aviso = String(cobranca.avisoPagamento || '').trim();
   const legado = Boolean(cobranca.legadoNaoOficial || cobranca.meioPagamentoOficial === 'LEGADO_NAO_OFICIAL');
 
-  pegarElemento('ultimoQrMetaPix').innerHTML = `<strong>ID:</strong> ${cobranca.id || '-'} | <strong>Valor:</strong> ${formatarMoeda(cobranca.valor)} | <strong>Status:</strong> ${cobranca.status || '-'}${origem}<br><strong>Cobrar de:</strong> ${cobranca.cobrarDe || '-'}<br><strong>Criado:</strong> ${formatarDataHoraBR(cobranca.criadoEm)}${cobranca.concluidoEm  `<br><strong>Concluido:</strong> ${formatarDataHoraBR(cobranca.concluidoEm)}` : ''}`
+  pegarElemento('ultimoQrMetaPix').innerHTML = `<strong>ID:</strong> ${cobranca.id || '-'} | <strong>Valor:</strong> ${formatarMoeda(cobranca.valor)} | <strong>Status:</strong> ${cobranca.status || '-'}<br><strong>Descrição:</strong> ${cobranca.descricao || '-'}`;
   const banco = cobranca.bancoUtilizado || {};
   const chave = cobranca.chavePixUtilizada || {};
   const uso = pegarElemento('ultimoQrUsoCadastro');
   if (uso) {
-    const bancoTxt = banco.nomeBanco  `<strong>Banco:</strong> ${banco.nomeBanco}${banco.ispb  ` (ISPB ${banco.ispb})` : ''}` : '<strong>Banco:</strong> -';
+    const bancoTxt = banco.nomeBanco ? `<strong>Banco:</strong> ${banco.nomeBanco}${banco.ispb ? ` (ISPB ${banco.ispb})` : ''}` : '<strong>Banco:</strong> -';
     const chaveTxt = (chave.apelido || chave.tipo || chave.chaveMascarada)
-       `<strong>Chave Pix:</strong> ${chave.apelido || '-'} ${chave.tipo  `[${chave.tipo}]` : ''} ${chave.chaveMascarada  `- ${chave.chaveMascarada}` : ''}`
+      ? `<strong>Chave Pix:</strong> ${chave.apelido || '-'} ${chave.tipo ? `[${chave.tipo}]` : ''} ${chave.chaveMascarada ? `- ${chave.chaveMascarada}` : ''}`
       : '<strong>Chave Pix:</strong> -';
     uso.innerHTML = `${bancoTxt}<br>${chaveTxt}`;
   }
@@ -320,24 +308,25 @@ function renderizarUltimoQrCode(cobranca) {
 }
 
 function obterCobrancasFiltradas() {
-  const lista = Array.isArray(estadoPix.cobrancas)  estadoPix.cobrancas : [];
+  const lista = Array.isArray(estadoPix.cobrancas) ? estadoPix.cobrancas : [];
   if (estadoPix.filtroHistorico === 'nao_concluidos') return lista.filter(c => !statusConcluido(c.status) && !c.concluidoEm);
   if (estadoPix.filtroHistorico === 'finalizados') return lista.filter(c => statusConcluido(c.status) || c.concluidoEm);
   return lista;
 }
 
 function renderizarHistorico() {
-  const tbody = pegarElemento('tabelaHistoricoPix');
+  const tbody = pegarElemento('tabelaHistoricoPix') || pegarElemento('tabelaHistricoPix');
+  if (!tbody) return;
   const lista = obterCobrancasFiltradas();
   if (!lista.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Nenhum registro.</td></tr>'; return; }
-  tbody.innerHTML = lista.map(c => `<tr><td style="font-size:11px;word-break:break-all">${c.id || '-'}</td><td>${c.cobrarDe || '-'}</td><td>${formatarDataHoraBR(c.criadoEm)}</td><td>${c.status || '-'}</td><td>${formatarMoeda(c.valor)}</td><td>${c.concluidoEm  formatarDataHoraBR(c.concluidoEm) : '-'}</td></tr>`).join('');
+  tbody.innerHTML = lista.map(c => `<tr><td style="font-size:11px;word-break:break-all">${c.id || '-'}</td><td>${c.cobrarDe || '-'}</td><td>${formatarDataHoraBR(c.criadoEm)}</td><td>${c.status || '-'}</td><td>${formatarMoeda(c.valor)}</td><td>${c.concluidoEm ? formatarDataHoraBR(c.concluidoEm) : '-'}</td></tr>`).join('');
 }
 
 async function carregarCobrancasPix({ silencioso = false } = {}) {
   const status = pegarElemento('statusPix');
   try {
-    const r = await chamarApi('/api/pix/cobrancaslimite=20');
-    estadoPix.cobrancas = Array.isArray(r.cobrancas)  r.cobrancas : [];
+    const r = await chamarApi('/api/pix/cobrancas?limite=20');
+    estadoPix.cobrancas = Array.isArray(r.cobrancas) ? r.cobrancas : [];
     renderizarHistorico();
     return estadoPix.cobrancas;
   } catch (e) {
@@ -349,10 +338,10 @@ async function carregarCobrancasPix({ silencioso = false } = {}) {
 function atualizarLogoBancoTopo(banco) {
   const img = pegarElemento('logoBancoTopo');
   if (!img) return;
-  const logoUrl = banco && banco.logoUrl  String(banco.logoUrl) : '';
+  const logoUrl = banco && banco.logoUrl ? String(banco.logoUrl) : '';
   if (logoUrl) {
     img.src = logoUrl;
-    img.alt = banco.nomeBanco  `Logo ${banco.nomeBanco}` : 'Logo do banco';
+    img.alt = banco?.nomeBanco ? `Logo ${banco.nomeBanco}` : 'Logo do banco';
     img.classList.add('visivel');
   } else {
     img.removeAttribute('src');
@@ -363,7 +352,7 @@ function atualizarLogoBancoTopo(banco) {
 
 function atualizarLogoPeloSelectBanco() {
   const sel = pegarElemento('selectBancoQr');
-  const id = sel  String(sel.value || '') : '';
+  const id = sel ? String(sel.value || '') : '';
   const banco = estadoPix.bancosCadastrados.find(b => b.id === id) || null;
   atualizarLogoBancoTopo(banco);
 }
@@ -374,8 +363,8 @@ async function carregarCadastrosParaQr() {
       chamarApi('/api/cadastros/bancos'),
       chamarApi('/api/cadastros/chaves-pix'),
     ]);
-    const bancos = Array.isArray(rb.bancos)  rb.bancos : [];
-    const chaves = Array.isArray(rc.chaves)  rc.chaves : [];
+    const bancos = Array.isArray(rb.bancos) ? rb.bancos : [];
+    const chaves = Array.isArray(rc.chaves) ? rc.chaves : [];
     estadoPix.bancosCadastrados = bancos;
     const selB = pegarElemento('selectBancoQr');
     const selC = pegarElemento('selectChavePixQr');
@@ -384,7 +373,7 @@ async function carregarCadastrosParaQr() {
     atualizarLogoPeloSelectBanco();
     return { bancos, chaves };
   } catch (e) {
-    console.warn('Falha ao carregar cadastros para QR', e.message);
+    console.warn('Falha ao carregar cadastros para QR', e?.message);
     estadoPix.bancosCadastrados = [];
     atualizarLogoBancoTopo(null);
     return { bancos: [], chaves: [] };
@@ -395,22 +384,22 @@ async function criarCobrancaPix() {
   const status = pegarElemento('statusPix');
   const valor = Number(pegarElemento('pixValor').value);
   const descricao = (pegarElemento('pixDescricao').value || '').trim();
-  const cobrarDe = (pegarElemento('pixCobrarDe').value || '').trim();
-  const bancoId = (pegarElemento('selectBancoQr').value || '').trim();
-  const chavePixId = (pegarElemento('selectChavePixQr').value || '').trim();
+  const cobrarDe = (pegarElemento('pixCobrarDe')?.value || '').trim();
+  const bancoId = (pegarElemento('selectBancoQr')?.value || '').trim();
+  const chavePixId = (pegarElemento('selectChavePixQr')?.value || '').trim();
   if (!bancoId) { status.textContent = 'Selecione um banco cadastrado para gerar o QR Code.'; status.style.color='var(--bad)'; return; }
   if (!chavePixId) { status.textContent = 'Selecione uma chave Pix cadastrada para gerar o QR Code.'; status.style.color='var(--bad)'; return; }
-  if (!Number.isFinite(valor) || valor <= 0) { status.textContent = 'Informe um valor valido maior que zero.'; status.style.color='var(--bad)'; return; }
+  if (!Number.isFinite(valor) || valor <= 0) { status.textContent = 'Informe um valor válido maior que zero.'; status.style.color='var(--bad)'; return; }
 
   const senha = await window.pedirSenhaModal({
     titulo: 'Confirmar geracao de QR Code',
     descricao: 'Digite sua senha para gerar a cobranca Pix.',
     textoConfirmar: 'Gerar QR Code'
   });
-  if (!senha) { status.style.color='var(--muted)'; status.textContent = 'Geracao cancelada. A senha nao foi informada.'; return; }
+  if (!senha) { status.style.color='var(--muted)'; status.textContent = 'Geração cancelada. A senha não foi informada.'; return; }
 
   status.style.color='var(--muted)';
-  status.textContent = 'Confirmando senha e gerando cobranca...';
+  status.textContent = 'Confirmando senha e gerando cobrança...';
   try {
     const r = await chamarApi('/api/pix/cobrancas', {
       method: 'POST',
@@ -420,8 +409,7 @@ async function criarCobrancaPix() {
     renderizarUltimoQrCode(cobranca);
     await carregarCobrancasPix({ silencioso: true });
     if (cobranca.id) renderizarUltimoQrCode(cobranca);
-    const base = `Cobrança criada. Status: ${cobranca.status || '-'}.`;
-    status.textContent = cobranca.avisoPagamento  `${base} ${cobranca.avisoPagamento}` : base;
+    status.textContent = `Cobrança criada. Status: ${cobranca.status || '-'}${cobranca.avisoPagamento ? ' ' + cobranca.avisoPagamento : ''}`;
   } catch (e) {
     status.style.color='var(--bad)';
     status.textContent = `Erro ao gerar QR Code: ${e.message}`;
@@ -438,7 +426,7 @@ async function registrarOuObterRecebedorPix() {
 }
 
 function alternarHistorico() {
-  const p = pegarElemento('painelHistoricoPix');
+  const p = pegarElemento('painelHistoricoPix') || pegarElemento('painelHistricoPix');
   const abrir = p.style.display === 'none';
   if (abrir) { renderizarHistorico(); p.style.display = 'block'; }
   else p.style.display = 'none';
@@ -448,7 +436,7 @@ function definirFiltroHistorico(filtro) {
   estadoPix.filtroHistorico = filtro;
   renderizarHistorico();
   const mapa = { todos:'filtroHistoricoTodos', nao_concluidos:'filtroHistoricoNaoConcluidos', finalizados:'filtroHistoricoFinalizados' };
-  Object.entries(mapa).forEach(([k,id]) => { const n=pegarElemento(id); if(n) n.style.outline = k===filtro  '2px solid var(--accent)' : 'none'; });
+  Object.entries(mapa).forEach(([k,id]) => { const n=pegarElemento(id); if(n) n.style.outline = k===filtro ? '2px solid var(--accent)' : 'none'; });
 }
 
 async function hardRefreshSeguro() {
@@ -458,7 +446,7 @@ async function hardRefreshSeguro() {
   ['pixValor','pixDescricao','pixCobrarDe'].forEach(id => { const n=pegarElemento(id); if(n) n.value=''; });
   pegarElemento('statusPix').textContent = 'Limpando dados da tela...';
   pegarElemento('statusRecebedor').textContent = '';
-  pegarElemento('painelHistoricoPix').style.display = 'none';
+  const ph = pegarElemento('painelHistoricoPix') || pegarElemento('painelHistricoPix'); if (ph) ph.style.display = 'none';
   renderizarHistorico();
   try {
     if ('caches' in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
@@ -469,10 +457,19 @@ async function hardRefreshSeguro() {
   window.location.replace(url.toString());
 }
 
-async function sair() {
-  try { await chamarApi('/api/auth/logout', { method: 'POST' }); } catch (_) {}
+async function sair(evento) {
+  if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
+  const token = getSessaoToken();
+  try { sessionStorage.removeItem(CHAVE_SESSAO); localStorage.removeItem(CHAVE_SESSAO); } catch (_) {}
   limparSessaoLocal();
   limparQrCodeTela();
+  try {
+    if (token) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 1500);
+      await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-session-token': token }, keepalive: true, signal: ctrl.signal }).catch(function () {}).finally(function () { clearTimeout(timer); });
+    }
+  } catch (_) {}
   window.location.replace('/login.html');
 }
 
@@ -489,21 +486,22 @@ function configurarEventos() {
   pegarElemento('botaoCriarCobrancaPix').addEventListener('click', criarCobrancaPix);
   pegarElemento('botaoFecharQr').addEventListener('click', () => { limparQrCodeTela(); pegarElemento('statusPix').textContent = 'QR Code fechado e limpo.'; });
   pegarElemento('botaoRegistrarRecebedorPix').addEventListener('click', registrarOuObterRecebedorPix);
-  pegarElemento('botaoAlternarHistorico').addEventListener('click', alternarHistorico);
+  const btnHist = pegarElemento('botaoAlternarHistorico') || pegarElemento('botaoAlternarHistrico');
+  if (btnHist && !btnHist.__bound) { btnHist.__bound = true; btnHist.addEventListener('click', alternarHistorico); }
   pegarElemento('filtroHistoricoTodos').addEventListener('click', () => definirFiltroHistorico('todos'));
   pegarElemento('filtroHistoricoNaoConcluidos').addEventListener('click', () => definirFiltroHistorico('nao_concluidos'));
   pegarElemento('filtroHistoricoFinalizados').addEventListener('click', () => definirFiltroHistorico('finalizados'));
-  pegarElemento('btnCopiarCopiaColaUltimo').addEventListener('click', () => copiarTextoComFeedback(pegarElemento('areaUltimoQrPix').dataset.copia, 'Pix copia e cola', pegarElemento('statusPix')));
-  pegarElemento('btnCopiarLinkUltimo').addEventListener('click', () => copiarTextoComFeedback(pegarElemento('areaUltimoQrPix').dataset.link, 'Link', pegarElemento('statusPix')));
+  pegarElemento('btnCopiarCopiaColaUltimo').addEventListener('click', () => copiarTextoComFeedback(pegarElemento('areaUltimoQrPix')?.dataset?.copia, 'Pix copia e cola', pegarElemento('statusPix')));
+  pegarElemento('btnCopiarLinkUltimo').addEventListener('click', () => copiarTextoComFeedback(pegarElemento('areaUltimoQrPix')?.dataset?.link, 'Link', pegarElemento('statusPix')));
   pegarElemento('botaoHardRefresh').addEventListener('click', hardRefreshSeguro);
   const msgPadrao = pegarElemento('whatsMensagemPadrao');
   if (msgPadrao) msgPadrao.addEventListener('input', () => { salvarMensagemPadraoWhats(msgPadrao.value); atualizarPreviewWhats(); });
-  pegarElemento('btnCopiarMensagemWhats').addEventListener('click', () => copiarTextoComFeedback(montarMensagemWhats(), 'Mensagem WhatsApp', pegarElemento('statusWhats')));
-  pegarElemento('btnBaixarQrWhats').addEventListener('click', baixarQrCodeWhats);
-  pegarElemento('btnCopiarQrWhats').addEventListener('click', copiarQrCodeWhats);
-  pegarElemento('btnEnviarWhats').addEventListener('click', enviarWhatsApp);
-  pegarElemento('selectBancoQr').addEventListener('change', atualizarLogoPeloSelectBanco);
-  pegarElemento('botaoSair').addEventListener('click', sair);
+  pegarElemento('btnCopiarMensagemWhats')?.addEventListener('click', () => copiarTextoComFeedback(montarMensagemWhats(), 'Mensagem WhatsApp', pegarElemento('statusWhats')));
+  pegarElemento('btnBaixarQrWhats')?.addEventListener('click', baixarQrCodeWhats);
+  pegarElemento('btnCopiarQrWhats')?.addEventListener('click', copiarQrCodeWhats);
+  pegarElemento('btnEnviarWhats')?.addEventListener('click', enviarWhatsApp);
+  pegarElemento('selectBancoQr')?.addEventListener('change', atualizarLogoPeloSelectBanco);
+  const btnSair = pegarElemento('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
 }
 
 (async function iniciar() {
@@ -511,13 +509,11 @@ function configurarEventos() {
   configurarEventos();
   const ok = await garantirAutenticacao();
   if (!ok) return;
-  if (window.__usuarioAutenticado) aplicarPermissoesNaTela();
-  else document.addEventListener('usuario-carregado', aplicarPermissoesNaTela, { once: true });
   limparQrCodeTela();
   definirFiltroHistorico('todos');
   const msgPadrao = pegarElemento('whatsMensagemPadrao');
   if (msgPadrao) msgPadrao.value = obterMensagemPadraoWhats();
   atualizarPreviewWhats();
   await carregarCadastrosParaQr();
-  if (temFlag('flag_recebimento')) await carregarCobrancasPix({ silencioso: true });
+  await carregarCobrancasPix({ silencioso: true });
 })();

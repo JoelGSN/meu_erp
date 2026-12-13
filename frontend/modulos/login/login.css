@@ -1,2 +1,4 @@
 @import url('/compartilhado/css/base.css');
-.login-wrap { max-width: 520px; }
+.login-wrap { max-width: 460px; margin: 0 auto; padding-top: 40px; }
+.login-card { max-width: 460px; margin: 0 auto; }
+.login-card h1 { font-size: 26px; margin-bottom: 6px; }

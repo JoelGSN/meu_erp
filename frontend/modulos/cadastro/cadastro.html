@@ -1,17 +1,17 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>Banco Inter - Cadastro</title>
+  <title>Cadastro de contas</title>
   <link rel="stylesheet" href="/modulos/cadastro/cadastro.css" />
 </head>
 <body>
   <div class="wrap">
     <div class="topbar">
       <div>
-        <h1>Cadastro - Banco Inter</h1>
+        <h1>Cadastro de contas</h1>
         <p class="sub">Cadastre e edite Chaves Pix e Bancos/Contas. Tudo salvo no SQLite, sem precisar mexer no código.</p>
       </div>
       <div class="topbar-acoes">
@@ -21,13 +21,11 @@
     </div>
 
     <div class="nav-telas">
-      <a class="link-botao sec" href="/index.html">Extrato</a>
-      <a class="link-botao sec" href="/recebimento-pix.html">Recebimento Pix</a>
-      <a class="link-botao nav-ativo" href="/cadastro.html">Cadastro</a>
-      <a class="link-botao sec" href="/opcoes.html">Opções</a>
+      <a class="link-botao sec" href="/menu.html">Menu Iniciar</a>
+      <a class="link-botao sec" href="/menu-contas-receber.html">Contas a receber</a>
     </div>
 
-    <div class="grid cadastro-grid">
+    <div class="grid cadastro-layout" style="grid-template-columns:minmax(280px,0.9fr) minmax(0,1.1fr); gap:16px; align-items:start;">
       <div class="panel">
         <h3 style="margin:0 0 8px">Subdivisão 1 - Cadastro de Chave Pix</h3>
         <p class="sub" style="margin:0 0 8px">Cadastre, edite ou remova chaves Pix.</p>
@@ -56,7 +54,7 @@
 
         <hr style="border-color:var(--border);margin:16px 0">
         <h4 style="margin:0 0 8px">Chaves cadastradas</h4>
-        <div class="table-wrap" style="max-height:260px">
+        <div class="table-wrap" style="max-height:420px">
           <table>
             <thead><tr><th>Apelido</th><th>Tipo</th><th>Chave</th><th>Ações</th></tr></thead>
             <tbody id="tabelaChavesPix"><tr><td colspan="4" style="color:var(--muted)">Nenhuma chave cadastrada.</td></tr></tbody>
@@ -70,7 +68,7 @@
         <input type="hidden" id="bancoIdEdicao" />
 
         <label for="bancoNome">Nome do banco</label>
-        <input id="bancoNome" type="text" placeholder="Ex.: Banco Inter" />
+        <input id="bancoNome" type="text" placeholder="Ex.: Banco do Brasil" />
 
         <label for="bancoItemId">Item ID (Pluggy)</label>
         <input id="bancoItemId" type="text" placeholder="UUID do item/conexão Pluggy" />
@@ -126,7 +124,7 @@
 
         <hr style="border-color:var(--border);margin:16px 0">
         <h4 style="margin:0 0 8px">Bancos cadastrados</h4>
-        <div class="table-wrap" style="max-height:260px">
+        <div class="table-wrap" style="max-height:420px">
           <table>
             <thead><tr><th>Banco</th><th>Ag/Conta</th><th>Titular/Doc</th><th>ISPB/Item</th><th>Ações</th></tr></thead>
             <tbody id="tabelaBancos"><tr><td colspan="5" style="color:var(--muted)">Nenhum banco cadastrado.</td></tr></tbody>

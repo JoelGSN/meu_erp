@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Contas a receber</title>
+  <link rel="stylesheet" href="/modulos/menu/menu.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Contas a receber</h1>
+        <p class="sub">Selecione uma tela.</p>
+      </div>
+      <div class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu-financeiro.html">Financeiro</a>
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="menu-grid">
+        <div class="menu-card" data-menu-card="extrato">
+          <p>Consulta e sincronização de extrato.</p>
+          <a class="link-botao" href="/index.html" data-flag="flag_extrato">Extrato</a>
+        </div>
+        <div class="menu-card" data-menu-card="recebimento">
+          <p>Geração de cobranças Pix e histórico.</p>
+          <a class="link-botao" href="/recebimento-pix.html" data-flag="flag_recebimento">Recebimento</a>
+        </div>
+        <div class="menu-card" data-menu-card="cadastro">
+          <p>Chaves Pix e bancos/contas.</p>
+          <a class="link-botao" href="/cadastro.html" data-flag="flag_cadastros">Cadastro de contas</a>
+        </div>
+        <div class="menu-card" data-menu-card="conciliacao">
+          <p>Conferência de extrato e cobranças Pix.</p>
+          <a class="link-botao" href="/conciliacao.html" data-flag="flag_conciliacao">Conciliação</a>
+        </div>
+        <div class="menu-card" data-menu-card="validacao-pix">
+          <p>Validação e controle de cobranças Pix.</p>
+          <a class="link-botao" href="/validacao-pix.html" data-flag="flag_conciliacao">Validação de Pix</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+</body>
+</html>

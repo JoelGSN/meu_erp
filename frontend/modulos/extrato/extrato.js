@@ -25,7 +25,7 @@ function formatarMoeda(v) { return formatadorMoedaBRL.format(Number(v || 0)); }
 function formatarDataBR(iso) {
   if (!iso) return '';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime())  '' : d.toLocaleDateString('pt-BR');
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR');
 }
 function mascararDataBr(valor) {
   const d = String(valor || '').replace(/\D/g, '').slice(0, 8);
@@ -44,12 +44,12 @@ function dataBrParaIsoDate(valor) {
 function dataFiltroMs(valor, fimDoDia) {
   const iso = dataBrParaIsoDate(valor);
   if (!iso) return null;
-  const ms = new Date(`${iso}T${fimDoDia  '23:59:59.999' : '00:00:00.000'}`).getTime();
-  return Number.isNaN(ms)  null : ms;
+  const ms = new Date(`${iso}T${fimDoDia ? '23:59:59.999' : '00:00:00.000'}`).getTime();
+  return Number.isNaN(ms) ? null : ms;
 }
 
 function getSessaoToken() { return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
-function limparSessaoLocal() { sessionStorage.removeItem(CHAVE_SESSAO); }
+function limparSessaoLocal() { try { sessionStorage.removeItem(CHAVE_SESSAO); } catch(_){} try { localStorage.removeItem(CHAVE_SESSAO); } catch(_){} }
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -62,41 +62,23 @@ async function api(path, options = {}) {
       limparSessaoLocal();
       window.location.replace('/login.html');
     }
-    if (resp.status === 403) {
-      const e = new Error(data.error || 'Acesso negado para este modulo.');
-      e.status = 403; throw e;
-    }
     throw new Error(data.error || 'Erro na requisicao.');
   }
   return data;
-}
-
-function ocultar(elm) { if (elm) elm.classList.add('oculto-por-permissao'); }
-function temFlag(flag) { const u = window.__usuarioAutenticado; return !!u && (String(u.perfil) === 'PROPRIETARIO' || Number(u.flags.[flag]) === 1); }
-
-function aplicarPermissoesNaTela() {
-  if (!temFlag('flag_extrato')) {
-    ocultar(el('botaoSincronizarBanco')); ocultar(el('botaoConsultarExtrato')); ocultar(el('botaoLimparFiltros'));
-    setStatus('Voce nao tem permissao para consultar extrato neste perfil.', true);
-  }
-  // sem flag cadastros, nao tenta carregar bancos para evitar 403 desnecessario
-  if (!temFlag('flag_cadastros') && !temFlag('flag_extrato') && !temFlag('flag_recebimento')) {
-    setStatusBancos('Sem permissao para listar bancos cadastrados.', true);
-  }
 }
 
 function setStatus(msg, erro) {
   const n = el('statusConsulta');
   if (!n) return;
   n.textContent = msg || '';
-  n.style.color = erro  'var(--bad)' : 'var(--muted)';
+  n.style.color = erro ? 'var(--bad)' : 'var(--muted)';
 }
 
 function setStatusBancos(msg, erro) {
   const n = el('statusBancosCadastro');
   if (!n) return;
   n.textContent = msg || '';
-  n.style.color = erro  'var(--bad)' : 'var(--muted)';
+  n.style.color = erro ? 'var(--bad)' : 'var(--muted)';
 }
 
 function obterBancoSelecionado() {
@@ -106,10 +88,10 @@ function obterBancoSelecionado() {
 function atualizarLogoBancoTopo(banco) {
   const img = el('logoBancoTopo');
   if (!img) return;
-  const logoUrl = banco && banco.logoUrl  String(banco.logoUrl) : '';
+  const logoUrl = banco && banco.logoUrl ? String(banco.logoUrl) : '';
   if (logoUrl) {
     img.src = logoUrl;
-    img.alt = banco.nomeBanco  `Logo ${banco.nomeBanco}` : 'Logo do banco';
+    img.alt = banco?.nomeBanco ? `Logo ${banco.nomeBanco}` : 'Logo do banco';
     img.classList.add('visivel');
   } else {
     img.removeAttribute('src');
@@ -135,7 +117,7 @@ function ocultarSaldoEExtrato(mensagemContas, mensagemTabela) {
 function renderizarSeletorBancos() {
   const sel = el('filtroBanco');
   if (!sel) return;
-  const bancos = Array.isArray(estado.bancosCadastrados)  estado.bancosCadastrados : [];
+  const bancos = Array.isArray(estado.bancosCadastrados) ? estado.bancosCadastrados : [];
   if (bancos.length === 0) {
     sel.innerHTML = '<option value="">Nenhum banco cadastrado</option>';
     sel.disabled = true;
@@ -152,7 +134,7 @@ function renderizarSeletorBancos() {
   sel.disabled = false;
   sel.innerHTML = '<option value="">Selecione um banco...</option>' + bancos.map(b => {
     const nome = b.nomeBanco || 'Banco';
-    const ispb = b.ispb  ` (ISPB ${b.ispb})` : '';
+    const ispb = b.ispb ? ` (ISPB ${b.ispb})` : '';
     return `<option value="${b.id}">${nome}${ispb}</option>`;
   }).join('');
 
@@ -176,30 +158,24 @@ function renderizarSeletorBancos() {
   } else {
     const banco = obterBancoSelecionado();
     atualizarLogoBancoTopo(banco);
-    setStatusBancos(banco  `Banco selecionado: ${banco.nomeBanco || 'Banco'}.` : '');
+    setStatusBancos(banco ? `Banco selecionado: ${banco.nomeBanco || 'Banco'}.` : '');
   }
 }
 
 async function carregarBancosCadastrados() {
-  // lista de bancos pode ser necessária para extrato/recebimento; backend permite por flags
   try {
     const r = await api('/api/cadastros/bancos');
-    estado.bancosCadastrados = Array.isArray(r.bancos)  r.bancos : [];
+    estado.bancosCadastrados = Array.isArray(r.bancos) ? r.bancos : [];
     renderizarSeletorBancos();
   } catch (e) {
     estado.bancosCadastrados = [];
     renderizarSeletorBancos();
-    if (e.status === 403) {
-      setStatusBancos('Sem permissao para listar bancos cadastrados.', true);
-      ocultarSaldoEExtrato('Sem permissao para consultar extrato/bancos neste perfil.', 'Sem permissao para consultar extrato.');
-      return;
-    }
     setStatusBancos(`Erro ao carregar bancos cadastrados: ${e.message}`, true);
   }
 }
 
 function renderizarContas(contas) {
-  estado.contas = Array.isArray(contas)  contas : [];
+  estado.contas = Array.isArray(contas) ? contas : [];
   const sel = el('filtroConta');
   const atual = sel.value;
   sel.innerHTML = '<option value="">Todas</option>' + estado.contas.map(c => `<option value="${c.id}">${c.nome || c.id} (${c.tipo || ''})</option>`).join('');
@@ -211,23 +187,23 @@ function renderizarContas(contas) {
   }
 
   el('contasBancoInter').innerHTML = estado.contas.map(c => {
-    const cls = Number(c.saldo) >= 0  'pos' : 'neg';
-    const limD = c.limite_disponivel == null  '-' : formatarMoeda(c.limite_disponivel);
-    const limT = c.limite_total == null  '-' : formatarMoeda(c.limite_total);
-    return `<div class="card"><div class="name">${c.nome || 'Conta'}</div><div class="meta"><span class="pill">${c.tipo || ''}</span> ${c.subtipo || ''} ${c.numero  ' '+c.numero : ''}</div><div class="bal ${cls}">${formatarMoeda(c.saldo)}</div><div class="meta">Limite disp.: ${limD}  Total: ${limT}</div></div>`;
+    const cls = Number(c.saldo) >= 0 ? 'pos' : 'neg';
+    const limD = c.limite_disponivel == null ? '-' : formatarMoeda(c.limite_disponivel);
+    const limT = c.limite_total == null ? '-' : formatarMoeda(c.limite_total);
+    return `<div class="card"><div class="name">${c.nome || 'Conta'}</div><div class="meta"><span class="pill">${c.tipo || ''}</span> ${c.subtipo || ''} ${c.numero ? '? '+c.numero : ''}</div><div class="bal ${cls}">${formatarMoeda(c.saldo)}</div><div class="meta">Limite disp.: ${limD} ? Total: ${limT}</div></div>`;
   }).join('') || '<div class="status">Nenhuma conta encontrada para o banco selecionado.</div>';
 }
 
 function nomeConta(id) {
   const c = estado.contas.find(x => x.id === id);
-  return c  (c.nome || c.id) : id;
+  return c ? (c.nome || c.id) : id;
 }
 
 function renderizarTransacoes(lista) {
-  estado.transacoesFiltradas = Array.isArray(lista)  lista : [];
+  estado.transacoesFiltradas = Array.isArray(lista) ? lista : [];
   el('contadorTransacoes').textContent = `Exibindo ${estado.transacoesFiltradas.length} de ${estado.transacoesCarregadas.length} transacoes`;
   el('tabelaTransacoes').innerHTML = estado.transacoesFiltradas.map(t => {
-    const cls = Number(t.valor) >= 0  'pos' : 'neg';
+    const cls = Number(t.valor) >= 0 ? 'pos' : 'neg';
     return `<tr><td>${formatarDataBR(t.data)}</td><td>${nomeConta(t.account_id)}<div style="color:var(--muted);font-size:11px">${t.tipo_conta || ''}</div></td><td>${t.descricao || ''}</td><td>${t.categoria || ''}</td><td>${t.metodo_pagamento || ''}</td><td class="${cls}" style="font-weight:700;white-space:nowrap">${formatarMoeda(t.valor)}</td></tr>`;
   }).join('') || '<tr><td colspan="6" style="color:var(--muted)">Nenhuma transacao encontrada para os filtros.</td></tr>';
 }
@@ -262,13 +238,13 @@ async function sincronizarBancoSelecionado() {
   if (!banco) {
     ocultarSaldoEExtrato(
       estado.bancosCadastrados.length === 0
-         'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.'
+        ? 'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.'
         : 'Selecione um banco cadastrado para consultar saldo e extrato.',
       estado.bancosCadastrados.length === 0
-         'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.'
+        ? 'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.'
         : 'Selecione um banco para consultar o extrato.'
     );
-    return setStatus(estado.bancosCadastrados.length === 0  'Cadastre um banco para sincronizar.' : 'Selecione um banco antes de sincronizar.', true);
+    return setStatus(estado.bancosCadastrados.length === 0 ? 'Cadastre um banco para sincronizar.' : 'Selecione um banco antes de sincronizar.', true);
   }
   if (!itemId) return setStatus('Banco selecionado sem itemId de conexao. Revise o cadastro do banco.', true);
 
@@ -281,9 +257,9 @@ async function sincronizarBancoSelecionado() {
       method: 'POST',
       body: JSON.stringify({ itemId }),
     });
-    const contas = resumo.contas || {};
-    const trans = resumo.transacoes || {};
-    const avisos = Array.isArray(resumo.avisos)  resumo.avisos.filter(Boolean) : [];
+    const contas = resumo?.contas || {};
+    const trans = resumo?.transacoes || {};
+    const avisos = Array.isArray(resumo?.avisos) ? resumo.avisos.filter(Boolean) : [];
     const partes = [
       `Sincronizacao concluida para "${banco.nomeBanco || 'banco selecionado'}".`,
       `Contas: ${Number(contas.total || 0)} (novas ${Number(contas.inseridas || 0)}, atualizadas ${Number(contas.atualizadas || 0)}).`,
@@ -305,13 +281,13 @@ async function consultarExtratoComSenha() {
   if (!banco) {
     ocultarSaldoEExtrato(
       estado.bancosCadastrados.length === 0
-         'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.'
+        ? 'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.'
         : 'Selecione um banco cadastrado para consultar saldo e extrato.',
       estado.bancosCadastrados.length === 0
-         'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.'
+        ? 'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.'
         : 'Selecione um banco para consultar o extrato.'
     );
-    return setStatus(estado.bancosCadastrados.length === 0  'Cadastre um banco para consultar o extrato.' : 'Selecione um banco antes de consultar o extrato.', true);
+    return setStatus(estado.bancosCadastrados.length === 0 ? 'Cadastre um banco para consultar o extrato.' : 'Selecione um banco antes de consultar o extrato.', true);
   }
   if (!itemId) return setStatus('Banco selecionado sem itemId de conexao. Revise o cadastro do banco.', true);
 
@@ -327,13 +303,13 @@ async function consultarExtratoComSenha() {
   setStatus(`Validando senha e consultando dados do banco "${banco.nomeBanco || 'selecionado'}"...`);
   try {
     const headersSenha = { 'x-confirm-password': senha };
-    const qs = `itemId=${encodeURIComponent(itemId)}`;
+    const qs = `?itemId=${encodeURIComponent(itemId)}`;
     const [contas, transacoes] = await Promise.all([
       api(`/api/contas${qs}`, { headers: headersSenha }),
       api(`/api/transacoes${qs}`, { headers: headersSenha }),
     ]);
     estado.saldoVisivel = true;
-    estado.transacoesCarregadas = Array.isArray(transacoes)  transacoes : [];
+    estado.transacoesCarregadas = Array.isArray(transacoes) ? transacoes : [];
     renderizarContas(contas);
     aplicarFiltrosLocais();
     const msgBase = `Consulta realizada com sucesso para "${banco.nomeBanco || 'banco selecionado'}".`;
@@ -357,16 +333,16 @@ function limparFiltros() {
   ['filtroConta','filtroTipoConta','filtroCategoria','filtroDataDe','filtroDataAte'].forEach(id => { const n=el(id); if(n) n.value=''; });
   if (estado.saldoVisivel) aplicarFiltrosLocais();
   else ocultarSaldoEExtrato(
-    estado.bancoSelecionadoId  'Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".' : (estado.bancosCadastrados.length === 0  'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.' : 'Selecione um banco cadastrado para consultar saldo e extrato.'),
-    estado.bancoSelecionadoId  'Extrato oculto. Confirme sua senha para consultar.' : (estado.bancosCadastrados.length === 0  'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.' : 'Selecione um banco para consultar o extrato.')
+    estado.bancoSelecionadoId ? 'Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".' : (estado.bancosCadastrados.length === 0 ? 'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.' : 'Selecione um banco cadastrado para consultar saldo e extrato.'),
+    estado.bancoSelecionadoId ? 'Extrato oculto. Confirme sua senha para consultar.' : (estado.bancosCadastrados.length === 0 ? 'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.' : 'Selecione um banco para consultar o extrato.')
   );
 }
 
 function onTrocarBanco() {
-  estado.bancoSelecionadoId = String(el('filtroBanco').value || '');
+  estado.bancoSelecionadoId = String(el('filtroBanco')?.value || '');
   ocultarSaldoEExtrato(
-    estado.bancoSelecionadoId  'Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".' : (estado.bancosCadastrados.length === 0  'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.' : 'Selecione um banco cadastrado para consultar saldo e extrato.'),
-    estado.bancoSelecionadoId  'Extrato oculto. Confirme sua senha para consultar.' : (estado.bancosCadastrados.length === 0  'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.' : 'Selecione um banco para consultar o extrato.')
+    estado.bancoSelecionadoId ? 'Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".' : (estado.bancosCadastrados.length === 0 ? 'Nenhum banco cadastrado. Acesse a tela de Cadastro para cadastrar um banco.' : 'Selecione um banco cadastrado para consultar saldo e extrato.'),
+    estado.bancoSelecionadoId ? 'Extrato oculto. Confirme sua senha para consultar.' : (estado.bancosCadastrados.length === 0 ? 'Nenhum banco cadastrado. Cadastre um banco para consultar o extrato.' : 'Selecione um banco para consultar o extrato.')
   );
   const banco = obterBancoSelecionado();
   atualizarLogoBancoTopo(banco);
@@ -388,10 +364,19 @@ async function hardRefreshSeguro() {
   window.location.replace(url.toString());
 }
 
-async function sair() {
-  try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) {}
+async function sair(evento) {
+  if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
+  const token = getSessaoToken();
+  try { sessionStorage.removeItem(CHAVE_SESSAO); localStorage.removeItem(CHAVE_SESSAO); } catch (_) {}
   limparSessaoLocal();
   ocultarSaldoEExtrato();
+  try {
+    if (token) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 1500);
+      await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-session-token': token }, keepalive: true, signal: ctrl.signal }).catch(function () {}).finally(function () { clearTimeout(timer); });
+    }
+  } catch (_) {}
   window.location.replace('/login.html');
 }
 
@@ -413,7 +398,7 @@ function configurarEventos() {
   el('botaoConsultarExtrato').addEventListener('click', consultarExtratoComSenha);
   el('botaoLimparFiltros').addEventListener('click', limparFiltros);
   el('botaoHardRefresh').addEventListener('click', hardRefreshSeguro);
-  el('botaoSair').addEventListener('click', sair);
+  const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
   el('filtroBanco').addEventListener('change', onTrocarBanco);
   ['filtroDataDe','filtroDataAte'].forEach(id => el(id).addEventListener('input', e => { e.target.value = mascararDataBr(e.target.value); }));
 }
@@ -423,8 +408,6 @@ function configurarEventos() {
   configurarEventos();
   const ok = await garantirAutenticacao();
   if (!ok) return;
-  if (window.__usuarioAutenticado) aplicarPermissoesNaTela();
-  else document.addEventListener('usuario-carregado', aplicarPermissoesNaTela, { once: true });
   ocultarSaldoEExtrato();
   await carregarBancosCadastrados();
 })();

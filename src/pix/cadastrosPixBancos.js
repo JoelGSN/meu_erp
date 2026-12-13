@@ -4,7 +4,7 @@
   Segurança: nunca logar/retornar documento completo, senha, token ou segredo.
 */
 import crypto from 'node:crypto';
-import { all, get, run } from './db.js';
+import { all, get, run } from '../core/db.js';
 import { autenticarPluggyPagamentos } from './bancoInterPix.js';
 
 const PLUGGY_API_BASE = 'https://api.pluggy.ai';

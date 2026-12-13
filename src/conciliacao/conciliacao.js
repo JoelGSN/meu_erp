@@ -3,29 +3,60 @@
   Mantem a logica isolada do cadastro/geracao de QR.
 */
 import crypto from 'node:crypto';
-import { all, get, run } from './db.js';
+import { all, get, run } from '../core/db.js';
 
 function agoraIso() { return new Date().toISOString(); }
 
-export async function listarConciliacao({ limite = 200 } = {}) {
+function normalizarDataFiltro(valor, fimDoDia = false) {
+  const txt = String(valor || '').trim();
+  if (!txt) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(txt)) {
+    return txt + (fimDoDia ? 'T23:59:59.999' : 'T00:00:00.000');
+  }
+  const d = new Date(txt);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+export async function listarConciliacao({ limite = 200, itemId = null, dataInicial = null, dataFinal = null } = {}) {
   const lim = Math.min(Math.max(Number(limite) || 200, 1), 500);
+  const item = String(itemId || '').trim();
+  const dtIni = normalizarDataFiltro(dataInicial, false);
+  const dtFim = normalizarDataFiltro(dataFinal, true);
+
+  const whereT = [];
+  const paramsT = [];
+  if (item) { whereT.push('c.item_id = ?'); paramsT.push(item); }
+  if (dtIni) { whereT.push("datetime(t.data) >= datetime(?)"); paramsT.push(dtIni); }
+  if (dtFim) { whereT.push("datetime(t.data) <= datetime(?)"); paramsT.push(dtFim); }
+  const whereTSql = whereT.length ? ('WHERE ' + whereT.join(' AND ')) : '';
 
   const transacoes = await all(`
     SELECT t.id, t.account_id, t.tipo_conta, t.data, t.descricao, t.valor, t.categoria, t.metodo_pagamento,
-           c.nome as conta_nome
+           c.nome as conta_nome, c.item_id as conta_item_id,
+           b.nome_banco as banco_cadastrado_nome
     FROM transacoes t
     LEFT JOIN contas c ON c.id = t.account_id
+    LEFT JOIN bancos_cadastrados b ON b.item_id = c.item_id
+    ${whereTSql}
     ORDER BY datetime(t.data) DESC
     LIMIT ?
-  `, [lim]);
+  `, [...paramsT, lim]);
+
+  const whereC = ["COALESCE(UPPER(status),'') <> 'INUTILIZADA'"];
+  const paramsC = [];
+  if (dtIni) { whereC.push("datetime(criado_em) >= datetime(?)"); paramsC.push(dtIni); }
+  if (dtFim) { whereC.push("datetime(criado_em) <= datetime(?)"); paramsC.push(dtFim); }
+  const whereCSql = 'WHERE ' + whereC.join(' AND ');
 
   const cobrancas = await all(`
     SELECT id, valor, descricao, cobrar_de, status, criado_em, atualizado_em, concluido_em,
            status_confirmacao_financeira, banco_nome, chave_pix_apelido, chave_pix_tipo, origem_meio_pagamento
     FROM cobrancas_pix
+    ${whereCSql}
     ORDER BY datetime(criado_em) DESC
     LIMIT ?
-  `, [lim]);
+  `, [...paramsC, lim]);
 
   const vinculos = await all(`
     SELECT ci.id, ci.conciliacao_id, ci.lado, ci.referencia_id, ci.valor, ci.criado_em,
@@ -50,6 +81,7 @@ export async function listarConciliacao({ limite = 200 } = {}) {
     id: t.id,
     data: t.data,
     conta: t.conta_nome || t.account_id,
+    bancoNome: t.banco_cadastrado_nome || t.conta_nome || null,
     tipoConta: t.tipo_conta,
     descricao: t.descricao,
     categoria: t.categoria,

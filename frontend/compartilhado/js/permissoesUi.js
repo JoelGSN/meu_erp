@@ -18,7 +18,7 @@
   function temFlag(usuario, flag) {
     if (!usuario) return false;
     if (String(usuario.perfil) === 'PROPRIETARIO') return true;
-    return Number(usuario.flags.[flag]) === 1;
+    return Number(usuario.flags?.[flag]) === 1;
   }
 
   function ocultar(el) {

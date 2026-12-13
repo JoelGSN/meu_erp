@@ -28,7 +28,7 @@ import {
 import {
   normalizarIdContaBancoInter,
   ehUuidValido,
-} from '../pluggy.js';
+} from '../extrato/pluggy.js';
 
 // Guarda o cliente Pluggy em cache para não criar toda hora.
 let clientePluggyAtualizacao;

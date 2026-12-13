@@ -6,7 +6,7 @@
 */
 
 import crypto from 'node:crypto';
-import { all, get, run } from './db.js';
+import { all, get, run } from '../core/db.js';
 import { atualizarStatusCobrancaRecebimentoPixBancoInter } from './bancoInterPix.js';
 
 function obterChaveSecreta(secret, { permitirWhsecBase64 = true } = {}) {

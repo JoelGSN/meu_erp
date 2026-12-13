@@ -13,11 +13,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { all, get, run } from './db.js';
+import { all, get, run } from '../core/db.js';
 import {
   obterConfigPixRecebedorBancoInter,
   obterCredenciaisPluggy,
-} from './config/bancoInterConfig.js';
+} from '../config/bancoInterConfig.js';
 
 const PLUGGY_API_BASE = 'https://api.pluggy.ai';
 const ENDPOINT_INSTITUICOES_RECIPIENTS = '/payments/recipients/institutions';
@@ -26,7 +26,7 @@ const ENDPOINT_INSTITUICOES_RECIPIENTS = '/payments/recipients/institutions';
 let cacheTokenPluggy = { apiKey: '', expiresAt: 0, origem: '' };
 
 const __dirnamePix = path.dirname(fileURLToPath(import.meta.url));
-const CAMINHO_ENV_API_BANCO = path.resolve(__dirnamePix, '..', '.env');
+const CAMINHO_ENV_API_BANCO = path.resolve(__dirnamePix, '../..', '.env');
 
 // Cria erro com status HTTP seguro para o middleware de erro.
 function criarErroSeguro(mensagem, status = 400, detalhesPublicos) {
@@ -910,6 +910,7 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       SELECT id, recipient_id, valor, descricao, status, link_pagamento, qr_code_pix, pix_copia_e_cola, criado_em, atualizado_em, concluido_em, origem_meio_pagamento, payload_json,
              banco_id, banco_nome, chave_pix_id, chave_pix_apelido, chave_pix_tipo, chave_pix_identificacao, cobrar_de
       FROM cobrancas_pix
+      WHERE COALESCE(UPPER(status), '') <> 'INUTILIZADA'
       ORDER BY datetime(criado_em) DESC
       LIMIT ?
     `,
@@ -950,6 +951,80 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
       concluidoEm: linha.concluido_em || null,
     };
   });
+}
+
+function normalizarDataFiltroValidacao(valor, fimDoDia = false) {
+  const txt = String(valor || '').trim();
+  if (!txt) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(txt)) return txt + (fimDoDia ? 'T23:59:59.999' : 'T00:00:00.000');
+  const d = new Date(txt);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+export async function listarCobrancasParaValidacaoPix({ limite = 200, dataInicial = null, dataFinal = null } = {}) {
+  const lim = Math.min(Math.max(Number(limite) || 200, 1), 500);
+  const dtIni = normalizarDataFiltroValidacao(dataInicial, false);
+  const dtFim = normalizarDataFiltroValidacao(dataFinal, true);
+  const where = [];
+  const params = [];
+  if (dtIni) { where.push('datetime(criado_em) >= datetime(?)'); params.push(dtIni); }
+  if (dtFim) { where.push('datetime(criado_em) <= datetime(?)'); params.push(dtFim); }
+  const whereSql = where.length ? ('WHERE ' + where.join(' AND ')) : '';
+  const linhas = await all(`
+    SELECT id, valor, descricao, cobrar_de, status, criado_em, atualizado_em, concluido_em,
+           status_confirmacao_financeira, banco_nome, chave_pix_apelido, chave_pix_tipo, origem_meio_pagamento
+    FROM cobrancas_pix
+    ${whereSql}
+    ORDER BY datetime(criado_em) DESC
+    LIMIT ?
+  `, [...params, lim]);
+  const vinculos = await all(`
+    SELECT ci.referencia_id, c.grupo_numero
+    FROM conciliacao_itens ci
+    JOIN conciliacoes c ON c.id = ci.conciliacao_id
+    WHERE ci.lado = 'COBRANCA'
+  `);
+  const mapa = new Map();
+  for (const v of vinculos) {
+    if (!mapa.has(v.referencia_id)) mapa.set(v.referencia_id, []);
+    mapa.get(v.referencia_id).push(Number(v.grupo_numero));
+  }
+  return linhas.map((l) => {
+    const grupos = Array.from(new Set((mapa.get(l.id) || []).filter(Boolean))).sort((a,b)=>a-b);
+    const status = String(l.status || '').toUpperCase();
+    const inutilizada = status === 'INUTILIZADA';
+    return {
+      id: l.id,
+      valor: Number(l.valor || 0),
+      descricao: l.descricao || null,
+      cobrarDe: l.cobrar_de || null,
+      status: l.status || null,
+      criadoEm: l.criado_em || null,
+      atualizadoEm: l.atualizado_em || null,
+      concluidoEm: l.concluido_em || null,
+      statusConfirmacao: l.status_confirmacao_financeira || null,
+      bancoNome: l.banco_nome || null,
+      chaveApelido: l.chave_pix_apelido || null,
+      conciliada: grupos.length > 0,
+      gruposConciliacao: grupos,
+      inutilizada,
+      podeInutilizar: !inutilizada && grupos.length === 0,
+    };
+  });
+}
+
+export async function inutilizarCobrancaPix(idCobranca) {
+  const id = String(idCobranca || '').trim();
+  if (!id) { const e = new Error('Informe a cobrança Pix.'); e.status = 400; throw e; }
+  const row = await get('SELECT id, status FROM cobrancas_pix WHERE id = ? LIMIT 1', [id]);
+  if (!row) { const e = new Error('Cobrança Pix não encontrada.'); e.status = 404; throw e; }
+  const statusAtual = String(row.status || '').toUpperCase();
+  if (statusAtual === 'INUTILIZADA') { const e = new Error('Esta cobrança Pix já está inutilizada.'); e.status = 409; throw e; }
+  const vinc = await get(`SELECT ci.id, c.grupo_numero FROM conciliacao_itens ci JOIN conciliacoes c ON c.id = ci.conciliacao_id WHERE ci.lado = 'COBRANCA' AND ci.referencia_id = ? LIMIT 1`, [id]);
+  if (vinc) { const e = new Error('Não é possível inutilizar uma cobrança Pix já conciliada. Desfaça a conciliação antes.'); e.status = 409; throw e; }
+  await run('UPDATE cobrancas_pix SET status = ?, atualizado_em = ? WHERE id = ?', ['INUTILIZADA', new Date().toISOString(), id]);
+  return { ok: true, id, status: 'INUTILIZADA' };
 }
 
 /*

@@ -1,7 +1,7 @@
 const CHAVE_SESSAO = 'api_banco_sessao_token';
 function el(id){ return document.getElementById(id); }
 function getSessaoToken(){ return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
-function limparSessaoLocal(){ sessionStorage.removeItem(CHAVE_SESSAO); }
+function limparSessaoLocal(){ try { sessionStorage.removeItem(CHAVE_SESSAO); } catch(_){} try { localStorage.removeItem(CHAVE_SESSAO); } catch(_){} }
 function setStatus(id,msg,erro){ const n=el(id); if(!n) return; n.textContent=msg||''; n.style.color=erro ? 'var(--bad)' : 'var(--muted)'; }
 
 async function api(path, options={}){
@@ -12,8 +12,8 @@ async function api(path, options={}){
   const data = await resp.json().catch(()=>({}));
   if(!resp.ok){
     if(resp.status===401){ limparSessaoLocal(); window.location.replace('/login.html'); }
-    if(resp.status===403){ alert(data.error || 'Acesso negado para este modulo.'); window.location.replace('/index.html'); }
-    throw new Error(data.error || 'Erro na requisicao.');
+    if(resp.status===403){ alert(data.error || 'Acesso negado para este módulo.'); window.location.replace('/index.html'); }
+    throw new Error(data.error || 'Erro na requisição.');
   }
   return data;
 }
@@ -26,33 +26,34 @@ async function garantirAutenticacao(){
 
 function limparForm(){
   el('usuarioId').value=''; el('usuarioUsername').value=''; el('usuarioNome').value=''; el('usuarioPerfil').value='OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
-  ['flagExtrato','flagRecebimento','flagCadastros','flagOpcoes','flagConciliacao','usuarioAtivo'].forEach((id)=>{ const n=el(id); if(n) n.checked = (id==='usuarioAtivo'); });
-  ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagOpcoes','flagConciliacao','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; });
+  ['flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach((id)=>{ const n=el(id); if(n) n.checked = (id==='usuarioAtivo'); });
+  ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; });
 }
 
 async function carregarUsuarios(){
-  const r = await api('/api/opcoes/usuarios');
-  const usuarios = Array.isArray(r.usuarios)?r.usuarios:[];
   const tbody = el('tabelaUsuarios');
-  if(!usuarios.length){ tbody.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Nenhum usuario.</td></tr>'; return; }
-  tbody.innerHTML = usuarios.map(u=>{
-    const flags = `E:${u.flag_extrato?'1':'0'} R:${u.flag_recebimento?'1':'0'} C:${u.flag_cadastros?'1':'0'} O:${u.flag_opcoes?'1':'0'} K:${u.flag_conciliacao?'1':'0'}`;
-    const ativo = u.ativo ? 'Sim':'Nao';
-    const acoes = `<button class="sec btn-editar-usuario" data-id="${u.id}" type="button" style="width:auto;margin:0 4px 0 0;padding:4px 8px">Editar</button>` +
-      (String(u.perfil)==='PROPRIETARIO' ? '' : `<button class="sec btn-remover-usuario" data-id="${u.id}" type="button" style="width:auto;margin:0;padding:4px 8px">Remover</button>`);
-    return `<tr><td>${u.username}</td><td>${u.perfil}</td><td style="font-size:11px">${flags}</td><td>${ativo}</td><td>${acoes}</td></tr>`;
-  }).join('');
-  tbody.querySelectorAll('.btn-editar-usuario').forEach(btn=>btn.addEventListener('click', ()=> preencherForm(usuarios.find(x=>x.id===btn.dataset.id))));
-  tbody.querySelectorAll('.btn-remover-usuario').forEach(btn=>btn.addEventListener('click', ()=> removerUsuario(btn.dataset.id)));
+  try {
+    const r = await api('/api/opcoes/usuarios');
+    const usuarios = Array.isArray(r.usuarios) ? r.usuarios : [];
+    if(!usuarios.length){ tbody.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Nenhum usuário.</td></tr>'; return; }
+    tbody.innerHTML = usuarios.map(u=>{
+      const flags = `E:${u.flag_extrato ? '1' : '0'} R:${u.flag_recebimento ? '1' : '0'} C:${u.flag_cadastros ? '1' : '0'} K:${u.flag_conciliacao ? '1' : '0'} O:${u.flag_opcoes ? '1' : '0'}`;
+      const ativo = u.ativo ? 'Sim' : 'Não';
+      return `<tr><td>${u.username}</td><td>${u.perfil}</td><td style="font-size:11px">${flags}</td><td>${ativo}</td><td><button class="sec btn-editar-usuario" data-id="${u.id}" type="button" style="width:auto;margin:0;padding:4px 8px">Editar</button></td></tr>`;
+    }).join('');
+    tbody.querySelectorAll('.btn-editar-usuario').forEach(btn=>btn.addEventListener('click', ()=> preencherForm(usuarios.find(x=>x.id===btn.dataset.id))));
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--bad)">Erro ao carregar usuários.</td></tr>';
+    setStatus('statusUsuario', e.message, true);
+  }
 }
 
 function preencherForm(u){
   if(!u) return;
   el('usuarioId').value=u.id; el('usuarioUsername').value=u.username||''; el('usuarioNome').value=u.nome_exibicao||''; el('usuarioPerfil').value=u.perfil||'OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
-  el('flagExtrato').checked=!!u.flag_extrato; el('flagRecebimento').checked=!!u.flag_recebimento; el('flagCadastros').checked=!!u.flag_cadastros; el('flagOpcoes').checked=!!u.flag_opcoes; el('flagConciliacao').checked=!!u.flag_conciliacao; el('usuarioAtivo').checked=!!u.ativo;
-  const dono = String(u.perfil)==='PROPRIETARIO';
-  ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagOpcoes','flagConciliacao','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=dono; });
-  setStatus('statusUsuario', dono ? 'Proprietario: edicao limitada (sem rebaixar/desativar).' : 'Editando usuario.');
+  el('flagExtrato').checked=!!u.flag_extrato; el('flagRecebimento').checked=!!u.flag_recebimento; el('flagCadastros').checked=!!u.flag_cadastros; if(el('flagConciliacao')) el('flagConciliacao').checked=!!u.flag_conciliacao; el('flagOpcoes').checked=!!u.flag_opcoes; el('usuarioAtivo').checked=!!u.ativo;
+  if(String(u.perfil)==='PROPRIETARIO'){ ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=true; }); setStatus('statusUsuario','Proprietário: edição limitada nesta etapa (sem rebaixar/desativar).'); }
+  else { ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; }); setStatus('statusUsuario','Editando usuário.'); }
 }
 
 async function carregarConfiguracoes(){
@@ -70,16 +71,16 @@ async function salvarConfiguracaoPix(){
   const ativo = !!(el('flagPluggyPixAtivo') && el('flagPluggyPixAtivo').checked);
   let senhaMov = null;
   if (typeof window.pedirSenhaModal === 'function') {
-    senhaMov = await window.pedirSenhaModal({ titulo:'Confirmar configuracao', descricao:'Digite sua senha para alterar a configuracao de criacao Pix (Pluggy/offline).', textoConfirmar:'Confirmar' });
+    senhaMov = await window.pedirSenhaModal({ titulo:'Confirmar configuração', descricao:'Digite sua senha para alterar a configuração de criação de Pix (Pluggy/offline).', textoConfirmar:'Confirmar' });
   } else {
-    senhaMov = window.prompt('Digite sua senha para confirmar a acao:');
+    senhaMov = window.prompt('Digite sua senha para confirmar a ação:');
   }
-  if(!senhaMov) return setStatus('statusWebhook','Acao cancelada.');
+  if(!senhaMov) return setStatus('statusWebhook','Ação cancelada.');
   try {
-    const r = await api('/api/opcoes/configuracoes', { method:'POST', body: JSON.stringify({ pixPluggyAtivo: ativo ? 1 : 0, senhaConfirmacao: senhaMov }) });
+    const r = await api('/api/opcoes/configuracoes', { method:'POST', body: JSON.stringify({ pixPluggyAtivo: ativo, senhaConfirmacao: senhaMov }) });
     const salvoAtivo = !!(r && r.configuracoes && r.configuracoes.pixPluggyAtivo);
     const cb = el('flagPluggyPixAtivo'); if (cb) cb.checked = salvoAtivo;
-    setStatus('statusWebhook', salvoAtivo ? 'Modo Pluggy ligado para criacao de cobranca Pix.' : 'Modo offline/local ligado (QR Code e copia e cola gerados localmente).');
+    setStatus('statusWebhook', salvoAtivo ? 'Criação de Pix via Pluggy ativada.' : 'Criação de Pix em modo offline/local ativada.');
     await carregarAuditoria();
   } catch (e) {
     setStatus('statusWebhook', e.message, true);
@@ -87,11 +88,16 @@ async function salvarConfiguracaoPix(){
 }
 
 async function carregarAuditoria(){
-  const r = await api('/api/opcoes/auditoria?limite=30');
-  const logs = Array.isArray(r.logs)?r.logs:[];
   const tbody = el('tabelaAuditoria');
-  if(!logs.length){ tbody.innerHTML='<tr><td colspan="4" style="color:var(--muted)">Sem registros.</td></tr>'; return; }
-  tbody.innerHTML = logs.map(l=>`<tr><td style="font-size:11px">${new Date(l.criado_em).toLocaleString('pt-BR')}</td><td>${l.username||'-'}</td><td>${l.acao}</td><td style="font-size:11px">${l.detalhe||''}</td></tr>`).join('');
+  try {
+    const r = await api('/api/opcoes/auditoria?limite=100');
+    const logs = Array.isArray(r.logs) ? r.logs : [];
+    if(!logs.length){ tbody.innerHTML='<tr><td colspan="4" style="color:var(--muted)">Sem registros.</td></tr>'; return; }
+    tbody.innerHTML = logs.map(l=>`<tr><td style="font-size:11px">${new Date(l.criado_em).toLocaleString('pt-BR')}</td><td>${l.username||'-'}</td><td>${l.acao}</td><td style="font-size:11px">${l.detalhe||''}</td></tr>`).join('');
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--bad)">Erro ao carregar auditoria.</td></tr>';
+    setStatus('statusSessoes', e.message, true);
+  }
 }
 
 async function salvarUsuario(){
@@ -103,47 +109,28 @@ async function salvarUsuario(){
     nomeExibicao: el('usuarioNome').value.trim(),
     perfil: el('usuarioPerfil').value,
     senha: senhaNova,
-    flag_extrato: el('flagExtrato').checked?1:0,
-    flag_recebimento: el('flagRecebimento').checked?1:0,
-    flag_cadastros: el('flagCadastros').checked?1:0,
-    flag_opcoes: el('flagOpcoes').checked?1:0,
-    flag_conciliacao: el('flagConciliacao').checked?1:0,
-    ativo: el('usuarioAtivo').checked?1:0,
+    flag_extrato: el('flagExtrato').checked ? 1 : 0,
+    flag_recebimento: el('flagRecebimento').checked ? 1 : 0,
+    flag_cadastros: el('flagCadastros').checked ? 1 : 0,
+    flag_conciliacao: el('flagConciliacao') && el('flagConciliacao').checked ? 1 : 0,
+    flag_opcoes: el('flagOpcoes').checked ? 1 : 0,
+    ativo: el('usuarioAtivo').checked ? 1 : 0,
   };
-  if(!payload.username) return setStatus('statusUsuario','Informe o usuario.',true);
-  if(!id && !payload.senha) return setStatus('statusUsuario','Informe a senha para novo usuario.',true);
-  if(payload.senha && payload.senha !== senhaNova2) return setStatus('statusUsuario','As senhas do usuario nao conferem.',true);
+  if(!payload.username) return setStatus('statusUsuario','Informe o usuário.',true);
+  if(!id && !payload.senha) return setStatus('statusUsuario','Informe a senha para o novo usuário.',true);
+  if(payload.senha && payload.senha !== senhaNova2) return setStatus('statusUsuario','As senhas do usuário não conferem.',true);
   let senhaMov = null;
   if (typeof window.pedirSenhaModal === 'function') {
-    senhaMov = await window.pedirSenhaModal({ titulo:'Confirmar acao', descricao:'Digite sua senha para salvar usuario/flags.', textoConfirmar:'Confirmar' });
+    senhaMov = await window.pedirSenhaModal({ titulo:'Confirmar ação', descricao:'Digite sua senha para salvar usuário/flags.', textoConfirmar:'Confirmar' });
   } else {
-    senhaMov = window.prompt('Digite sua senha para confirmar a acao:');
+    senhaMov = window.prompt('Digite sua senha para confirmar a ação:');
   }
-  if(!senhaMov) return setStatus('statusUsuario','Acao cancelada.');
+  if(!senhaMov) return setStatus('statusUsuario','Ação cancelada.');
   payload.senhaConfirmacao = senhaMov;
   try{
     if(id) await api(`/api/opcoes/usuarios/${encodeURIComponent(id)}`, { method:'PUT', body: JSON.stringify(payload) });
     else await api('/api/opcoes/usuarios', { method:'POST', body: JSON.stringify(payload) });
-    setStatus('statusUsuario','Usuario salvo com sucesso.');
-    limparForm();
-    await carregarUsuarios();
-    await carregarAuditoria();
-  }catch(e){ setStatus('statusUsuario', e.message, true); }
-}
-
-async function removerUsuario(id){
-  if(!id) return;
-  if(!window.confirm('Remover este usuario?')) return;
-  let senhaMov = null;
-  if (typeof window.pedirSenhaModal === 'function') {
-    senhaMov = await window.pedirSenhaModal({ titulo:'Confirmar remocao', descricao:'Digite sua senha para remover o usuario.', textoConfirmar:'Remover' });
-  } else {
-    senhaMov = window.prompt('Digite sua senha para confirmar a remocao:');
-  }
-  if(!senhaMov) return;
-  try{
-    await api(`/api/opcoes/usuarios/${encodeURIComponent(id)}`, { method:'DELETE', body: JSON.stringify({ senhaConfirmacao: senhaMov }) });
-    setStatus('statusUsuario','Usuario removido.');
+    setStatus('statusUsuario','Usuário salvo com sucesso.');
     limparForm();
     await carregarUsuarios();
     await carregarAuditoria();
@@ -151,31 +138,42 @@ async function removerUsuario(id){
 }
 
 async function encerrarTodas(){
-  const senhaMov = await window.pedirSenhaModal({ titulo:'Encerrar sessoes', descricao:'Confirme sua senha para encerrar todas as sessoes.', textoConfirmar:'Encerrar' });
+  const senhaMov = await window.pedirSenhaModal({ titulo:'Encerrar sessões', descricao:'Confirme sua senha para encerrar todas as sessões.', textoConfirmar:'Encerrar' });
   if(!senhaMov) return;
   try{
     await api('/api/opcoes/sessoes/encerrar-todas', { method:'POST', body: JSON.stringify({ senhaConfirmacao: senhaMov }) });
-    setStatus('statusSessoes','Sessoes encerradas. Faca login novamente.');
+    setStatus('statusSessoes','Sessões encerradas. Faça login novamente.');
     setTimeout(()=>{ limparSessaoLocal(); window.location.replace('/login.html'); }, 800);
   }catch(e){ setStatus('statusSessoes', e.message, true); }
 }
 
-async function sair(){ try{ await api('/api/auth/logout',{method:'POST'});}catch(_){} limparSessaoLocal(); window.location.replace('/login.html'); }
+async function sair(evento){
+  if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
+  const token = getSessaoToken();
+  try { sessionStorage.removeItem(CHAVE_SESSAO); localStorage.removeItem(CHAVE_SESSAO); } catch (_) {}
+  limparSessaoLocal();
+  try {
+    if (token) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 1500);
+      await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-session-token': token }, keepalive: true, signal: ctrl.signal }).catch(function () {}).finally(function () { clearTimeout(timer); });
+    }
+  } catch (_) {}
+  window.location.replace('/login.html');
+}
 async function hardRefresh(){ try{ if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(_){} const u=new URL(location.href); u.searchParams.set('_hr',Date.now().toString()); location.replace(u.toString()); }
 
 (async function init(){
   const ok = await garantirAutenticacao(); if(!ok) return;
   try {
-    await api('/api/opcoes/me');
+    await api('/api/opcoes/me'); // valida flag opcoes (403 redireciona)
   } catch(e){ setStatus('statusUsuario', e.message, true); return; }
   el('btnSalvarUsuario').addEventListener('click', salvarUsuario);
   el('btnLimparUsuario').addEventListener('click', ()=>{ limparForm(); setStatus('statusUsuario',''); });
   el('btnSalvarPluggyPix').addEventListener('click', salvarConfiguracaoPix);
   el('btnEncerrarTodasSessoes').addEventListener('click', encerrarTodas);
-  el('botaoSair').addEventListener('click', sair);
+  const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
   el('botaoHardRefresh').addEventListener('click', hardRefresh);
   limparForm();
-  await carregarUsuarios();
-  await carregarConfiguracoes();
-  await carregarAuditoria();
+  await Promise.all([carregarUsuarios(), carregarConfiguracoes(), carregarAuditoria()]);
 })();

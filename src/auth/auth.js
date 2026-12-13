@@ -6,7 +6,7 @@
   - Auditoria de acesso/acoes com retencao de ~5 dias.
 */
 import crypto from 'node:crypto';
-import { all, get, run } from './db.js';
+import { all, get, run } from '../core/db.js';
 
 const SESSAO_HORAS = 8;
 

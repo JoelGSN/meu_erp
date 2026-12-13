@@ -1,0 +1,196 @@
+const CHAVE_SESSAO = 'api_banco_sessao_token';
+function el(id){ return document.getElementById(id); }
+function token(){ return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
+function limparSessao(){ try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (_) {} try { localStorage.removeItem(CHAVE_SESSAO); } catch (_) {} }
+function setStatus(msg, erro){ const n=el('statusConciliaçãocao'); if(!n) return; n.textContent=msg||''; n.style.color=erro ? 'var(--bad)' : 'var(--muted)'; }
+function fmtMoeda(v){ return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(v||0)); }
+function fmtData(iso){ if(!iso) return '-'; const d=new Date(iso); return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('pt-BR'); }
+
+async function api(path, options={}){
+  const headers = { 'Content-Type':'application/json', ...(options.headers||{}) };
+  const t = token(); if (t) headers['x-session-token'] = t;
+  const resp = await fetch(path,{...options, headers});
+  const data = await resp.json().catch(()=>({}));
+  if(!resp.ok){
+    if(resp.status===401){ limparSessao(); window.location.replace('/login.html'); }
+    if(resp.status===403){ alert(data.error || 'Acesso negado para este módulo.'); window.location.replace('/menu.html'); }
+    throw new Error(data.error || 'Erro na requisiçãoção.');
+  }
+  return data;
+}
+
+function gruposLabel(vinculos){
+  const nums = Array.from(new Set((vinculos||[]).map(v=>Number(v.grupo)).filter(Boolean))).sort((a,b)=>a-b);
+  return nums.map(n=>'<span class="tag-grupo">'+n+'</span>').join('');
+}
+
+function renderExtrato(lista){
+  const tbody = el('tbodyExtrato');
+  if(!tbody) return;
+  if(!lista.length){ tbody.innerHTML='<tr><td colspan="6" style="color:var(--muted)">Sem lançamentos.</td></tr>'; return; }
+  tbody.innerHTML = lista.map(t=>{
+    const marcado = (t.conciliacoes||[]).length>0;
+    const desc = String(t.descricao||'-').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    const bancoNome = String(t.bancoNome || t.conta || '').trim();
+    const banco = (bancoNome ? bancoNome : 'Sem banco').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    return '<tr class="' + (marcado ? 'linha-conciliada' : '') + '">' +
+      '<td><input type="checkbox" class="ck-extrato" value="' + String(t.id) + '"></td>' +
+      '<td>' + (gruposLabel(t.conciliacoes) || '-') + '</td>' +
+      '<td style="font-size:11px">' + fmtData(t.data) + '</td>' +
+      '<td>' + banco + '</td>' +
+      '<td title="' + desc + '">' + desc + '</td>' +
+      '<td>' + fmtMoeda(t.valor) + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function renderPix(lista){
+  const tbody = el('tbodyPix');
+  if(!tbody) return;
+  if(!lista.length){ tbody.innerHTML='<tr><td colspan="6" style="color:var(--muted)">Sem cobranças.</td></tr>'; return; }
+  tbody.innerHTML = lista.map(c=>{
+    const marcado = (c.conciliacoes||[]).length>0;
+    const desc = String(c.descricao||'-').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    const cobrarDe = String(c.cobrarDe||'-').replace(/</g,'&lt;');
+    return '<tr class="' + (marcado ? 'linha-conciliada' : '') + '">' +
+      '<td><input type="checkbox" class="ck-pix" value="' + String(c.id) + '"></td>' +
+      '<td>' + (gruposLabel(c.conciliacoes) || '-') + '</td>' +
+      '<td>' + cobrarDe + '</td>' +
+      '<td title="' + desc + '">' + desc + '</td>' +
+      '<td>' + fmtMoeda(c.valor) + '</td>' +
+      '<td style="font-size:11px">' + String(c.status||'-') + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function coletarSelecionados(selector){
+  return Array.from(document.querySelectorAll(selector+':checked')).map(i=>i.value);
+}
+
+async function carregarBancosConciliaçãocao(){
+  const sel = el('filtroBancoConciliaçãocao');
+  if (!sel) return;
+  try {
+    const r = await api('/api/cadastros/bancos');
+    const bancos = Array.isArray(r.bancos) ? r.bancos : [];
+    if (!bancos.length) {
+      sel.innerHTML = '<option value="">Nenhum banco cadastrado</option>';
+      sel.disabled = true;
+      setStatus('Nenhum banco cadastrado. Cadastre um banco para carregar o extrato da conciliaçãoção.', true);
+      return;
+    }
+    const atual = sel.value;
+    sel.innerHTML = '<option value="">Todos os bancos</option>' + bancos.map(b => {
+      const nome = String(b.nomeBanco || 'Banco');
+      const ispb = b.ispb ? ' (ISPB ' + b.ispb + ')' : '';
+      return '<option value="' + String(b.id) + '" data-item-id="' + String(b.itemId || '') + '">' + nome + ispb + '</option>';
+    }).join('');
+    if (atual && bancos.some(b => b.id === atual)) sel.value = atual;
+  } catch (e) {
+    sel.innerHTML = '<option value="">Erro ao carregar bancos</option>';
+    setStatus('Erro ao carregar bancos: ' + e.message, true);
+  }
+}
+
+function obterItemIdBancoSelecionado(){
+  const sel = el('filtroBancoConciliaçãocao');
+  if (!sel) return '';
+  const opt = sel.options[sel.selectedIndex];
+  return opt ? String(opt.getAttribute('data-item-id') || '').trim() : '';
+}
+
+function obterFiltrosData(){
+  const di = (el('filtroDataInicialConciliaçãocao')?.value || '').trim();
+  const df = (el('filtroDataFinalConciliaçãocao')?.value || '').trim();
+  return { dataInicial: di, dataFinal: df };
+}
+
+async function carregar(){
+  setStatus('Carregando conciliaçãoção...');
+  const itemId = obterItemIdBancoSelecionado();
+  const { dataInicial, dataFinal } = obterFiltrosData();
+  const params = new URLSearchParams();
+  params.set('limite', '300');
+  if (itemId) params.set('itemId', itemId);
+  if (dataInicial) params.set('dataInicial', dataInicial);
+  if (dataFinal) params.set('dataFinal', dataFinal);
+  const r = await api('/api/conciliacao/lancamentos?' + params.toString());
+  renderExtrato(Array.isArray(r.extrato) ? r.extrato : []);
+  renderPix(Array.isArray(r.pix) ? r.pix : []);
+  const resumo = await api('/api/conciliacao/resumo');
+  const t = (resumo && resumo.resumo && resumo.resumo.totais) ? resumo.resumo.totais : {};
+  if (el('kpiCriados')) el('kpiCriados').textContent = String(t.pixCriados != null ? t.pixCriados : '-');
+  if (el('kpiConciliaçãodos')) el('kpiConciliaçãodos').textContent = String(t.pixConciliaçãodos != null ? t.pixConciliaçãodos : '-');
+  if (el('kpiPendentes')) el('kpiPendentes').textContent = String(t.pixPendentes != null ? t.pixPendentes : '-');
+  if (el('kpiCreditos')) el('kpiCreditos').textContent = String(t.creditosExtratoSemVinculo != null ? t.creditosExtratoSemVinculo : '-');
+  const difs = ((resumo && resumo.resumo && resumo.resumo.diferencasValor) || []);
+  const sem = ((resumo && resumo.resumo && resumo.resumo.semCorrespondencia) || []).length;
+  const pend = ((resumo && resumo.resumo && resumo.resumo.pendentes) || []).slice(0,5).map(p=> (p.cobrarDe||p.id) + ' (' + fmtMoeda(p.valor) + ')').join(', ');
+  const painel = el('painelDivergencias');
+  if (painel) painel.innerHTML =
+    '<div><strong>Diferenças de valor por grupo:</strong> ' + (difs.length ? difs.map(d=>'Grupo ' + d.grupo + ': extrato ' + fmtMoeda(d.totalExtrato) + ' x pix ' + fmtMoeda(d.totalPix) + ' (dif ' + fmtMoeda(d.diferenca) + ')').join(' | ') : 'nenhuma') + '</div>' +
+    '<div style="margin-top:6px"><strong>Pix sem correspondência no extrato:</strong> ' + sem + '</div>' +
+    '<div style="margin-top:6px"><strong>Pendentes (amostra):</strong> ' + (pend || 'nenhum') + '</div>';
+  setStatus('Conciliaçãoção atualizada.');
+}
+
+async function conciliar(){
+  const grupoNumero = Number(el('grupoNumero').value || 0);
+  const extratoIds = coletarSelecionados('.ck-extrato');
+  const cobrancaIds = coletarSelecionados('.ck-pix');
+  if(!grupoNumero || grupoNumero < 1) return setStatus('Informe um número de grupo válido (1, 2, 3...).', true);
+  if(!extratoIds.length && !cobrancaIds.length) return setStatus('Selecione ao menos uma linha do extrato ou de cobranças Pix.', true);
+  const ok = window.confirm('Conciliaçãor o grupo ' + grupoNumero + ' com os itens selecionados ?');
+  if(!ok) return setStatus('Ação cancelada.');
+  try{
+    await api('/api/conciliacao/conciliar', { method:'POST', body: JSON.stringify({ grupoNumero, extratoIds, cobrancaIds }) });
+    setStatus('Grupo ' + grupoNumero + ' conciliado com sucesso.');
+    await carregar();
+  }catch(e){ setStatus(e.message, true); }
+}
+
+async function desfazer(){
+  const grupo = Number(el('grupoDesfazer').value || 0);
+  if(!grupo || grupo < 1) return setStatus('Informe o grupo para desfazer.', true);
+  const ok = window.confirm('Desfazer a conciliaçãoção do grupo ' + grupo + ' ?');
+  if(!ok) return setStatus('Ação cancelada.');
+  try{
+    await api('/api/conciliacao/desfazer/' + encodeURIComponent(grupo), { method:'POST', body: JSON.stringify({}) });
+    setStatus('Grupo ' + grupo + ' desfeito.');
+    await carregar();
+  }catch(e){ setStatus(e.message, true); }
+}
+
+async function sair(evento){
+  if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
+  const t = token();
+  limparSessao();
+  try {
+    if (t) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 1500);
+      await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-session-token': t }, keepalive: true, signal: ctrl.signal }).catch(function () {}).finally(function () { clearTimeout(timer); });
+    }
+  } catch (_) {}
+  window.location.replace('/login.html');
+}
+async function hardRefresh(ev){
+  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+  try{ if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(_){}
+  const u=new URL(location.href); u.searchParams.set('_hr',Date.now().toString()); location.replace(u.toString());
+}
+
+(async function init(){
+  if(!token()){ window.location.replace('/login.html'); return; }
+  try { await api('/api/auth/status'); } catch { limparSessao(); window.location.replace('/login.html'); return; }
+  const btnConciliaçãor = el('btnConciliaçãor'); if (btnConciliaçãor) btnConciliaçãor.addEventListener('click', conciliar);
+  const btnAtualizar = el('btnAtualizarConciliaçãocao'); if (btnAtualizar) btnAtualizar.addEventListener('click', carregar);
+  const btnDesfazer = el('btnDesfazerConciliaçãocao'); if (btnDesfazer) btnDesfazer.addEventListener('click', desfazer);
+  const btnAplicar = el('btnAplicarFiltroConciliaçãocao'); if (btnAplicar) btnAplicar.addEventListener('click', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
+  const btnLimpar = el('btnLimparFiltroConciliaçãocao'); if (btnLimpar) btnLimpar.addEventListener('click', function(){ const di=el('filtroDataInicialConciliaçãocao'); const df=el('filtroDataFinalConciliaçãocao'); if(di) di.value=''; if(df) df.value=''; carregar().catch(function(e){ setStatus(e.message,true); }); });
+  const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
+  const btnHard = el('botaoHardRefresh'); if (btnHard && !btnHard.__hardRefreshBound) { btnHard.__hardRefreshBound = true; btnHard.addEventListener('click', hardRefresh); }
+  const selBanco = el('filtroBancoConciliaçãocao'); if (selBanco) selBanco.addEventListener('change', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
+  await carregarBancosConciliaçãocao();
+  try{ await carregar(); }catch(e){ setStatus(e.message,true); }
+})();

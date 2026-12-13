@@ -13,7 +13,7 @@
   - Não expor segredos. Só usar IDs e dados necessários.
 */
 
-import { run, get, all } from './db.js';
+import { run, get, all } from '../core/db.js';
 import {
   buscarContasBancoInterNoPluggy,
   buscarTodasTransacoesBancoInter,
@@ -24,7 +24,7 @@ import {
   BANCO_INTER_CONFIG,
   obterIdsContasBancoInter,
   validarCredenciaisPluggyParaSync,
-} from './config/bancoInterConfig.js';
+} from '../config/bancoInterConfig.js';
 
 function criarErroSyncBancoInter(mensagem, status = 400, detalhesPublicos = null) {
   const erro = new Error(mensagem);
