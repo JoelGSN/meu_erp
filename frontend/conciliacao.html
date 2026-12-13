@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Banco Inter - Conciliacao</title>
+  <link rel="stylesheet" href="/css/bancoInter.css" />
+  <style>
+    .conc-grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:start; }
+    .conc-col { min-width:0; }
+    .conc-toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+    .conc-toolbar input { max-width:140px; margin-top:0; }
+    .conc-toolbar button { width:auto; margin-top:0; }
+    .tag-grupo { display:inline-block; min-width:22px; padding:2px 6px; border-radius:999px; background:rgba(243,156,18,.18); color:var(--warn); font-size:11px; margin-right:4px; border:1px solid rgba(243,156,18,.35); }
+    .linha-conciliada { opacity:0.78; }
+    .painel-resumo { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap:10px; margin-top:10px; }
+    .kpi { border:1px solid var(--border); border-radius:10px; padding:10px; background:rgba(255,255,255,.02); }
+    .kpi .k { font-size:11px; color:var(--muted); }
+    .kpi .v { font-size:20px; font-weight:700; margin-top:4px; }
+    @media (max-width: 1100px){ .conc-grid,.painel-resumo { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Conciliacao - Extrato x Pix</h1>
+        <p class="sub">Compare extrato e cobrancas Pix lado a lado e marque conciliacoes com flags numericas (1, 2, 3...).</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="nav-telas">
+      <a class="link-botao sec" href="/index.html">Extrato</a>
+      <a class="link-botao sec" href="/recebimento-pix.html">Recebimento Pix</a>
+      <a class="link-botao sec" href="/cadastro.html">Cadastro</a>
+      <a class="link-botao sec" href="/opcoes.html" data-flag="flag_opcoes">Opcoes</a>
+      <a class="link-botao nav-ativo" href="/conciliacao.html">Conciliacao</a>
+    </div>
+
+    <div class="panel" style="margin-bottom:16px;">
+      <h3 style="margin:0 0 8px">Marcar conciliacao</h3>
+      <p class="sub" style="margin:0">Selecione 1 ou mais linhas em cada lado, informe o numero do grupo e clique em Conciliar. O mesmo grupo pode reunir 1 extrato com N cobrancas Pix (ou o inverso).</p>
+      <div class="conc-toolbar">
+        <label for="grupoNumero" style="margin:0">Grupo</label>
+        <input id="grupoNumero" type="number" min="1" step="1" value="1" />
+        <button id="btnConciliar" type="button">Conciliar selecionados</button>
+        <button id="btnAtualizarConciliacao" class="sec" type="button">Atualizar</button>
+        <input id="grupoDesfazer" type="number" min="1" step="1" placeholder="Grupo p/ desfazer" />
+        <button id="btnDesfazerConciliacao" class="sec" type="button">Desfazer grupo</button>
+      </div>
+      <div id="statusConciliacao" class="status"></div>
+    </div>
+
+    <div class="conc-grid">
+      <div class="panel conc-col">
+        <h3 style="margin:0 0 8px">Extrato</h3>
+        <div class="table-wrap" style="max-height:420px">
+          <table>
+            <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Descricao</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyExtrato"><tr><td colspan="5" style="color:var(--muted)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel conc-col">
+        <h3 style="margin:0 0 8px">Cobrancas Pix geradas</h3>
+        <div class="table-wrap" style="max-height:420px">
+          <table>
+            <thead><tr><th>Sel.</th><th>Grupo</th><th>Cobrar de</th><th>Descricao</th><th>Valor</th><th>Status</th></tr></thead>
+            <tbody id="tbodyPix"><tr><td colspan="6" style="color:var(--muted)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h3 style="margin:0 0 8px">Painel de inconsistencias</h3>
+      <div id="painelResumo" class="painel-resumo">
+        <div class="kpi"><div class="k">Pix criados</div><div class="v" id="kpiCriados">-</div></div>
+        <div class="kpi"><div class="k">Conciliados</div><div class="v" id="kpiConciliados">-</div></div>
+        <div class="kpi"><div class="k">Pendentes</div><div class="v" id="kpiPendentes">-</div></div>
+        <div class="kpi"><div class="k">Creditos extrato sem vinculo</div><div class="v" id="kpiCreditos">-</div></div>
+      </div>
+      <div id="painelDivergencias" class="sub" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <script src="/js/permissoesUi.js"></script>
+  <script src="/js/senhaModal.js"></script>
+  <script src="/js/conciliacao.js"></script>
+</body>
+</html>

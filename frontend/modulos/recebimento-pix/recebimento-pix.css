@@ -1,0 +1,2 @@
+@import url('/compartilhado/css/base.css');
+.recebimento-grid { display:grid; gap:16px; grid-template-columns:360px 1fr; }

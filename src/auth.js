@@ -1,0 +1,374 @@
+/*
+  ARQUIVO: src/auth.js
+  Autenticacao multiusuario com perfil PROPRIETARIO e flags por modulo.
+  - Senha nunca em texto puro (scrypt + salt).
+  - Sessao por token aleatorio (hash no banco).
+  - Auditoria de acesso/acoes com retencao de ~5 dias.
+*/
+import crypto from 'node:crypto';
+import { all, get, run } from './db.js';
+
+const SESSAO_HORAS = 8;
+
+function agoraIso() { return new Date().toISOString(); }
+function hashToken(token) { return crypto.createHash('sha256').update(String(token || ''), 'utf8').digest('hex'); }
+function timingSafeEqualTexto(a, b) {
+  const ba = Buffer.from(String(a || ''), 'utf8');
+  const bb = Buffer.from(String(b || ''), 'utf8');
+  if (ba.length !== bb.length) { const d = bb.length ? bb : Buffer.from([0]); crypto.timingSafeEqual(d,d); return false; }
+  return crypto.timingSafeEqual(ba, bb);
+}
+function normalizarUsername(username) { return String(username || '').trim().toLowerCase(); }
+function validarSenhaForte(senha) {
+  const s = String(senha || '');
+  if (s.length < 8) return 'A senha deve ter pelo menos 8 caracteres.';
+  if (s.length > 128) return 'Senha invalida.';
+  return null;
+}
+function criarHashSenha(senha) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(senha), salt, 64).toString('hex');
+  return { hash, salt };
+}
+function verificarSenha(senha, hashSalvo, saltSalvo) {
+  try {
+    const esperado = Buffer.from(String(hashSalvo || ''), 'hex');
+    const calculado = crypto.scryptSync(String(senha || ''), String(saltSalvo || ''), 64);
+    if (esperado.length !== calculado.length) return false;
+    return crypto.timingSafeEqual(esperado, calculado);
+  } catch { return false; }
+}
+function boolFlag(v, padrao = 0) {
+  if (v === true || v === 1 || v === '1' || v === 'on') return 1;
+  if (v === false || v === 0 || v === '0' || v === 'off') return 0;
+  return padrao;
+}
+function sanitizarUsuario(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    nomeExibicao: row.nome_exibicao || row.username,
+    perfil: row.perfil,
+    ativo: Number(row.ativo) === 1,
+    flags: {
+      flag_extrato: Number(row.flag_extrato) === 1,
+      flag_recebimento: Number(row.flag_recebimento) === 1,
+      flag_cadastros: Number(row.flag_cadastros) === 1,
+      flag_opcoes: Number(row.flag_opcoes) === 1,
+      flag_conciliacao: Number(row.flag_conciliacao) === 1,
+    },
+    criadoEm: row.criado_em,
+    atualizadoEm: row.atualizado_em,
+  };
+}
+
+export function usuarioTemFlag(usuario, flag) {
+  if (!usuario) return false;
+  if (String(usuario.perfil) === 'PROPRIETARIO') return true;
+  return Number(usuario[flag] ?? usuario?.flags?.[flag]) === 1;
+}
+
+async function garantirMigracaoLegado() {
+  const qtd = await get('SELECT COUNT(*) AS total FROM usuarios');
+  if (Number(qtd?.total || 0) > 0) return;
+  const legado = await get('SELECT * FROM usuarios_proprietario ORDER BY criado_em ASC LIMIT 1');
+  if (!legado) return;
+  const ts = agoraIso();
+  await run(`INSERT OR IGNORE INTO usuarios (id, username, nome_exibicao, perfil, password_hash, password_salt, ativo,
+      flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, criado_em, atualizado_em)
+      VALUES (?, ?, ?, 'PROPRIETARIO', ?, ?, 1, 1,1,1,1,1, ?, ?)`,
+    [legado.id, legado.username, legado.username, legado.password_hash, legado.password_salt, legado.criado_em || ts, legado.atualizado_em || ts]);
+}
+
+export async function registrarAuditoria({ usuarioId = null, username = null, acao, detalhe = null, ip = null }) {
+  try {
+    await run(`INSERT INTO logs_acesso (id, usuario_id, username, acao, detalhe, ip, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [crypto.randomUUID(), usuarioId, username, String(acao || 'ACAO').slice(0, 80), detalhe ? String(detalhe).slice(0, 500) : null, ip ? String(ip).slice(0, 80) : null, agoraIso()]);
+  } catch { /* auditoria nao pode quebrar fluxo principal */ }
+}
+
+export async function limparAuditoriaAntiga(dias = 5) {
+  try {
+    const limite = new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString();
+    await run('DELETE FROM logs_acesso WHERE criado_em < ?', [limite]);
+  } catch { /* noop */ }
+}
+
+export async function listarAuditoria({ limite = 100, usuarioId = null } = {}) {
+  await limparAuditoriaAntiga(5);
+  const lim = Math.min(Math.max(Number(limite) || 100, 1), 500);
+  if (usuarioId) {
+    return all('SELECT id, usuario_id, username, acao, detalhe, ip, criado_em FROM logs_acesso WHERE usuario_id = ? ORDER BY datetime(criado_em) DESC LIMIT ?', [usuarioId, lim]);
+  }
+  return all('SELECT id, usuario_id, username, acao, detalhe, ip, criado_em FROM logs_acesso ORDER BY datetime(criado_em) DESC LIMIT ?', [lim]);
+}
+
+async function obterUsuarioPorId(id) {
+  return get('SELECT * FROM usuarios WHERE id = ? LIMIT 1', [id]);
+}
+async function obterUsuarioPorUsername(username) {
+  return get('SELECT * FROM usuarios WHERE lower(username) = lower(?) LIMIT 1', [normalizarUsername(username)]);
+}
+
+export async function obterStatusCadastroProprietario() {
+  await garantirMigracaoLegado();
+  const dono = await get("SELECT id FROM usuarios WHERE perfil = 'PROPRIETARIO' LIMIT 1");
+  if (dono) return { cadastroPermitido: false, proprietarioCadastrado: true };
+  const legado = await get('SELECT id FROM usuarios_proprietario ORDER BY criado_em ASC LIMIT 1');
+  return { cadastroPermitido: !legado, proprietarioCadastrado: Boolean(legado) };
+}
+
+export async function cadastrarProprietario({ username, senha, nomeExibicao }) {
+  await garantirMigracaoLegado();
+  const existente = await get("SELECT id FROM usuarios WHERE perfil = 'PROPRIETARIO' LIMIT 1");
+  const legado = await get('SELECT id FROM usuarios_proprietario ORDER BY criado_em ASC LIMIT 1');
+  if (existente || legado) { const err = new Error('Cadastro bloqueado: o proprietario ja esta cadastrado.'); err.status = 403; throw err; }
+  const usernameNormalizado = normalizarUsername(username);
+  if (!usernameNormalizado) { const err = new Error('Informe um usuario.'); err.status = 400; throw err; }
+  const erroSenha = validarSenhaForte(senha);
+  if (erroSenha) { const err = new Error(erroSenha); err.status = 400; throw err; }
+  const { hash, salt } = criarHashSenha(senha);
+  const id = crypto.randomUUID();
+  const ts = agoraIso();
+  await run(`INSERT INTO usuarios (id, username, nome_exibicao, perfil, password_hash, password_salt, ativo,
+    flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, criado_em, atualizado_em)
+    VALUES (?, ?, ?, 'PROPRIETARIO', ?, ?, 1, 1,1,1,1,1, ?, ?)`,
+    [id, usernameNormalizado, String(nomeExibicao || usernameNormalizado).trim().slice(0, 80), hash, salt, ts, ts]);
+  // mantem compatibilidade com tabela legada
+  await run(`INSERT OR IGNORE INTO usuarios_proprietario (id, username, password_hash, password_salt, criado_em, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, ?)`, [id, usernameNormalizado, hash, salt, ts, ts]);
+  await registrarAuditoria({ usuarioId: id, username: usernameNormalizado, acao: 'CADASTRO_PROPRIETARIO', detalhe: 'Proprietario cadastrado' });
+  return { id, username: usernameNormalizado };
+}
+
+async function criarSessao(usuarioId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashToken(token);
+  const id = crypto.randomUUID();
+  const criadoEm = agoraIso();
+  const expiraEm = new Date(Date.now() + SESSAO_HORAS * 60 * 60 * 1000).toISOString();
+  await run(`INSERT INTO sessoes_autenticacao (id, usuario_id, token_hash, criado_em, expira_em, revogado_em)
+    VALUES (?, ?, ?, ?, ?, NULL)`, [id, usuarioId, tokenHash, criadoEm, expiraEm]);
+  return { token, expiraEm, sessaoId: id };
+}
+
+export async function loginProprietario({ username, senha, ip }) {
+  await garantirMigracaoLegado();
+  const usernameNormalizado = normalizarUsername(username);
+  let usuario = await obterUsuarioPorUsername(usernameNormalizado);
+  if (!usuario) {
+    // fallback legado
+    const dono = await get('SELECT * FROM usuarios_proprietario ORDER BY criado_em ASC LIMIT 1');
+    if (dono && timingSafeEqualTexto(usernameNormalizado, dono.username) && verificarSenha(senha, dono.password_hash, dono.password_salt)) {
+      // migra na hora
+      const ts = agoraIso();
+      await run(`INSERT OR IGNORE INTO usuarios (id, username, nome_exibicao, perfil, password_hash, password_salt, ativo, flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, criado_em, atualizado_em)
+        VALUES (?, ?, ?, 'PROPRIETARIO', ?, ?, 1,1,1,1,1,1, ?, ?)`, [dono.id, dono.username, dono.username, dono.password_hash, dono.password_salt, dono.criado_em || ts, dono.atualizado_em || ts]);
+      usuario = await obterUsuarioPorId(dono.id);
+    }
+  }
+  if (!usuario) {
+    await registrarAuditoria({ username: usernameNormalizado, acao: 'LOGIN_FALHA', detalhe: 'Usuario nao encontrado', ip });
+    const err = new Error('Credenciais invalidas.'); err.status = 401; throw err;
+  }
+  if (Number(usuario.ativo) !== 1) {
+    await registrarAuditoria({ usuarioId: usuario.id, username: usuario.username, acao: 'LOGIN_BLOQUEADO', detalhe: 'Usuario inativo', ip });
+    const err = new Error('Usuario inativo.'); err.status = 403; throw err;
+  }
+  if (!verificarSenha(senha, usuario.password_hash, usuario.password_salt)) {
+    await registrarAuditoria({ usuarioId: usuario.id, username: usuario.username, acao: 'LOGIN_FALHA', detalhe: 'Senha invalida', ip });
+    const err = new Error('Credenciais invalidas.'); err.status = 401; throw err;
+  }
+  const sessao = await criarSessao(usuario.id);
+  await registrarAuditoria({ usuarioId: usuario.id, username: usuario.username, acao: 'LOGIN_OK', detalhe: 'Login realizado', ip });
+  return { autenticado: true, usuario: sanitizarUsuario(usuario), tokenSessao: sessao.token, expiraEm: sessao.expiraEm };
+}
+
+export async function validarSessaoPorToken(tokenSessao) {
+  await garantirMigracaoLegado();
+  const token = String(tokenSessao || '').trim();
+  if (!token) return null;
+  const tokenHash = hashToken(token);
+  const sessao = await get(
+    `SELECT s.id, s.usuario_id, s.expira_em, s.revogado_em,
+            u.id as u_id, u.username, u.nome_exibicao, u.perfil, u.ativo,
+            u.flag_extrato, u.flag_recebimento, u.flag_cadastros, u.flag_opcoes, u.flag_conciliacao
+     FROM sessoes_autenticacao s
+     JOIN usuarios u ON u.id = s.usuario_id
+     WHERE s.token_hash = ?
+     LIMIT 1`,
+    [tokenHash]
+  );
+  if (sessao) {
+    if (sessao.revogado_em) return null;
+    if (new Date(sessao.expira_em).getTime() <= Date.now()) return null;
+    if (Number(sessao.ativo) !== 1) return null;
+    return {
+      sessaoId: sessao.id,
+      usuarioId: sessao.u_id,
+      username: sessao.username,
+      expiraEm: sessao.expira_em,
+      usuario: sanitizarUsuario({
+        id: sessao.u_id, username: sessao.username, nome_exibicao: sessao.nome_exibicao, perfil: sessao.perfil, ativo: sessao.ativo,
+        flag_extrato: sessao.flag_extrato, flag_recebimento: sessao.flag_recebimento, flag_cadastros: sessao.flag_cadastros,
+        flag_opcoes: sessao.flag_opcoes, flag_conciliacao: sessao.flag_conciliacao,
+      }),
+    };
+  }
+  // fallback legado (sessoes antigas vinculadas a usuarios_proprietario)
+  const sessaoLeg = await get(
+    `SELECT s.id, s.usuario_id, s.expira_em, s.revogado_em, u.username
+     FROM sessoes_autenticacao s
+     JOIN usuarios_proprietario u ON u.id = s.usuario_id
+     WHERE s.token_hash = ?
+     LIMIT 1`,
+    [tokenHash]
+  );
+  if (!sessaoLeg) return null;
+  if (sessaoLeg.revogado_em) return null;
+  if (new Date(sessaoLeg.expira_em).getTime() <= Date.now()) return null;
+  // garante migracao
+  const dono = await get('SELECT * FROM usuarios_proprietario WHERE id = ? LIMIT 1', [sessaoLeg.usuario_id]);
+  if (dono) {
+    const ts = agoraIso();
+    await run(`INSERT OR IGNORE INTO usuarios (id, username, nome_exibicao, perfil, password_hash, password_salt, ativo, flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, criado_em, atualizado_em)
+      VALUES (?, ?, ?, 'PROPRIETARIO', ?, ?, 1,1,1,1,1,1, ?, ?)`, [dono.id, dono.username, dono.username, dono.password_hash, dono.password_salt, dono.criado_em || ts, dono.atualizado_em || ts]);
+    const migrado = await obterUsuarioPorId(dono.id);
+    if (migrado) return { sessaoId: sessaoLeg.id, usuarioId: migrado.id, username: migrado.username, expiraEm: sessaoLeg.expira_em, usuario: sanitizarUsuario(migrado) };
+  }
+  return { sessaoId: sessaoLeg.id, usuarioId: sessaoLeg.usuario_id, username: sessaoLeg.username, expiraEm: sessaoLeg.expira_em, usuario: { id: sessaoLeg.usuario_id, username: sessaoLeg.username, perfil: 'PROPRIETARIO', flags: { flag_extrato:true, flag_recebimento:true, flag_cadastros:true, flag_opcoes:true, flag_conciliacao:true }, ativo: true } };
+}
+
+export async function revogarSessao(tokenSessao) {
+  const token = String(tokenSessao || '').trim();
+  if (!token) return { ok: true };
+  const tokenHash = hashToken(token);
+  const sessao = await get(`SELECT s.id, s.usuario_id, u.username FROM sessoes_autenticacao s LEFT JOIN usuarios u ON u.id=s.usuario_id WHERE s.token_hash=? LIMIT 1`, [tokenHash]);
+  await run('UPDATE sessoes_autenticacao SET revogado_em = ? WHERE token_hash = ? AND revogado_em IS NULL', [agoraIso(), tokenHash]);
+  if (sessao) await registrarAuditoria({ usuarioId: sessao.usuario_id, username: sessao.username, acao: 'LOGOUT', detalhe: 'Sessao encerrada' });
+  return { ok: true };
+}
+
+export async function encerrarTodasSessoes() {
+  await run('UPDATE sessoes_autenticacao SET revogado_em = ? WHERE revogado_em IS NULL', [agoraIso()]);
+  return { ok: true };
+}
+
+export async function confirmarSenhaProprietario(usuarioId, senha) {
+  // Compatibilidade de nome: confirma senha do usuario autenticado.
+  let dono = await get('SELECT id, username, password_hash, password_salt FROM usuarios WHERE id = ? LIMIT 1', [usuarioId]);
+  if (!dono) {
+    dono = await get('SELECT id, username, password_hash, password_salt FROM usuarios_proprietario WHERE id = ? LIMIT 1', [usuarioId]);
+  }
+  if (!dono) { const err = new Error('Sessao invalida.'); err.status = 401; throw err; }
+  if (!verificarSenha(senha, dono.password_hash, dono.password_salt)) {
+    const err = new Error('Senha de confirmacao invalida.'); err.status = 401; throw err;
+  }
+  return true;
+}
+
+export function extrairTokenSessao(req) {
+  const h = req.headers?.['x-session-token'];
+  if (typeof h === 'string' && h.trim()) return h.trim();
+  const auth = req.headers?.authorization;
+  if (typeof auth === 'string') {
+    const m = auth.match(/^Bearer\s+(.+)$/i);
+    if (m && m[1]) return m[1].trim();
+  }
+  return '';
+}
+
+export async function listarUsuarios() {
+  await garantirMigracaoLegado();
+  const rows = await all(`SELECT id, username, nome_exibicao, perfil, ativo, flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, criado_em, atualizado_em
+    FROM usuarios ORDER BY CASE WHEN perfil='PROPRIETARIO' THEN 0 ELSE 1 END, username ASC`);
+  return rows.map(sanitizarUsuario);
+}
+
+export async function criarUsuario(payload, ator) {
+  await garantirMigracaoLegado();
+  const username = normalizarUsername(payload?.username);
+  if (!username || username.length < 3) { const err = new Error('Usuario deve ter pelo menos 3 caracteres.'); err.status = 400; throw err; }
+  if (!/^[a-z0-9._-]+$/.test(username)) { const err = new Error('Usuario invalido. Use letras, numeros, ponto, _ ou -.'); err.status = 400; throw err; }
+  const existente = await obterUsuarioPorUsername(username);
+  if (existente) { const err = new Error('Ja existe um usuario com esse nome.'); err.status = 409; throw err; }
+  const senha = String(payload?.senha || '');
+  const erroSenha = validarSenhaForte(senha);
+  if (erroSenha) { const err = new Error(erroSenha); err.status = 400; throw err; }
+  const perfil = String(payload?.perfil || 'OPERADOR').toUpperCase() === 'PROPRIETARIO' ? 'PROPRIETARIO' : 'OPERADOR';
+  if (perfil === 'PROPRIETARIO') {
+    const ja = await get("SELECT id FROM usuarios WHERE perfil='PROPRIETARIO' LIMIT 1");
+    if (ja) { const err = new Error('Ja existe um proprietario.'); err.status = 409; throw err; }
+  }
+  const { hash, salt } = criarHashSenha(senha);
+  const id = crypto.randomUUID();
+  const ts = agoraIso();
+  const flags = {
+    flag_extrato: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_extrato, 0),
+    flag_recebimento: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_recebimento, 0),
+    flag_cadastros: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_cadastros, 0),
+    flag_opcoes: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_opcoes, 0),
+    flag_conciliacao: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_conciliacao, 0),
+  };
+  await run(`INSERT INTO usuarios (id, username, nome_exibicao, perfil, password_hash, password_salt, ativo,
+      flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, criado_em, atualizado_em)
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, username, String(payload?.nomeExibicao || username).trim().slice(0,80), perfil, hash, salt,
+     flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, ts, ts]);
+  await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_CRIADO', detalhe: `Usuario criado: ${username} (${perfil})` });
+  return sanitizarUsuario(await obterUsuarioPorId(id));
+}
+
+export async function atualizarUsuario(id, payload, ator) {
+  await garantirMigracaoLegado();
+  const atual = await obterUsuarioPorId(id);
+  if (!atual) { const err = new Error('Usuario nao encontrado.'); err.status = 404; throw err; }
+  if (String(atual.perfil) === 'PROPRIETARIO') {
+    const nome = String(payload?.nomeExibicao ?? atual.nome_exibicao ?? atual.username).trim().slice(0,80);
+    let hash = atual.password_hash, salt = atual.password_salt;
+    if (String(payload?.senha || '').trim()) {
+      const erroSenha = validarSenhaForte(payload.senha);
+      if (erroSenha) { const err = new Error(erroSenha); err.status = 400; throw err; }
+      const hs = criarHashSenha(payload.senha); hash = hs.hash; salt = hs.salt;
+    }
+    const ts = agoraIso();
+    await run(`UPDATE usuarios SET nome_exibicao=?, password_hash=?, password_salt=?, atualizado_em=? WHERE id=?`,
+      [nome, hash, salt, ts, atual.id]);
+    await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_EDITADO', detalhe: `Proprietario editado: ${atual.username}` });
+    return sanitizarUsuario(await obterUsuarioPorId(atual.id));
+  }
+  const nome = String(payload?.nomeExibicao ?? atual.nome_exibicao ?? atual.username).trim().slice(0,80);
+  const ativo = boolFlag(payload?.ativo, Number(atual.ativo));
+  const flags = {
+    flag_extrato: boolFlag(payload?.flag_extrato, atual.flag_extrato),
+    flag_recebimento: boolFlag(payload?.flag_recebimento, atual.flag_recebimento),
+    flag_cadastros: boolFlag(payload?.flag_cadastros, atual.flag_cadastros),
+    flag_opcoes: boolFlag(payload?.flag_opcoes, atual.flag_opcoes),
+    flag_conciliacao: boolFlag(payload?.flag_conciliacao, atual.flag_conciliacao),
+  };
+  let hash = atual.password_hash, salt = atual.password_salt;
+  if (String(payload?.senha || '').trim()) {
+    const erroSenha = validarSenhaForte(payload.senha);
+    if (erroSenha) { const err = new Error(erroSenha); err.status = 400; throw err; }
+    const hs = criarHashSenha(payload.senha); hash = hs.hash; salt = hs.salt;
+  }
+  const ts = agoraIso();
+  await run(`UPDATE usuarios SET nome_exibicao=?, ativo=?, flag_extrato=?, flag_recebimento=?, flag_cadastros=?, flag_opcoes=?, flag_conciliacao=?, password_hash=?, password_salt=?, atualizado_em=? WHERE id=?`,
+    [nome, ativo, flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, hash, salt, ts, atual.id]);
+  if (!ativo) await run('UPDATE sessoes_autenticacao SET revogado_em=? WHERE usuario_id=? AND revogado_em IS NULL', [ts, atual.id]);
+  await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_EDITADO', detalhe: `Usuario editado: ${atual.username}` });
+  return sanitizarUsuario(await obterUsuarioPorId(atual.id));
+}
+
+export async function removerUsuario(id, ator) {
+  await garantirMigracaoLegado();
+  const atual = await obterUsuarioPorId(id);
+  if (!atual) { const err = new Error('Usuario nao encontrado.'); err.status = 404; throw err; }
+  if (String(atual.perfil) === 'PROPRIETARIO') { const err = new Error('Nao e permitido remover o proprietario.'); err.status = 403; throw err; }
+  if (ator?.id && ator.id === atual.id) { const err = new Error('Voce nao pode remover o proprio usuario.'); err.status = 400; throw err; }
+  await run('UPDATE sessoes_autenticacao SET revogado_em=? WHERE usuario_id=? AND revogado_em IS NULL', [agoraIso(), atual.id]);
+  await run('DELETE FROM usuarios WHERE id=?', [atual.id]);
+  await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_REMOVIDO', detalhe: `Usuario removido: ${atual.username}` });
+  return { ok: true };
+}

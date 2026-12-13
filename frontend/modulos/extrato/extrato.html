@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Banco Inter - Extrato</title>
+  <link rel="stylesheet" href="/modulos/extrato/extrato.css" />
+</head>
+<body>
+  <img id="logoBancoTopo" class="logo-banco-topo" alt="" />
+  <div class="wrap">
+    <div class="topbar">
+      <div class="topbar-identidade">
+        <div>
+          <h1>Extrato Banco Inter</h1>
+          <p class="sub">Consulte saldo e transações após confirmar sua senha. Dados sensíveis não ficam expostos na tela.</p>
+        </div>
+      </div>
+      <div class="topbar-acoes">
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="nav-telas">
+      <a class="link-botao nav-ativo" href="/index.html">Extrato</a>
+      <a class="link-botao sec" href="/recebimento-pix.html">Recebimento Pix</a>
+      <a class="link-botao sec" href="/cadastro.html">Cadastro</a>
+      <a class="link-botao sec" href="/opcoes.html">Opções</a>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Consultar extrato</h3>
+        <p class="sub" style="margin:0 0 8px">O saldo fica oculto. Ao consultar, um pop-up pedirá sua senha para confirmar a ação.</p>
+
+        <label for="filtroBanco">Banco</label>
+        <select id="filtroBanco"><option value="">Selecione um banco...</option></select>
+        <div id="statusBancosCadastro" class="sub" style="margin:4px 0 8px;font-size:12px"></div>
+
+        <label for="filtroConta">Conta</label>
+        <select id="filtroConta"><option value="">Todas</option></select>
+
+        <label for="filtroTipoConta">Tipo de conta</label>
+        <select id="filtroTipoConta">
+          <option value="">Todos</option>
+          <option value="BANK">BANK</option>
+          <option value="CREDIT">CREDIT</option>
+        </select>
+
+        <label for="filtroCategoria">Categoria</label>
+        <input id="filtroCategoria" placeholder="ex: transfer, pix" />
+
+        <div class="row">
+          <div>
+            <label for="filtroDataDe">De</label>
+            <input id="filtroDataDe" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" />
+          </div>
+          <div>
+            <label for="filtroDataAte">Até</label>
+            <input id="filtroDataAte" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" />
+          </div>
+        </div>
+
+        <button id="botaoSincronizarBanco" class="sec" type="button">Sincronizar banco selecionado</button>
+        <button id="botaoConsultarExtrato" type="button">Consultar saldo e extrato</button>
+        <button id="botaoLimparFiltros" class="sec" type="button">Limpar filtros</button>
+        <div id="statusConsulta" class="status"></div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 8px">Contas e saldo</h3>
+        <div id="contasBancoInter" class="cards">
+          <div class="status">Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".</div>
+        </div>
+
+        <p id="contadorTransacoes" class="contador">Exibindo 0 de 0 transações</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Conta</th>
+                <th>Descrição</th>
+                <th>Categoria</th>
+                <th>Método</th>
+                <th>Valor</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaTransacoes">
+              <tr><td colspan="6" style="color:var(--muted)">Extrato oculto. Confirme sua senha para consultar.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/senhaModal.js"></script>
+  <script src="/modulos/extrato/extrato.js"></script>
+</body>
+</html>
