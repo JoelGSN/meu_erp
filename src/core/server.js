@@ -56,6 +56,7 @@ import {
   listarUsuarios,
   criarUsuario,
   atualizarUsuario,
+  alterarStatusUsuario,
   removerUsuario,
   listarAuditoria,
   limparAuditoriaAntiga,
@@ -210,19 +211,20 @@ app.use('/modulos', express.static(path.join(caminhoFrontend, 'modulos'), { dotf
 
 // Mapeamento explícito das rotas públicas de HTML para frontend/modulos/*.
 const paginasHtml = {
-  '/': 'modulos/login/login.html',
-  '/login.html': 'modulos/login/login.html',
-  '/menu.html': 'modulos/menu/menu.html',
-  '/menu-financeiro.html': 'modulos/menu/menu-financeiro.html',
-  '/menu-contas-receber.html': 'modulos/menu/menu-contas-receber.html',
-  '/index.html': 'modulos/extrato/extrato.html',
-  '/extrato.html': 'modulos/extrato/extrato.html',
-  '/recebimento-pix.html': 'modulos/recebimento-pix/recebimento-pix.html',
-  '/cadastro.html': 'modulos/cadastro/cadastro.html',
-  '/grupos-caixa.html': 'modulos/grupos-caixa/grupos-caixa.html',
-  '/conciliacao.html': 'modulos/conciliacao/conciliacao.html',
-  '/validacao-pix.html': 'modulos/validacao-pix/validacao-pix.html',
-  '/opcoes.html': 'modulos/opcoes/opcoes.html',
+  '/': 'modulos/acesso/login/login.html',
+  '/login.html': 'modulos/acesso/login/login.html',
+  '/menu.html': 'modulos/navegacao/menu/menu.html',
+  '/menu-financeiro.html': 'modulos/navegacao/menu/menu-financeiro.html',
+  '/menu-contas-receber.html': 'modulos/navegacao/menu/menu-contas-receber.html',
+  '/menu-cadastros.html': 'modulos/navegacao/menu/menu-cadastros.html',
+  '/index.html': 'modulos/contas-a-receber/extrato/extrato.html',
+  '/extrato.html': 'modulos/contas-a-receber/extrato/extrato.html',
+  '/recebimento-pix.html': 'modulos/contas-a-receber/recebimento-pix/recebimento-pix.html',
+  '/cadastro.html': 'modulos/cadastros/cadastro/cadastro.html',
+  '/grupos-caixa.html': 'modulos/cadastros/grupos-caixa/grupos-caixa.html',
+  '/conciliacao.html': 'modulos/financeiro/conciliacao/conciliacao.html',
+  '/validacao-pix.html': 'modulos/contas-a-receber/validacao-pix/validacao-pix.html',
+  '/opcoes.html': 'modulos/configuracoes/opcoes/opcoes.html',
 };
 for (const [rotaPublica, arquivoRelativo] of Object.entries(paginasHtml)) {
   app.get(rotaPublica, (_req, res) => {
@@ -302,7 +304,7 @@ app.use('/api', (req, res, next) => {
   if (p === BANCO_INTER_CONFIG.rotas.webhookBancoInter) return next();
   const u = req.usuarioAutenticado;
   if (!u) return next();
-  if (String(u.perfil) === 'PROPRIETARIO') return next();
+  if (String(u.perfil) === 'PROPRIETARIO' || String(u.perfil) === 'ADMIN') return next();
   const f = u.flags || {};
   const ok =
     (p.startsWith('/pluggy') || p.startsWith('/contas') || p.startsWith('/transacoes')) ? !!f.flag_extrato :
@@ -727,6 +729,13 @@ app.put('/api/opcoes/usuarios/:id', exigirFlag('flag_opcoes'), async (req, res, 
   try {
     if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para editar usuario.')) return;
     const usuario = await atualizarUsuario(req.params.id, req.body || {}, req.usuarioAutenticado);
+    res.json({ ok: true, usuario });
+  } catch (e) { next(e); }
+});
+app.patch('/api/opcoes/usuarios/:id/status', async (req, res, next) => {
+  try {
+    if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para alterar o status do usuario.')) return;
+    const usuario = await alterarStatusUsuario(req.params.id, req.body?.ativo, req.usuarioAutenticado);
     res.json({ ok: true, usuario });
   } catch (e) { next(e); }
 });

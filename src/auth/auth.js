@@ -66,7 +66,7 @@ function sanitizarUsuario(row) {
 
 export function usuarioTemFlag(usuario, flag) {
   if (!usuario) return false;
-  if (String(usuario.perfil) === 'PROPRIETARIO') return true;
+  if (String(usuario.perfil) === 'PROPRIETARIO' || String(usuario.perfil) === 'ADMIN') return true;
   return Number(usuario[flag] ?? usuario?.flags?.[flag]) === 1;
 }
 
@@ -283,7 +283,7 @@ export function extrairTokenSessao(req) {
 export async function listarUsuarios() {
   await garantirMigracaoLegado();
   const rows = await all(`SELECT id, username, nome_exibicao, perfil, ativo, flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, flag_validacao_pix, criado_em, atualizado_em
-    FROM usuarios ORDER BY CASE WHEN perfil='PROPRIETARIO' THEN 0 ELSE 1 END, username ASC`);
+    FROM usuarios ORDER BY CASE perfil WHEN 'PROPRIETARIO' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, username ASC`);
   return rows.map(sanitizarUsuario);
 }
 
@@ -298,8 +298,11 @@ export async function criarUsuario(payload, ator) {
   const erroSenha = validarSenhaForte(senha);
   if (erroSenha) { const err = new Error(erroSenha); err.status = 400; throw err; }
   const perfilBruto = String(payload?.perfil || 'OPERADOR').trim().toUpperCase();
-  if (perfilBruto !== 'OPERADOR' && perfilBruto !== 'PROPRIETARIO') { const err = new Error('Perfil inválido.'); err.status = 400; throw err; }
+  if (perfilBruto !== 'OPERADOR' && perfilBruto !== 'CONSULTA' && perfilBruto !== 'ADMIN' && perfilBruto !== 'PROPRIETARIO') { const err = new Error('Perfil invalido.'); err.status = 400; throw err; }
   const perfil = perfilBruto;
+  if ((perfil === 'ADMIN' || perfil === 'PROPRIETARIO') && String(ator?.perfil) !== 'PROPRIETARIO') {
+    const err = new Error('Somente o proprietario pode criar usuario ADMIN ou PROPRIETARIO.'); err.status = 403; throw err;
+  }
   if (perfil === 'PROPRIETARIO') {
     const ja = await get("SELECT id FROM usuarios WHERE perfil='PROPRIETARIO' LIMIT 1");
     if (ja) { const err = new Error('Ja existe um proprietario.'); err.status = 409; throw err; }
@@ -308,17 +311,21 @@ export async function criarUsuario(payload, ator) {
   const id = crypto.randomUUID();
   const ts = agoraIso();
   const flags = {
-    flag_extrato: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_extrato, 0),
-    flag_recebimento: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_recebimento, 0),
-    flag_cadastros: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_cadastros, 0),
-    flag_opcoes: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_opcoes, 0),
-    flag_conciliacao: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_conciliacao, 0),
-    flag_validacao_pix: perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.flag_validacao_pix, 0),
+    flag_extrato: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_extrato, 0),
+    flag_recebimento: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_recebimento, 0),
+    flag_cadastros: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_cadastros, 0),
+    flag_opcoes: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_opcoes, 0),
+    flag_conciliacao: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_conciliacao, 0),
+    flag_validacao_pix: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_validacao_pix, 0),
   };
+  const ativo = boolFlag(payload?.ativo, 1);
+  if (!ativo && !['ADMIN','PROPRIETARIO'].includes(String(ator?.perfil || ''))) {
+    const err = new Error('Somente ADMIN ou PROPRIETARIO pode criar usuario inativo.'); err.status = 403; throw err;
+  }
   await run(`INSERT INTO usuarios (id, username, nome_exibicao, perfil, password_hash, password_salt, ativo,
       flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, flag_validacao_pix, criado_em, atualizado_em)
-      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, username, String(payload?.nomeExibicao || username).trim().slice(0,80), perfil, hash, salt,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, username, String(payload?.nomeExibicao || username).trim().slice(0,80), perfil, hash, salt, ativo,
      flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix, ts, ts]);
   await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_CRIADO', detalhe: `Usuario criado: ${username} (${perfil})` });
   return sanitizarUsuario(await obterUsuarioPorId(id));
@@ -328,6 +335,9 @@ export async function atualizarUsuario(id, payload, ator) {
   await garantirMigracaoLegado();
   const atual = await obterUsuarioPorId(id);
   if (!atual) { const err = new Error('Usuario nao encontrado.'); err.status = 404; throw err; }
+  if (String(atual.perfil) === 'ADMIN' && String(ator?.perfil) !== 'PROPRIETARIO') {
+    const err = new Error('Somente o proprietario pode editar um usuario ADMIN.'); err.status = 403; throw err;
+  }
   if (String(atual.perfil) === 'PROPRIETARIO') {
     const nome = String(payload?.nomeExibicao ?? atual.nome_exibicao ?? atual.username).trim().slice(0,80);
     let hash = atual.password_hash, salt = atual.password_salt;
@@ -343,14 +353,31 @@ export async function atualizarUsuario(id, payload, ator) {
     return sanitizarUsuario(await obterUsuarioPorId(atual.id));
   }
   const nome = String(payload?.nomeExibicao ?? atual.nome_exibicao ?? atual.username).trim().slice(0,80);
+  const username = normalizarUsername(payload?.username ?? atual.username);
+  if (!username || username.length < 3) { const err = new Error('Usuario deve ter pelo menos 3 caracteres.'); err.status = 400; throw err; }
+  if (!/^[a-z0-9._-]+$/.test(username)) { const err = new Error('Usuario invalido. Use letras, numeros, ponto, _ ou -.'); err.status = 400; throw err; }
+  const usuarioComMesmoLogin = await obterUsuarioPorUsername(username);
+  if (usuarioComMesmoLogin && usuarioComMesmoLogin.id !== atual.id) { const err = new Error('Ja existe um usuario com esse nome.'); err.status = 409; throw err; }
+  const perfil = String(payload?.perfil ?? atual.perfil).trim().toUpperCase();
+  if (perfil !== 'OPERADOR' && perfil !== 'CONSULTA' && perfil !== 'ADMIN') { const err = new Error('Perfil invalido.'); err.status = 400; throw err; }
+  if (perfil === 'ADMIN' && String(ator?.perfil) !== 'PROPRIETARIO') {
+    const err = new Error('Somente o proprietario pode definir o perfil ADMIN.'); err.status = 403; throw err;
+  }
   const ativo = boolFlag(payload?.ativo, Number(atual.ativo));
+  if (ativo !== Number(atual.ativo)) {
+    const perfilAtor = String(ator?.perfil || '');
+    if (perfilAtor !== 'ADMIN' && perfilAtor !== 'PROPRIETARIO') {
+      const err = new Error('Somente ADMIN ou PROPRIETARIO pode alterar o status dos usuarios.'); err.status = 403; throw err;
+    }
+    if (!ativo && ator?.id === atual.id) { const err = new Error('Voce nao pode inativar sua propria conta.'); err.status = 400; throw err; }
+  }
   const flags = {
-    flag_extrato: boolFlag(payload?.flag_extrato, atual.flag_extrato),
-    flag_recebimento: boolFlag(payload?.flag_recebimento, atual.flag_recebimento),
-    flag_cadastros: boolFlag(payload?.flag_cadastros, atual.flag_cadastros),
-    flag_opcoes: boolFlag(payload?.flag_opcoes, atual.flag_opcoes),
-    flag_conciliacao: boolFlag(payload?.flag_conciliacao, atual.flag_conciliacao),
-    flag_validacao_pix: boolFlag(payload?.flag_validacao_pix, atual.flag_validacao_pix),
+    flag_extrato: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_extrato, atual.flag_extrato),
+    flag_recebimento: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_recebimento, atual.flag_recebimento),
+    flag_cadastros: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_cadastros, atual.flag_cadastros),
+    flag_opcoes: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_opcoes, atual.flag_opcoes),
+    flag_conciliacao: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_conciliacao, atual.flag_conciliacao),
+    flag_validacao_pix: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_validacao_pix, atual.flag_validacao_pix),
   };
   let hash = atual.password_hash, salt = atual.password_salt;
   if (String(payload?.senha || '').trim()) {
@@ -359,10 +386,28 @@ export async function atualizarUsuario(id, payload, ator) {
     const hs = criarHashSenha(payload.senha); hash = hs.hash; salt = hs.salt;
   }
   const ts = agoraIso();
-  await run(`UPDATE usuarios SET nome_exibicao=?, ativo=?, flag_extrato=?, flag_recebimento=?, flag_cadastros=?, flag_opcoes=?, flag_conciliacao=?, flag_validacao_pix=?, password_hash=?, password_salt=?, atualizado_em=? WHERE id=?`,
-    [nome, ativo, flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix, hash, salt, ts, atual.id]);
+  await run(`UPDATE usuarios SET username=?, nome_exibicao=?, perfil=?, ativo=?, flag_extrato=?, flag_recebimento=?, flag_cadastros=?, flag_opcoes=?, flag_conciliacao=?, flag_validacao_pix=?, password_hash=?, password_salt=?, atualizado_em=? WHERE id=?`,
+    [username, nome, perfil, ativo, flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix, hash, salt, ts, atual.id]);
   if (!ativo) await run('UPDATE sessoes_autenticacao SET revogado_em=? WHERE usuario_id=? AND revogado_em IS NULL', [ts, atual.id]);
   await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_EDITADO', detalhe: `Usuario editado: ${atual.username}` });
+  return sanitizarUsuario(await obterUsuarioPorId(atual.id));
+}
+
+export async function alterarStatusUsuario(id, ativoSolicitado, ator) {
+  await garantirMigracaoLegado();
+  const perfilAtor = String(ator?.perfil || '');
+  if (perfilAtor !== 'ADMIN' && perfilAtor !== 'PROPRIETARIO') {
+    const err = new Error('Somente ADMIN ou PROPRIETARIO pode alterar o status dos usuarios.'); err.status = 403; throw err;
+  }
+  const atual = await obterUsuarioPorId(id);
+  if (!atual) { const err = new Error('Usuario nao encontrado.'); err.status = 404; throw err; }
+  if (String(atual.perfil) === 'PROPRIETARIO') { const err = new Error('O usuario PROPRIETARIO nao pode ser inativado.'); err.status = 403; throw err; }
+  if (ator?.id && ator.id === atual.id) { const err = new Error('Voce nao pode inativar sua propria conta.'); err.status = 400; throw err; }
+  const ativo = boolFlag(ativoSolicitado, Number(atual.ativo));
+  const ts = agoraIso();
+  await run('UPDATE usuarios SET ativo=?, atualizado_em=? WHERE id=?', [ativo, ts, atual.id]);
+  if (!ativo) await run('UPDATE sessoes_autenticacao SET revogado_em=? WHERE usuario_id=? AND revogado_em IS NULL', [ts, atual.id]);
+  await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: ativo ? 'USUARIO_ATIVADO' : 'USUARIO_INATIVADO', detalhe: `Usuario ${ativo ? 'ativado' : 'inativado'}: ${atual.username}` });
   return sanitizarUsuario(await obterUsuarioPorId(atual.id));
 }
 

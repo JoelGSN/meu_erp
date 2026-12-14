@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Cadastros</title>
+  <link rel="stylesheet" href="/modulos/navegacao/menu/menu.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Cadastros</h1>
+        <p class="sub">Selecione uma tela.</p>
+      </div>
+      <div class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo" href="/menu-financeiro.html">Financeiro</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="menu-grid">
+        <div class="menu-card" data-menu-card="grupos-caixa">
+          <p>Cadastro de itens de fluxo de caixa (Crédito e Débito).</p>
+          <a class="link-botao" href="/grupos-caixa.html" data-flag="flag_cadastros">Cadastro de Grupos de Caixa</a>
+        </div>
+        <div class="menu-card" data-menu-card="cadastro-contas">
+          <p>Chaves Pix e bancos/contas.</p>
+          <a class="link-botao" href="/cadastro.html" data-flag="flag_cadastros">Cadastro de contas</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+</body>
+</html>

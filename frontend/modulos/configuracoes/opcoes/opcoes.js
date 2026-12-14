@@ -1,5 +1,8 @@
 const CHAVE_SESSAO = 'api_banco_sessao_token';
+let usuarioAtual = null;
 function el(id){ return document.getElementById(id); }
+function podeAdministrarUsuarios(){ return ['ADMIN','PROPRIETARIO'].includes(String(usuarioAtual?.perfil || '')); }
+function ehProprietario(){ return String(usuarioAtual?.perfil || '') === 'PROPRIETARIO'; }
 function getSessaoToken(){ return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
 function limparSessaoLocal(){ try { sessionStorage.removeItem(CHAVE_SESSAO); } catch(_){} try { localStorage.removeItem(CHAVE_SESSAO); } catch(_){} }
 function setStatus(id,msg,erro){ const n=el(id); if(!n) return; n.textContent=msg||''; n.style.color=erro ? 'var(--bad)' : 'var(--muted)'; }
@@ -11,7 +14,7 @@ async function api(path, options={}){
   const resp = await fetch(path,{...options, headers});
   const data = await resp.json().catch(()=>({}));
   if(!resp.ok){
-    if(resp.status===401){ limparSessaoLocal(); window.location.replace('/login.html'); }
+    if(resp.status===401 && /sessao invalida|sessao expirada|autenticacao necessaria/i.test(String(data.error || ''))){ limparSessaoLocal(); window.location.replace('/login.html'); }
     if(resp.status===403){ const msg='Acesso negado. Você não tem permissão para acessar este módulo. Entre em contato com o administrador.'; setStatus('statusUsuarios', msg, true); if (typeof window.mostrarModalAcessoNegado === 'function') { window.mostrarModalAcessoNegado(msg); } else { window.alert(msg); window.location.replace('/menu.html'); } throw new Error('Acesso negado.'); }
     throw new Error(data.error || 'Erro na requisição.');
   }
@@ -28,6 +31,18 @@ function limparForm(){
   el('usuarioId').value=''; el('usuarioUsername').value=''; el('usuarioNome').value=''; el('usuarioPerfil').value='OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
   ['flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach((id)=>{ const n=el(id); if(n) n.checked = (id==='usuarioAtivo'); });
   ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; });
+  el('usuarioAtivo').disabled = !podeAdministrarUsuarios();
+  el('perfilAdmin').hidden = !ehProprietario();
+  sincronizarPerfilForm();
+}
+
+function sincronizarPerfilForm(){
+  const admin = el('usuarioPerfil').value === 'ADMIN';
+  ['flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes'].forEach(id=>{
+    const campo = el(id);
+    if(admin) campo.checked = true;
+    campo.disabled = admin;
+  });
 }
 
 async function carregarUsuarios(){
@@ -37,11 +52,17 @@ async function carregarUsuarios(){
     const usuarios = Array.isArray(r.usuarios) ? r.usuarios : [];
     if(!usuarios.length){ tbody.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Nenhum usuário.</td></tr>'; return; }
     tbody.innerHTML = usuarios.map(u=>{
-      const flags = `E:${u.flag_extrato ? '1' : '0'} R:${u.flag_recebimento ? '1' : '0'} C:${u.flag_cadastros ? '1' : '0'} K:${u.flag_conciliacao ? '1' : '0'} V:${u.flag_validacao_pix ? '1' : '0'} O:${u.flag_opcoes ? '1' : '0'}`;
+      const permissoes = u.flags || {};
+      const flags = `E:${permissoes.flag_extrato ? '1' : '0'} R:${permissoes.flag_recebimento ? '1' : '0'} C:${permissoes.flag_cadastros ? '1' : '0'} K:${permissoes.flag_conciliacao ? '1' : '0'} V:${permissoes.flag_validacao_pix ? '1' : '0'} O:${permissoes.flag_opcoes ? '1' : '0'}`;
       const ativo = u.ativo ? 'Sim' : 'Não';
-      return `<tr><td>${u.username}</td><td>${u.perfil}</td><td style="font-size:11px">${flags}</td><td>${ativo}</td><td><button class="sec btn-editar-usuario" data-id="${u.id}" type="button" style="width:auto;margin:0;padding:4px 8px">Editar</button></td></tr>`;
+      const podeEditar = !(u.perfil === 'ADMIN' && !ehProprietario()) && !(u.perfil === 'PROPRIETARIO' && !ehProprietario());
+      const podeAlterarStatus = podeAdministrarUsuarios() && u.perfil !== 'PROPRIETARIO' && u.id !== usuarioAtual?.id;
+      const editar = podeEditar ? `<button class="sec btn-editar-usuario" data-id="${u.id}" type="button" style="width:auto;margin:0;padding:4px 8px">Editar</button>` : '';
+      const status = podeAlterarStatus ? `<button class="sec btn-status-usuario" data-id="${u.id}" data-ativo="${u.ativo ? 0 : 1}" type="button" style="width:auto;margin:0;padding:4px 8px">${u.ativo ? 'Inativar' : 'Ativar'}</button>` : '';
+      return `<tr><td>${u.username}</td><td>${u.perfil}</td><td style="font-size:11px">${flags}</td><td>${ativo}</td><td>${editar} ${status}</td></tr>`;
     }).join('');
     tbody.querySelectorAll('.btn-editar-usuario').forEach(btn=>btn.addEventListener('click', ()=> preencherForm(usuarios.find(x=>x.id===btn.dataset.id))));
+    tbody.querySelectorAll('.btn-status-usuario').forEach(btn=>btn.addEventListener('click', ()=> alterarStatusUsuario(btn.dataset.id, Number(btn.dataset.ativo))));
   } catch (e) {
     tbody.innerHTML = '<tr><td colspan="5" style="color:var(--bad)">Erro ao carregar usuários.</td></tr>';
     setStatus('statusUsuario', e.message, true);
@@ -50,10 +71,28 @@ async function carregarUsuarios(){
 
 function preencherForm(u){
   if(!u) return;
-  el('usuarioId').value=u.id; el('usuarioUsername').value=u.username||''; el('usuarioNome').value=u.nome_exibicao||''; el('usuarioPerfil').value=u.perfil||'OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
-  el('flagExtrato').checked=!!u.flag_extrato; el('flagRecebimento').checked=!!u.flag_recebimento; el('flagCadastros').checked=!!u.flag_cadastros; if(el('flagConciliacao')) el('flagConciliacao').checked=!!u.flag_conciliacao; if(el('flagValidacaoPix')) el('flagValidacaoPix').checked=!!u.flag_validacao_pix; el('flagOpcoes').checked=!!u.flag_opcoes; el('usuarioAtivo').checked=!!u.ativo;
+  const permissoes = u.flags || {};
+  el('usuarioId').value=u.id; el('usuarioUsername').value=u.username||''; el('usuarioNome').value=u.nomeExibicao||''; el('usuarioPerfil').value=u.perfil||'OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
+  el('flagExtrato').checked=!!permissoes.flag_extrato; el('flagRecebimento').checked=!!permissoes.flag_recebimento; el('flagCadastros').checked=!!permissoes.flag_cadastros; if(el('flagConciliacao')) el('flagConciliacao').checked=!!permissoes.flag_conciliacao; if(el('flagValidacaoPix')) el('flagValidacaoPix').checked=!!permissoes.flag_validacao_pix; el('flagOpcoes').checked=!!permissoes.flag_opcoes; el('usuarioAtivo').checked=!!u.ativo;
+  el('perfilAdmin').hidden = !ehProprietario();
+  el('usuarioAtivo').disabled = !podeAdministrarUsuarios();
+  sincronizarPerfilForm();
   if(String(u.perfil)==='PROPRIETARIO'){ ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=true; }); setStatus('statusUsuario','Proprietário: edição limitada nesta etapa (sem rebaixar/desativar).'); }
   else { ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; }); setStatus('statusUsuario','Editando usuário.'); }
+  el('usuarioAtivo').disabled = !podeAdministrarUsuarios() || String(u.perfil) === 'PROPRIETARIO';
+  if (el('usuarioPerfil').value === 'ADMIN') sincronizarPerfilForm();
+}
+
+async function alterarStatusUsuario(id, ativo){
+  const acao = ativo ? 'ativar' : 'inativar';
+  const senha = await window.pedirSenhaModal({ titulo:`Confirmar ${acao} de usuario`, descricao:`Digite sua senha para ${acao} este usuario.`, textoConfirmar:'Confirmar' });
+  if(!senha) return;
+  try{
+    await api(`/api/opcoes/usuarios/${encodeURIComponent(id)}/status`, { method:'PATCH', body:JSON.stringify({ ativo, senhaConfirmacao:senha }) });
+    setStatus('statusUsuario',`Usuario ${ativo ? 'ativado' : 'inativado'} com sucesso.`);
+    await carregarUsuarios();
+    await carregarAuditoria();
+  }catch(e){ setStatus('statusUsuario',e.message,true); }
 }
 
 async function carregarConfiguracoes(){
@@ -129,8 +168,10 @@ async function salvarUsuario(){
   if(!senhaMov) return setStatus('statusUsuario','Ação cancelada.');
   payload.senhaConfirmacao = senhaMov;
   try{
-    if(id) await api(`/api/opcoes/usuarios/${encodeURIComponent(id)}`, { method:'PUT', body: JSON.stringify(payload) });
-    else await api('/api/opcoes/usuarios', { method:'POST', body: JSON.stringify(payload) });
+    const r = id
+      ? await api(`/api/opcoes/usuarios/${encodeURIComponent(id)}`, { method:'PUT', body: JSON.stringify(payload) })
+      : await api('/api/opcoes/usuarios', { method:'POST', body: JSON.stringify(payload) });
+    if (!r || !r.usuario || r.usuario.username !== payload.username.toLowerCase()) throw new Error('A API nao confirmou os dados do usuario.');
     setStatus('statusUsuario','Usuário salvo com sucesso.');
     limparForm();
     await carregarUsuarios();
@@ -167,8 +208,11 @@ async function hardRefresh(){ try{ if('caches' in window){ const ks=await caches
 (async function init(){
   const ok = await garantirAutenticacao(); if(!ok) return;
   try {
-    await api('/api/opcoes/me'); // valida flag opcoes (403 redireciona)
+    const me = await api('/api/opcoes/me'); // valida flag opcoes (403 redireciona)
+    usuarioAtual = me.usuario || null;
   } catch(e){ setStatus('statusUsuario', e.message, true); return; }
+  el('perfilAdmin').hidden = !ehProprietario();
+  el('usuarioPerfil').addEventListener('change', sincronizarPerfilForm);
   el('btnSalvarUsuario').addEventListener('click', salvarUsuario);
   el('btnLimparUsuario').addEventListener('click', ()=>{ limparForm(); setStatus('statusUsuario',''); });
   el('btnSalvarPluggyPix').addEventListener('click', salvarConfiguracaoPix);

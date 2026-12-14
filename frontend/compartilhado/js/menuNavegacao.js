@@ -77,8 +77,17 @@
 
   function temFlag(usuario, flag) {
     if (!usuario) return false;
-    if (String(usuario.perfil) === 'PROPRIETARIO') return true;
+    if (String(usuario.perfil) === 'PROPRIETARIO' || String(usuario.perfil) === 'ADMIN') return true;
     return !!(usuario.flags && Number(usuario.flags[flag]) === 1);
+  }
+
+  function flagDaPaginaAtual() {
+    const pagina = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    return {
+      'cadastro.html': 'flag_cadastros',
+      'grupos-caixa.html': 'flag_cadastros',
+      'menu-cadastros.html': 'flag_cadastros'
+    }[pagina] || '';
   }
 
   function ocultarElemento(el) {
@@ -108,7 +117,18 @@
     try {
       const st = await api('/api/auth/status');
       if (!st || !st.sessaoValida) { limparSessaoLocal(); redirecionarLogin(); return; }
-      aplicarFlagsMenu(st.usuario || window.__usuarioAutenticado || null);
+      const usuario = st.usuario || window.__usuarioAutenticado || null;
+      const flagPagina = flagDaPaginaAtual();
+      if (flagPagina && !temFlag(usuario, flagPagina)) {
+        if (typeof window.mostrarModalAcessoNegado === 'function') {
+          window.mostrarModalAcessoNegado('Acesso negado. Você não tem permissão para acessar os cadastros. Entre em contato com o administrador.');
+        } else {
+          window.alert('Acesso negado. Você não tem permissão para acessar os cadastros. Entre em contato com o administrador.');
+          window.location.replace('/menu.html');
+        }
+        return;
+      }
+      aplicarFlagsMenu(usuario);
     } catch (_) {
       limparSessaoLocal();
       redirecionarLogin();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>Opções</title>
-  <link rel="stylesheet" href="/modulos/opcoes/opcoes.css" />
+  <link rel="stylesheet" href="/modulos/configuracoes/opcoes/opcoes.css" />
 </head>
 <body>
   <div class="wrap">
@@ -13,7 +13,7 @@
       <div class="topbar-identidade">
         <div>
           <h1>Opções do sistema</h1>
-          <p class="sub">Administração de usuários, permissões por módulo e auditoria. Acesso restrito ao proprietário.</p>
+          <p class="sub">Acesso restrito a ADMIN e PROPRIETARIO. Apenas o PROPRIETARIO pode criar contas ADMIN.</p>
         </div>
       </div>
       <div class="topbar-acoes">
@@ -26,14 +26,14 @@
     <div class="grid">
       <div class="panel">
         <h3 style="margin:0 0 8px">Criar/editar usuário</h3>
-        <p class="sub" style="margin:0 0 8px">Perfis: OPERADOR ou CONSULTA. O proprietário é único e mantém acesso total.</p>
+        <p class="sub" style="margin:0 0 8px">Perfis disponiveis: OPERADOR e CONSULTA. O perfil ADMIN e exclusivo do PROPRIETARIO.</p>
         <input id="usuarioId" type="hidden" />
         <label for="usuarioUsername">Usuário (login)</label>
         <input id="usuarioUsername" autocomplete="off" />
         <label for="usuarioNome">Nome de exibição</label>
         <input id="usuarioNome" autocomplete="off" />
         <label for="usuarioPerfil">Perfil</label>
-        <select id="usuarioPerfil"><option value="OPERADOR">OPERADOR</option><option value="CONSULTA">CONSULTA</option></select>
+        <select id="usuarioPerfil"><option value="OPERADOR">OPERADOR</option><option value="CONSULTA">CONSULTA</option><option id="perfilAdmin" value="ADMIN" hidden>ADMIN</option></select>
         <label for="usuarioSenha">Senha (obrigatória ao criar; opcional ao editar)</label>
         <input id="usuarioSenha" type="password" autocomplete="new-password" />
         <label for="usuarioSenha2">Confirmar senha</label>
@@ -87,6 +87,6 @@
   </div>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>
-  <script src="/modulos/opcoes/opcoes.js"></script>
+  <script src="/modulos/configuracoes/opcoes/opcoes.js"></script>
 </body>
 </html>

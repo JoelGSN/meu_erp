@@ -17,8 +17,20 @@
 
   function temFlag(usuario, flag) {
     if (!usuario) return false;
-    if (String(usuario.perfil) === 'PROPRIETARIO') return true;
+    if (String(usuario.perfil) === 'PROPRIETARIO' || String(usuario.perfil) === 'ADMIN') return true;
     return Number((usuario.flags && usuario.flags[flag])) === 1;
+  }
+
+  function mostrarUsuarioLogado(usuario) {
+    if (!usuario) return;
+    const titulo = document.querySelector('.topbar h1');
+    const area = titulo && (titulo.closest('.topbar-identidade > div') || titulo.parentElement);
+    if (!area || area.querySelector('.usuario-logado')) return;
+    const identificacao = document.createElement('span');
+    identificacao.className = 'usuario-logado';
+    identificacao.textContent = 'Logado: ' + (usuario.nomeExibicao || usuario.username || 'Usuário');
+    identificacao.title = usuario.username ? `Usuário: ${usuario.username}` : 'Usuário conectado';
+    area.appendChild(identificacao);
   }
 
   function ocultar(el) {
@@ -103,6 +115,7 @@
       'recebimento-pix.html': 'flag_recebimento',
       'cadastro.html': 'flag_cadastros',
       'grupos-caixa.html': 'flag_cadastros',
+      'menu-cadastros.html': 'flag_cadastros',
       'opcoes.html': 'flag_opcoes',
       'conciliacao.html': 'flag_conciliacao',
       'validacao-pix.html': 'flag_validacao_pix',
@@ -132,6 +145,7 @@
   async function init() {
     const usuario = await buscarUsuario();
     window.__usuarioAutenticado = usuario;
+    mostrarUsuarioLogado(usuario);
     aplicar(usuario);
     document.dispatchEvent(new CustomEvent('usuario-carregado', { detail: usuario }));
   }

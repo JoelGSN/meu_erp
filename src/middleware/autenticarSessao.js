@@ -71,7 +71,7 @@ export function exigirFlag(flagNome) {
   return (req, res, next) => {
     const u = req.usuarioAutenticado;
     if (!u) return res.status(401).json({ ok: false, error: 'Autenticacao necessaria.' });
-    if (String(u.perfil) === 'PROPRIETARIO') return next();
+    if (String(u.perfil) === 'PROPRIETARIO' || String(u.perfil) === 'ADMIN') return next();
     const flags = u.flags || {};
     if (Number(flags[flagNome]) === 1 || flags[flagNome] === true) return next();
     return res.status(403).json({ ok: false, error: 'Acesso negado para este modulo.' });
