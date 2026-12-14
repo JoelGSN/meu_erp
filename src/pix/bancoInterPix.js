@@ -1010,6 +1010,7 @@ export async function listarCobrancasParaValidacaoPix({ limite = 200, dataInicia
       gruposConciliacao: grupos,
       inutilizada,
       podeInutilizar: !inutilizada && grupos.length === 0,
+      podeDesfazerInutilizacao: inutilizada,
     };
   });
 }
@@ -1025,6 +1026,72 @@ export async function inutilizarCobrancaPix(idCobranca) {
   if (vinc) { const e = new Error('Não é possível inutilizar uma cobrança Pix já conciliada. Desfaça a conciliação antes.'); e.status = 409; throw e; }
   await run('UPDATE cobrancas_pix SET status = ?, atualizado_em = ? WHERE id = ?', ['INUTILIZADA', new Date().toISOString(), id]);
   return { ok: true, id, status: 'INUTILIZADA' };
+}
+
+export async function desfazerInutilizacaoCobrancaPix(idCobranca) {
+  const id = String(idCobranca || '').trim();
+  if (!id) { const e = new Error('Informe a cobrança Pix.'); e.status = 400; throw e; }
+  const row = await get('SELECT id, status FROM cobrancas_pix WHERE id = ? LIMIT 1', [id]);
+  if (!row) { const e = new Error('Cobrança Pix não encontrada.'); e.status = 404; throw e; }
+  const statusAtual = String(row.status || '').toUpperCase();
+  if (statusAtual !== 'INUTILIZADA') { const e = new Error('Esta cobrança Pix não está inutilizada.'); e.status = 409; throw e; }
+  await run('UPDATE cobrancas_pix SET status = ?, atualizado_em = ? WHERE id = ?', ['PENDENTE', new Date().toISOString(), id]);
+  return { ok: true, id, status: 'PENDENTE' };
+}
+
+export async function inutilizarCobrancasPixEmLote(ids = []) {
+  const lista = Array.isArray(ids) ? [...new Set(ids.map((v) => String(v || '').trim()).filter(Boolean))] : [];
+  if (lista.length === 0) { const e = new Error('Selecione ao menos uma cobrança Pix.'); e.status = 400; throw e; }
+  const resultado = { ok: true, solicitados: lista.length, inutilizados: 0, jaInutilizados: 0, conciliados: 0, naoEncontrados: 0, idsInutilizados: [] };
+  for (const id of lista) {
+    const row = await get('SELECT id, status FROM cobrancas_pix WHERE id = ? LIMIT 1', [id]);
+    if (!row) { resultado.naoEncontrados += 1; continue; }
+    const statusAtual = String(row.status || '').toUpperCase();
+    if (statusAtual === 'INUTILIZADA') { resultado.jaInutilizados += 1; continue; }
+    const vinc = await get(`SELECT ci.id FROM conciliacao_itens ci JOIN conciliacoes c ON c.id = ci.conciliacao_id WHERE ci.lado = 'COBRANCA' AND ci.referencia_id = ? LIMIT 1`, [id]);
+    if (vinc) { resultado.conciliados += 1; continue; }
+    await run('UPDATE cobrancas_pix SET status = ?, atualizado_em = ? WHERE id = ?', ['INUTILIZADA', new Date().toISOString(), id]);
+    resultado.inutilizados += 1;
+    resultado.idsInutilizados.push(id);
+  }
+  if (resultado.inutilizados === 0) {
+    const partes = [];
+    if (resultado.conciliados > 0) partes.push(resultado.conciliados + ' conciliada(s)');
+    if (resultado.jaInutilizados > 0) partes.push(resultado.jaInutilizados + ' já inutilizada(s)');
+    if (resultado.naoEncontrados > 0) partes.push(resultado.naoEncontrados + ' não encontrada(s)');
+    const detalhe = partes.length ? ' (' + partes.join(', ') + ')' : '';
+    const e = new Error('Nenhuma cobrança Pix válida foi selecionada para inutilização' + detalhe + '.');
+    e.status = 409;
+    e.detalhes = resultado;
+    throw e;
+  }
+  return resultado;
+}
+
+export async function desfazerInutilizacaoCobrancasPixEmLote(ids = []) {
+  const lista = Array.isArray(ids) ? [...new Set(ids.map((v) => String(v || '').trim()).filter(Boolean))] : [];
+  if (lista.length === 0) { const e = new Error('Selecione ao menos uma cobrança Pix.'); e.status = 400; throw e; }
+  const resultado = { ok: true, solicitados: lista.length, desfeitos: 0, naoInutilizados: 0, naoEncontrados: 0, idsDesfeitos: [] };
+  for (const id of lista) {
+    const row = await get('SELECT id, status FROM cobrancas_pix WHERE id = ? LIMIT 1', [id]);
+    if (!row) { resultado.naoEncontrados += 1; continue; }
+    const statusAtual = String(row.status || '').toUpperCase();
+    if (statusAtual !== 'INUTILIZADA') { resultado.naoInutilizados += 1; continue; }
+    await run('UPDATE cobrancas_pix SET status = ?, atualizado_em = ? WHERE id = ?', ['PENDENTE', new Date().toISOString(), id]);
+    resultado.desfeitos += 1;
+    resultado.idsDesfeitos.push(id);
+  }
+  if (resultado.desfeitos === 0) {
+    const partes = [];
+    if (resultado.naoInutilizados > 0) partes.push(resultado.naoInutilizados + ' não inutilizada(s)');
+    if (resultado.naoEncontrados > 0) partes.push(resultado.naoEncontrados + ' não encontrada(s)');
+    const detalhe = partes.length ? ' (' + partes.join(', ') + ')' : '';
+    const e = new Error('Nenhuma cobrança Pix válida foi selecionada para desfazer a inutilização' + detalhe + '.');
+    e.status = 409;
+    e.detalhes = resultado;
+    throw e;
+  }
+  return resultado;
 }
 
 /*

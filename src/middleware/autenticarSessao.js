@@ -56,7 +56,7 @@ export async function autenticarSessao(req, res, next) {
         username: 'api-token',
         perfil: 'PROPRIETARIO',
         nomeExibicao: 'API Token',
-        flags: { flag_extrato: true, flag_recebimento: true, flag_cadastros: true, flag_opcoes: true, flag_conciliacao: true },
+        flags: { flag_extrato: true, flag_recebimento: true, flag_cadastros: true, flag_opcoes: true, flag_conciliacao: true, flag_validacao_pix: true },
       };
       return next();
     }

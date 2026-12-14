@@ -12,7 +12,7 @@ async function api(path, options={}){
   const data = await resp.json().catch(()=>({}));
   if(!resp.ok){
     if(resp.status===401){ limparSessaoLocal(); window.location.replace('/login.html'); }
-    if(resp.status===403){ alert(data.error || 'Acesso negado para este módulo.'); window.location.replace('/index.html'); }
+    if(resp.status===403){ const msg='Acesso negado. Você não tem permissão para acessar este módulo. Entre em contato com o administrador.'; setStatus('statusUsuarios', msg, true); if (typeof window.mostrarModalAcessoNegado === 'function') { window.mostrarModalAcessoNegado(msg); } else { window.alert(msg); window.location.replace('/menu.html'); } throw new Error('Acesso negado.'); }
     throw new Error(data.error || 'Erro na requisição.');
   }
   return data;
@@ -26,8 +26,8 @@ async function garantirAutenticacao(){
 
 function limparForm(){
   el('usuarioId').value=''; el('usuarioUsername').value=''; el('usuarioNome').value=''; el('usuarioPerfil').value='OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
-  ['flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach((id)=>{ const n=el(id); if(n) n.checked = (id==='usuarioAtivo'); });
-  ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; });
+  ['flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach((id)=>{ const n=el(id); if(n) n.checked = (id==='usuarioAtivo'); });
+  ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; });
 }
 
 async function carregarUsuarios(){
@@ -37,7 +37,7 @@ async function carregarUsuarios(){
     const usuarios = Array.isArray(r.usuarios) ? r.usuarios : [];
     if(!usuarios.length){ tbody.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Nenhum usuário.</td></tr>'; return; }
     tbody.innerHTML = usuarios.map(u=>{
-      const flags = `E:${u.flag_extrato ? '1' : '0'} R:${u.flag_recebimento ? '1' : '0'} C:${u.flag_cadastros ? '1' : '0'} K:${u.flag_conciliacao ? '1' : '0'} O:${u.flag_opcoes ? '1' : '0'}`;
+      const flags = `E:${u.flag_extrato ? '1' : '0'} R:${u.flag_recebimento ? '1' : '0'} C:${u.flag_cadastros ? '1' : '0'} K:${u.flag_conciliacao ? '1' : '0'} V:${u.flag_validacao_pix ? '1' : '0'} O:${u.flag_opcoes ? '1' : '0'}`;
       const ativo = u.ativo ? 'Sim' : 'Não';
       return `<tr><td>${u.username}</td><td>${u.perfil}</td><td style="font-size:11px">${flags}</td><td>${ativo}</td><td><button class="sec btn-editar-usuario" data-id="${u.id}" type="button" style="width:auto;margin:0;padding:4px 8px">Editar</button></td></tr>`;
     }).join('');
@@ -51,9 +51,9 @@ async function carregarUsuarios(){
 function preencherForm(u){
   if(!u) return;
   el('usuarioId').value=u.id; el('usuarioUsername').value=u.username||''; el('usuarioNome').value=u.nome_exibicao||''; el('usuarioPerfil').value=u.perfil||'OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
-  el('flagExtrato').checked=!!u.flag_extrato; el('flagRecebimento').checked=!!u.flag_recebimento; el('flagCadastros').checked=!!u.flag_cadastros; if(el('flagConciliacao')) el('flagConciliacao').checked=!!u.flag_conciliacao; el('flagOpcoes').checked=!!u.flag_opcoes; el('usuarioAtivo').checked=!!u.ativo;
+  el('flagExtrato').checked=!!u.flag_extrato; el('flagRecebimento').checked=!!u.flag_recebimento; el('flagCadastros').checked=!!u.flag_cadastros; if(el('flagConciliacao')) el('flagConciliacao').checked=!!u.flag_conciliacao; if(el('flagValidacaoPix')) el('flagValidacaoPix').checked=!!u.flag_validacao_pix; el('flagOpcoes').checked=!!u.flag_opcoes; el('usuarioAtivo').checked=!!u.ativo;
   if(String(u.perfil)==='PROPRIETARIO'){ ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=true; }); setStatus('statusUsuario','Proprietário: edição limitada nesta etapa (sem rebaixar/desativar).'); }
-  else { ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; }); setStatus('statusUsuario','Editando usuário.'); }
+  else { ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; }); setStatus('statusUsuario','Editando usuário.'); }
 }
 
 async function carregarConfiguracoes(){
@@ -90,7 +90,7 @@ async function salvarConfiguracaoPix(){
 async function carregarAuditoria(){
   const tbody = el('tabelaAuditoria');
   try {
-    const r = await api('/api/opcoes/auditoria?limite=100');
+    const r = await api('/api/opcoes/auditoria' + '?limite=100');
     const logs = Array.isArray(r.logs) ? r.logs : [];
     if(!logs.length){ tbody.innerHTML='<tr><td colspan="4" style="color:var(--muted)">Sem registros.</td></tr>'; return; }
     tbody.innerHTML = logs.map(l=>`<tr><td style="font-size:11px">${new Date(l.criado_em).toLocaleString('pt-BR')}</td><td>${l.username||'-'}</td><td>${l.acao}</td><td style="font-size:11px">${l.detalhe||''}</td></tr>`).join('');
@@ -113,6 +113,7 @@ async function salvarUsuario(){
     flag_recebimento: el('flagRecebimento').checked ? 1 : 0,
     flag_cadastros: el('flagCadastros').checked ? 1 : 0,
     flag_conciliacao: el('flagConciliacao') && el('flagConciliacao').checked ? 1 : 0,
+    flag_validacao_pix: el('flagValidacaoPix') && el('flagValidacaoPix').checked ? 1 : 0,
     flag_opcoes: el('flagOpcoes').checked ? 1 : 0,
     ativo: el('usuarioAtivo').checked ? 1 : 0,
   };

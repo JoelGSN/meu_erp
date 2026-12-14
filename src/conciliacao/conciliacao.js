@@ -10,19 +10,37 @@ function agoraIso() { return new Date().toISOString(); }
 function normalizarDataFiltro(valor, fimDoDia = false) {
   const txt = String(valor || '').trim();
   if (!txt) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(txt)) {
-    return txt + (fimDoDia ? 'T23:59:59.999' : 'T00:00:00.000');
+  const m = txt.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    const ano = Number(m[1]);
+    const mes = Number(m[2]) - 1;
+    const dia = Number(m[3]);
+    const dt = fimDoDia
+      ? new Date(ano, mes, dia, 23, 59, 59, 999)
+      : new Date(ano, mes, dia, 0, 0, 0, 0);
+    if (Number.isNaN(dt.getTime())) return null;
+    return dt.toISOString();
   }
   const d = new Date(txt);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString();
 }
 
-export async function listarConciliacao({ limite = 200, itemId = null, dataInicial = null, dataFinal = null } = {}) {
+export async function listarConciliacao({
+  limite = 200,
+  itemId = null,
+  dataInicial = null,
+  dataFinal = null,
+  pixDataInicial = null,
+  pixDataFinal = null,
+  pixDatasSeparadas = false,
+} = {}) {
   const lim = Math.min(Math.max(Number(limite) || 200, 1), 500);
   const item = String(itemId || '').trim();
   const dtIni = normalizarDataFiltro(dataInicial, false);
   const dtFim = normalizarDataFiltro(dataFinal, true);
+  const dtPixIni = pixDatasSeparadas ? normalizarDataFiltro(pixDataInicial, false) : dtIni;
+  const dtPixFim = pixDatasSeparadas ? normalizarDataFiltro(pixDataFinal, true) : dtFim;
 
   const whereT = [];
   const paramsT = [];
@@ -45,8 +63,8 @@ export async function listarConciliacao({ limite = 200, itemId = null, dataInici
 
   const whereC = ["COALESCE(UPPER(status),'') <> 'INUTILIZADA'"];
   const paramsC = [];
-  if (dtIni) { whereC.push("datetime(criado_em) >= datetime(?)"); paramsC.push(dtIni); }
-  if (dtFim) { whereC.push("datetime(criado_em) <= datetime(?)"); paramsC.push(dtFim); }
+  if (dtPixIni) { whereC.push("datetime(criado_em) >= datetime(?)"); paramsC.push(dtPixIni); }
+  if (dtPixFim) { whereC.push("datetime(criado_em) <= datetime(?)"); paramsC.push(dtPixFim); }
   const whereCSql = 'WHERE ' + whereC.join(' AND ');
 
   const cobrancas = await all(`

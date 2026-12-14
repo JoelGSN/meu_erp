@@ -366,11 +366,19 @@ export async function initDb() {
       flag_cadastros INTEGER NOT NULL DEFAULT 0,
       flag_opcoes INTEGER NOT NULL DEFAULT 0,
       flag_conciliacao INTEGER NOT NULL DEFAULT 0,
+      flag_validacao_pix INTEGER NOT NULL DEFAULT 0,
       criado_em TEXT NOT NULL,
       atualizado_em TEXT NOT NULL
     )
   `);
   await run('CREATE INDEX IF NOT EXISTS idx_usuarios_username ON usuarios(username)');
+
+  const colunasUsuarios = await all("PRAGMA table_info(usuarios)");
+  const nomesColunasUsuarios = new Set(colunasUsuarios.map((c) => c.name));
+  if (!nomesColunasUsuarios.has('flag_validacao_pix')) {
+    await run('ALTER TABLE usuarios ADD COLUMN flag_validacao_pix INTEGER NOT NULL DEFAULT 0');
+  }
+  await run("UPDATE usuarios SET flag_validacao_pix = 1 WHERE perfil = 'PROPRIETARIO' AND (flag_validacao_pix IS NULL OR flag_validacao_pix = 0)");
 
   // Auditoria de acesso e acoes (retencao aproximada de 5 dias).
   await run(`

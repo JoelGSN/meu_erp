@@ -67,8 +67,25 @@ h1 { margin: 0 0 4px; font-size: 28px; }
 p.sub { margin: 0 0 20px; color: var(--cor-texto-secundario); }
 
 .topbar { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom: 12px; }
-.topbar-acoes { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-.btn-topo { width:auto; margin-top:0; white-space:nowrap; }
+.topbar-acoes { display:flex; gap:8px; align-items:center; flex-wrap:nowrap; }
+.btn-topo {
+  width:150px;
+  min-width:150px;
+  min-height:40px;
+  margin-top:0;
+  padding:8px 12px;
+  white-space:nowrap;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  transition:none;
+  transform:none;
+}
+.btn-topo:hover,
+.btn-topo:active,
+.btn-topo:focus {
+  transform:none;
+}
 
 .grid { display: grid; gap: 16px; grid-template-columns: 360px minmax(0, 1fr); }
 .panel { background: var(--cor-fundo-painel-translucido); border: 1px solid var(--cor-borda); border-radius: 14px; padding: 16px; }
@@ -154,6 +171,51 @@ th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top
   box-shadow: 0 10px 30px var(--cor-sombra-forte);
 }
 .modal-senha h3 { margin: 0 0 8px; }
+
+/* Modal de acesso negado */
+.modal-acesso-negado-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 24, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 99999;
+  backdrop-filter: blur(3px);
+}
+.modal-acesso-negado {
+  width: 100%;
+  max-width: 440px;
+  background: var(--cor-fundo-painel);
+  color: var(--cor-texto);
+  border: 1px solid #9b3b3b;
+  border-radius: 14px;
+  padding: 22px 24px;
+  box-shadow: 0 18px 48px var(--cor-sombra-forte);
+  text-align: center;
+}
+.modal-acesso-negado h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  color: #ff8a8a;
+}
+.modal-acesso-negado p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--cor-texto);
+}
+.modal-acesso-negado button {
+  width: auto;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid #9b3b3b;
+  background: #7a2929;
+  color: var(--cor-branco);
+  font-weight: 600;
+  cursor: pointer;
+}
 
 .logo-preview-wrap { margin-top: 10px; }
 .logo-preview-img { width: 96px; height: 96px; object-fit: contain; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-branco); padding: 6px; display: block; }

@@ -18,7 +18,7 @@
   function temFlag(usuario, flag) {
     if (!usuario) return false;
     if (String(usuario.perfil) === 'PROPRIETARIO') return true;
-    return Number(usuario.flags?.[flag]) === 1;
+    return Number((usuario.flags && usuario.flags[flag])) === 1;
   }
 
   function ocultar(el) {
@@ -28,14 +28,68 @@
     el.tabIndex = -1;
   }
 
+  function mostrarAvisoNegadoERedirecionar(mensagem) {
+    if (window.__modalAcessoNegadoAberto) return;
+    window.__modalAcessoNegadoAberto = true;
+    var confirmando = false;
+
+    function irMenu() {
+      if (confirmando) return;
+      confirmando = true;
+      var btn = document.getElementById('btnConfirmarAcessoNegado');
+      if (btn) btn.disabled = true;
+      var ov = document.getElementById('aviso-permissao-negada');
+      if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+      window.location.replace('/menu.html');
+    }
+
+    var overlay = document.getElementById('aviso-permissao-negada');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'aviso-permissao-negada';
+      overlay.className = 'modal-acesso-negado-overlay';
+      overlay.setAttribute('role', 'alertdialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-labelledby', 'aviso-permissao-negada-titulo');
+
+      var caixa = document.createElement('div');
+      caixa.className = 'modal-acesso-negado';
+
+      var titulo = document.createElement('h3');
+      titulo.id = 'aviso-permissao-negada-titulo';
+      titulo.textContent = 'Acesso negado';
+
+      var texto = document.createElement('p');
+      texto.textContent = mensagem || 'Acesso negado. Você não tem permissão para acessar este módulo. Entre em contato com o administrador.';
+
+      var botao = document.createElement('button');
+      botao.id = 'btnConfirmarAcessoNegado';
+      botao.type = 'button';
+      botao.textContent = 'Voltar ao Menu Iniciar';
+      botao.addEventListener('click', irMenu);
+
+      caixa.appendChild(titulo);
+      caixa.appendChild(texto);
+      caixa.appendChild(botao);
+      overlay.appendChild(caixa);
+
+      (document.body || document.documentElement).appendChild(overlay);
+      setTimeout(function () { try { botao.focus(); } catch (_) {} }, 20);
+    }
+  }
+
+  window.mostrarModalAcessoNegado = mostrarAvisoNegadoERedirecionar;
+
   function aplicar(usuario) {
     if (!usuario) return;
     const mapaNav = [
       { sel: 'a[href="/index.html"]', flag: 'flag_extrato' },
+      { sel: 'a[href="/extrato.html"]', flag: 'flag_extrato' },
       { sel: 'a[href="/recebimento-pix.html"]', flag: 'flag_recebimento' },
       { sel: 'a[href="/cadastro.html"]', flag: 'flag_cadastros' },
       { sel: 'a[href="/opcoes.html"]', flag: 'flag_opcoes' },
       { sel: 'a[href="/conciliacao.html"]', flag: 'flag_conciliacao' },
+      { sel: 'a[href="/validacao-pix.html"]', flag: 'flag_validacao_pix' },
     ];
     mapaNav.forEach(({ sel, flag }) => {
       if (!temFlag(usuario, flag)) document.querySelectorAll(sel).forEach(ocultar);
@@ -44,17 +98,15 @@
     const pagina = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
     const paginaFlag = {
       'index.html': 'flag_extrato',
+      'extrato.html': 'flag_extrato',
       'recebimento-pix.html': 'flag_recebimento',
       'cadastro.html': 'flag_cadastros',
       'opcoes.html': 'flag_opcoes',
       'conciliacao.html': 'flag_conciliacao',
+      'validacao-pix.html': 'flag_validacao_pix',
     }[pagina];
     if (paginaFlag && !temFlag(usuario, paginaFlag)) {
-      const destino = mapaNav.find(m => temFlag(usuario, m.flag));
-      if (destino) {
-        const m = destino.sel.match(/href="([^"]+)"/);
-        if (m) window.location.replace(m[1]);
-      }
+      mostrarAvisoNegadoERedirecionar();
       return;
     }
 

@@ -62,7 +62,13 @@ async function api(path, options = {}) {
       limparSessaoLocal();
       window.location.replace('/login.html');
     }
-    throw new Error(data.error || 'Erro na requisicao.');
+    if (resp.status === 403) {
+      const msg = 'Acesso negado. Você não tem permissão para acessar este módulo. Entre em contato com o administrador.';
+      if (typeof window.mostrarModalAcessoNegado === 'function') window.mostrarModalAcessoNegado(msg);
+      else { window.alert(msg); window.location.replace('/menu.html'); }
+      throw new Error('Acesso negado.');
+    }
+    throw new Error(data.error || 'Erro na requisição.');
   }
   return data;
 }

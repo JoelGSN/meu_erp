@@ -61,9 +61,14 @@ async function cadastrar() {
   }
 }
 
+let loginEmAndamento = false;
 async function entrar() {
+  if (loginEmAndamento) return;
   const username = (el('loginUsuario').value || '').trim() || 'proprietario';
   const senha = el('loginSenha').value || '';
+  loginEmAndamento = true;
+  const btnEntrar = el('btnEntrar');
+  if (btnEntrar) btnEntrar.disabled = true;
   setStatus('statusLogin', 'Entrando...');
   try {
     const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, senha }) });
@@ -72,6 +77,9 @@ async function entrar() {
     window.location.replace('/menu.html');
   } catch (e) {
     setStatus('statusLogin', e.message, true);
+  } finally {
+    loginEmAndamento = false;
+    if (btnEntrar) btnEntrar.disabled = false;
   }
 }
 
@@ -83,4 +91,14 @@ const btnCadastrar = el('btnCadastrar');
 if (btnCadastrar) btnCadastrar.addEventListener('click', cadastrar);
 const btnEntrar = el('btnEntrar');
 if (btnEntrar) btnEntrar.addEventListener('click', entrar);
+
+['loginUsuario', 'loginSenha'].forEach((id) => {
+  const input = el(id);
+  if (!input) return;
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    entrar();
+  });
+});
 carregarStatus();

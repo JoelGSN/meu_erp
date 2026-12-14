@@ -15,7 +15,11 @@
     .tag-pendente { background:#2e2412; color:#f3d08a; border-color:#6a5322; }
     .tag-inutil { background:#3a1a1a; color:#f1a7a7; border-color:#7a3333; }
     .tag-grupo { display:inline-block; min-width:20px; padding:1px 6px; margin:0 2px; border-radius:999px; background:#1f3a66; border:1px solid #3e6db3; font-size:11px; font-weight:700; color:#d8e8ff; }
-    .acao-inutilizar { width:auto; margin-top:0; padding:6px 10px; font-size:12px; }
+    .acao-topo { width:auto; margin-top:0; padding:8px 12px; font-size:12px; }
+    .barra-acoes-massa { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin: 10px 0 6px; }
+    .contador-selecionados { color: var(--muted); font-size: 13px; margin-left:auto; }
+    .col-selecao { width: 42px; text-align:center; }
+    .check-linha { width:16px; height:16px; cursor:pointer; }
     .muted { color: var(--muted); }
   </style>
 </head>
@@ -24,10 +28,11 @@
     <div class="topbar">
       <div>
         <h1>Contas a receber - Validação de Pix</h1>
-        <p class="sub">Consulte as cobranças Pix, confira a conciliação e inutilize as que não foram conciliadas.</p>
+        <p class="sub">Consulte as cobranças Pix, marque os itens e aplique a ação em massa. Itens conciliados não podem ser inutilizados.</p>
       </div>
       <div class="topbar-acoes">
         <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo" href="/menu-financeiro.html">Financeiro</a>
         <a class="link-botao sec btn-topo" href="/menu-contas-receber.html">Contas a receber</a>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
         <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
@@ -51,6 +56,12 @@
           <button id="btnAtualizarValidacao" class="sec" type="button">Atualizar</button>
         </div>
       </div>
+
+      <div class="barra-acoes-massa">
+        <button id="btnInutilizarSelecionados" class="acao-topo" type="button">Inutilizar</button>
+        <button id="btnDesfazerSelecionados" class="acao-topo sec" type="button">Desfazer inutilização</button>
+        <div id="contadorSelecionadosValidacao" class="contador-selecionados">0 selecionado(s)</div>
+      </div>
       <div id="statusValidacao" class="status"></div>
     </div>
 
@@ -62,13 +73,13 @@
       <table class="table" style="margin-top:10px">
         <thead>
           <tr>
+            <th class="col-selecao"><input id="checkSelecionarTodosVisiveis" class="check-linha" type="checkbox" title="Marcar/desmarcar todos os itens visíveis" /></th>
             <th>Criada em</th>
             <th>Cobrar de</th>
             <th>Descrição</th>
             <th>Valor</th>
             <th>Status</th>
             <th>Conciliação</th>
-            <th>Ação</th>
           </tr>
         </thead>
         <tbody id="tbodyValidacaoPix">
@@ -77,6 +88,8 @@
       </table>
     </div>
   </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/senhaModal.js"></script>
   <script src="/modulos/validacao-pix/validacao-pix.js"></script>
 </body>
 </html>

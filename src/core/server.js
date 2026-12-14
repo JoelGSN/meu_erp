@@ -71,6 +71,9 @@ import {
   gerarCobrancaRecebimentoPixComAtualizacaoInteligente,
   listarCobrancasParaValidacaoPix,
   inutilizarCobrancaPix,
+  desfazerInutilizacaoCobrancaPix,
+  inutilizarCobrancasPixEmLote,
+  desfazerInutilizacaoCobrancasPixEmLote,
 } from '../pix/bancoInterPix.js';
 import {
   listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix,
@@ -253,7 +256,7 @@ app.get('/api/auth/status', async (req, res, next) => {
   } catch (erro) { next(erro); }
 });
 
-app.get('/api/auth/me', async (req, res) => {
+app.get('/api/auth/me', autenticarSessao, async (req, res) => {
   res.json({ ok: true, usuario: req.usuarioAutenticado || null });
 });
 
@@ -299,7 +302,9 @@ app.use('/api', (req, res, next) => {
   const f = u.flags || {};
   const ok =
     (p.startsWith('/pluggy') || p.startsWith('/contas') || p.startsWith('/transacoes')) ? !!f.flag_extrato :
+    (p.startsWith('/pix/cobrancas/validacao') || p.includes('desfazer-inutilizacao') || p.includes('/inutilizar')) ? !!f.flag_validacao_pix :
     (p.startsWith('/pix')) ? !!f.flag_recebimento :
+    (req.method === 'GET' && p === '/cadastros/bancos') ? (!!f.flag_cadastros || !!f.flag_conciliacao || !!f.flag_recebimento || !!f.flag_extrato) :
     (p.startsWith('/cadastros')) ? !!f.flag_cadastros :
     (p.startsWith('/opcoes')) ? !!f.flag_opcoes :
     (p.startsWith('/conciliacao')) ? !!f.flag_conciliacao : true;
@@ -587,7 +592,7 @@ app.post(BANCO_INTER_CONFIG.rotas.pixCobrancas, async (req, res, next) => {
   }
 });
 
-app.get('/api/pix/cobrancas/validacao', exigirFlag('flag_conciliacao'), async (req, res, next) => {
+app.get('/api/pix/cobrancas/validacao', exigirFlag('flag_validacao_pix'), async (req, res, next) => {
   try {
     const dataInicial = String(req.query?.dataInicial || '').trim() || null;
     const dataFinal = String(req.query?.dataFinal || '').trim() || null;
@@ -597,10 +602,40 @@ app.get('/api/pix/cobrancas/validacao', exigirFlag('flag_conciliacao'), async (r
   } catch (erro) { next(erro); }
 });
 
-app.post('/api/pix/cobrancas/:id/inutilizar', exigirFlag('flag_conciliacao'), async (req, res, next) => {
+app.post('/api/pix/cobrancas/inutilizar-lote', exigirFlag('flag_validacao_pix'), async (req, res, next) => {
   try {
+    if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para inutilizar as cobranças Pix selecionadas.')) return;
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const r = await inutilizarCobrancasPixEmLote(ids);
+    await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'PIX_COBRANCAS_INUTILIZADAS_LOTE', detalhe: 'Inutilizadas em lote: ' + r.inutilizados + ' (solicitados ' + r.solicitados + ', conciliados ' + r.conciliados + ', já inutilizados ' + r.jaInutilizados + ')', ip: ipDoReq(req) });
+    res.json({ ok: true, ...r });
+  } catch (erro) { next(erro); }
+});
+
+app.post('/api/pix/cobrancas/desfazer-inutilizacao-lote', exigirFlag('flag_validacao_pix'), async (req, res, next) => {
+  try {
+    if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para desfazer a inutilização das cobranças Pix selecionadas.')) return;
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const r = await desfazerInutilizacaoCobrancasPixEmLote(ids);
+    await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'PIX_COBRANCAS_INUTILIZACAO_DESFEITA_LOTE', detalhe: 'Inutilização desfeita em lote: ' + r.desfeitos + ' (solicitados ' + r.solicitados + ', não inutilizados ' + r.naoInutilizados + ')', ip: ipDoReq(req) });
+    res.json({ ok: true, ...r });
+  } catch (erro) { next(erro); }
+});
+
+app.post('/api/pix/cobrancas/:id/inutilizar', exigirFlag('flag_validacao_pix'), async (req, res, next) => {
+  try {
+    if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para inutilizar a cobrança Pix.')) return;
     const r = await inutilizarCobrancaPix(req.params.id);
     await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'PIX_COBRANCA_INUTILIZADA', detalhe: 'Cobrança Pix inutilizada: ' + String(req.params.id || ''), ip: ipDoReq(req) });
+    res.json({ ok: true, ...r });
+  } catch (erro) { next(erro); }
+});
+
+app.post('/api/pix/cobrancas/:id/desfazer-inutilizacao', exigirFlag('flag_validacao_pix'), async (req, res, next) => {
+  try {
+    if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para desfazer a inutilização da cobrança Pix.')) return;
+    const r = await desfazerInutilizacaoCobrancaPix(req.params.id);
+    await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'PIX_COBRANCA_INUTILIZACAO_DESFEITA', detalhe: 'Inutilização desfeita da cobrança Pix: ' + String(req.params.id || ''), ip: ipDoReq(req) });
     res.json({ ok: true, ...r });
   } catch (erro) { next(erro); }
 });
@@ -710,7 +745,21 @@ app.get(BANCO_INTER_CONFIG.rotas.conciliacaoLancamentos, exigirFlag('flag_concil
     const itemId = String(req.query?.itemId || '').trim();
     const dataInicial = String(req.query?.dataInicial || '').trim() || null;
     const dataFinal = String(req.query?.dataFinal || '').trim() || null;
-    res.json({ ok: true, ...(await listarConciliacao({ limite: req.query?.limite || 200, itemId: itemId || null, dataInicial, dataFinal })) });
+    const pixDatasSeparadas = req.query?.pixDataInicial !== undefined || req.query?.pixDataFinal !== undefined;
+    const pixDataInicial = String(req.query?.pixDataInicial || '').trim() || null;
+    const pixDataFinal = String(req.query?.pixDataFinal || '').trim() || null;
+    res.json({
+      ok: true,
+      ...(await listarConciliacao({
+        limite: req.query?.limite || 200,
+        itemId: itemId || null,
+        dataInicial,
+        dataFinal,
+        pixDataInicial,
+        pixDataFinal,
+        pixDatasSeparadas,
+      })),
+    });
   } catch (e) { next(e); }
 });
 app.post(BANCO_INTER_CONFIG.rotas.conciliacaoConciliar, exigirFlag('flag_conciliacao'), async (req, res, next) => {

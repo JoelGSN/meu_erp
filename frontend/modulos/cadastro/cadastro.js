@@ -1,4 +1,4 @@
-﻿/*
+/*
   frontend/js/bancoInterCadastro.js
   Tela de cadastro (Chaves Pix / Bancos) - CRUD via API, com sessão obrigatória.
 */
@@ -17,6 +17,12 @@ async function api(path, options = {}) {
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     if (resp.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
+    if (resp.status === 403) {
+      const msg = 'Acesso negado. Você não tem permissão para acessar este módulo. Entre em contato com o administrador.';
+      if (typeof window.mostrarModalAcessoNegado === 'function') window.mostrarModalAcessoNegado(msg);
+      else { window.alert(msg); window.location.replace('/menu.html'); }
+      throw new Error('Acesso negado.');
+    }
     throw new Error(data.error || 'Erro na requisição.');
   }
   return data;
@@ -248,6 +254,12 @@ async function enviarLogoBanco(senha) {
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     if (resp.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
+    if (resp.status === 403) {
+      const msg = 'Acesso negado. Você não tem permissão para acessar este módulo. Entre em contato com o administrador.';
+      if (typeof window.mostrarModalAcessoNegado === 'function') window.mostrarModalAcessoNegado(msg);
+      else { window.alert(msg); window.location.replace('/menu.html'); }
+      throw new Error('Acesso negado.');
+    }
     throw new Error(data.error || 'Erro ao enviar a logo.');
   }
   return data.logoUrl || null;

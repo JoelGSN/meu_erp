@@ -36,6 +36,12 @@ async function chamarApi(caminho, opcoes = {}) {
   const dados = await resposta.json().catch(() => ({}));
   if (!resposta.ok) {
     if (resposta.status === 401) { limparSessaoLocal(); window.location.replace('/login.html'); }
+    if (resposta.status === 403) {
+      const msg = 'Acesso negado. Você não tem permissão para acessar este módulo. Entre em contato com o administrador.';
+      if (typeof window.mostrarModalAcessoNegado === 'function') window.mostrarModalAcessoNegado(msg);
+      else { window.alert(msg); window.location.replace('/menu.html'); }
+      throw new Error('Acesso negado.');
+    }
     throw new Error(dados.error || 'Erro na requisição');
   }
   return dados;
@@ -114,7 +120,7 @@ function montarMensagemWhats() {
   const padrao = (pegarElemento('whatsMensagemPadrao')?.value || '').trim() || MSG_PADRAO_WHATS;
   const linhas = [padrao, ''];
   if (cobranca) {
-    if (cobranca.cobrarDe) linhas.push(`Cobrar de: ${cobranca.cobrarDe}`);
+    if (cobranca.cobrarDe) linhas.push(`Nome do Cliente: ${cobranca.cobrarDe}`);
     if (cobranca.valor !== undefined && cobranca.valor !== null && cobranca.valor !== '') linhas.push(`Valor: ${formatarMoeda(cobranca.valor)}`);
     const nome = String(cobranca?.bancoUtilizado?.nomeBanco || '').trim();
     if (nome) linhas.push(`Recebedor/Banco: ${nome}`);
