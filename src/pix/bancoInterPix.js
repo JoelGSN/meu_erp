@@ -956,29 +956,75 @@ export async function listarCobrancasRecebimentoPixBancoInter(limite = 20) {
 function normalizarDataFiltroValidacao(valor, fimDoDia = false) {
   const txt = String(valor || '').trim();
   if (!txt) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(txt)) return txt + (fimDoDia ? 'T23:59:59.999' : 'T00:00:00.000');
+  const partes = txt.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (partes) {
+    const ano = Number(partes[1]);
+    const mes = Number(partes[2]) - 1;
+    const dia = Number(partes[3]);
+    const data = fimDoDia ? new Date(ano, mes, dia, 23, 59, 59, 999) : new Date(ano, mes, dia, 0, 0, 0, 0);
+    if (Number.isNaN(data.getTime()) || data.getFullYear() !== ano || data.getMonth() !== mes || data.getDate() !== dia) return null;
+    return data.toISOString();
+  }
   const d = new Date(txt);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString();
 }
 
-export async function listarCobrancasParaValidacaoPix({ limite = 200, dataInicial = null, dataFinal = null } = {}) {
+export async function listarCobrancasParaValidacaoPix({ limite = 200, dataInicial = null, dataFinal = null, statusConciliacao = 'TODOS' } = {}) {
   const lim = Math.min(Math.max(Number(limite) || 200, 1), 500);
   const dtIni = normalizarDataFiltroValidacao(dataInicial, false);
   const dtFim = normalizarDataFiltroValidacao(dataFinal, true);
-  const where = [];
-  const params = [];
-  if (dtIni) { where.push('datetime(criado_em) >= datetime(?)'); params.push(dtIni); }
-  if (dtFim) { where.push('datetime(criado_em) <= datetime(?)'); params.push(dtFim); }
-  const whereSql = where.length ? ('WHERE ' + where.join(' AND ')) : '';
+  const wherePeriodo = [];
+  const paramsPeriodo = [];
+  if (dtIni) { wherePeriodo.push('datetime(criado_em) >= datetime(?)'); paramsPeriodo.push(dtIni); }
+  if (dtFim) { wherePeriodo.push('datetime(criado_em) <= datetime(?)'); paramsPeriodo.push(dtFim); }
+  const wherePeriodoSql = wherePeriodo.length ? ('WHERE ' + wherePeriodo.join(' AND ')) : '';
+  const statusFiltro = String(statusConciliacao || 'TODOS').trim().toUpperCase();
+  const statusExpressao = {
+    NAO_CONCILIADOS: `NOT EXISTS (
+      SELECT 1 FROM conciliacao_itens ci
+      JOIN conciliacoes c ON c.id = ci.conciliacao_id
+      WHERE ci.lado = 'COBRANCA' AND ci.referencia_id = cobrancas_pix.id
+    ) AND COALESCE(UPPER(cobrancas_pix.status), '') <> 'INUTILIZADA'`,
+    CONCILIADOS: `EXISTS (
+      SELECT 1 FROM conciliacao_itens ci
+      JOIN conciliacoes c ON c.id = ci.conciliacao_id
+      WHERE ci.lado = 'COBRANCA' AND ci.referencia_id = cobrancas_pix.id
+    )`,
+    INUTILIZADOS: `UPPER(COALESCE(cobrancas_pix.status, '')) = 'INUTILIZADA'`,
+  };
+  if (statusFiltro !== 'TODOS' && !statusExpressao[statusFiltro]) {
+    const erro = new Error('Status da conciliação inválido.');
+    erro.status = 400;
+    throw erro;
+  }
+  const whereLista = [...wherePeriodo];
+  if (statusExpressao[statusFiltro]) whereLista.push(statusExpressao[statusFiltro]);
+  const whereListaSql = whereLista.length ? ('WHERE ' + whereLista.join(' AND ')) : '';
+  const resumoLinha = await get(`
+    SELECT COUNT(*) AS total,
+      SUM(CASE WHEN EXISTS (
+        SELECT 1 FROM conciliacao_itens ci
+        JOIN conciliacoes c ON c.id = ci.conciliacao_id
+        WHERE ci.lado = 'COBRANCA' AND ci.referencia_id = cobrancas_pix.id
+      ) THEN 1 ELSE 0 END) AS conciliadas,
+      SUM(CASE WHEN COALESCE(UPPER(cobrancas_pix.status), '') <> 'INUTILIZADA' AND NOT EXISTS (
+        SELECT 1 FROM conciliacao_itens ci
+        JOIN conciliacoes c ON c.id = ci.conciliacao_id
+        WHERE ci.lado = 'COBRANCA' AND ci.referencia_id = cobrancas_pix.id
+      ) THEN 1 ELSE 0 END) AS naoConciliadas,
+      SUM(CASE WHEN UPPER(COALESCE(status, '')) = 'INUTILIZADA' THEN 1 ELSE 0 END) AS inutilizadas
+    FROM cobrancas_pix
+    ${wherePeriodoSql}
+  `, paramsPeriodo);
   const linhas = await all(`
     SELECT id, valor, descricao, cobrar_de, status, criado_em, atualizado_em, concluido_em,
            status_confirmacao_financeira, banco_nome, chave_pix_apelido, chave_pix_tipo, origem_meio_pagamento
     FROM cobrancas_pix
-    ${whereSql}
+    ${whereListaSql}
     ORDER BY datetime(criado_em) DESC
     LIMIT ?
-  `, [...params, lim]);
+  `, [...paramsPeriodo, lim]);
   const vinculos = await all(`
     SELECT ci.referencia_id, c.grupo_numero
     FROM conciliacao_itens ci
@@ -990,7 +1036,7 @@ export async function listarCobrancasParaValidacaoPix({ limite = 200, dataInicia
     if (!mapa.has(v.referencia_id)) mapa.set(v.referencia_id, []);
     mapa.get(v.referencia_id).push(Number(v.grupo_numero));
   }
-  return linhas.map((l) => {
+  const cobrancas = linhas.map((l) => {
     const grupos = Array.from(new Set((mapa.get(l.id) || []).filter(Boolean))).sort((a,b)=>a-b);
     const status = String(l.status || '').toUpperCase();
     const inutilizada = status === 'INUTILIZADA';
@@ -1013,6 +1059,15 @@ export async function listarCobrancasParaValidacaoPix({ limite = 200, dataInicia
       podeDesfazerInutilizacao: inutilizada,
     };
   });
+  return {
+    cobrancas,
+    resumo: {
+      total: Number(resumoLinha?.total || 0),
+      conciliadas: Number(resumoLinha?.conciliadas || 0),
+      naoConciliadas: Number(resumoLinha?.naoConciliadas || 0),
+      inutilizadas: Number(resumoLinha?.inutilizadas || 0),
+    },
+  };
 }
 
 export async function inutilizarCobrancaPix(idCobranca) {

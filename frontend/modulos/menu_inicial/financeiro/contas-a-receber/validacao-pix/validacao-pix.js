@@ -208,16 +208,20 @@ async function carregar(){
   params.set('limite', '300');
   const di = (el('filtroDataInicialValidacao')?.value || '').trim();
   const df = (el('filtroDataFinalValidacao')?.value || '').trim();
+  const statusConciliacao = (el('filtroStatusConciliacaoValidacao')?.value || 'TODOS').trim();
   if (di) params.set('dataInicial', di);
   if (df) params.set('dataFinal', df);
+  params.set('statusConciliacao', statusConciliacao);
   const r = await api('/api/pix/cobrancas/validacao' + '?' + params.toString());
   const lista = Array.isArray(r.cobrancas) ? r.cobrancas : [];
   renderLista(lista);
-  const conciliadas = lista.filter(x=>x.conciliada).length;
-  const pendentes = lista.filter(x=>!x.conciliada && !x.inutilizada).length;
-  const inutilizadas = lista.filter(x=>x.inutilizada).length;
+  const resumoPeriodo = r.resumo || {};
+  const conciliadas = Number(resumoPeriodo.conciliadas ?? lista.filter(x=>x.conciliada).length);
+  const pendentes = Number(resumoPeriodo.naoConciliadas ?? lista.filter(x=>!x.conciliada && !x.inutilizada).length);
+  const inutilizadas = Number(resumoPeriodo.inutilizadas ?? lista.filter(x=>x.inutilizada).length);
+  const total = Number(resumoPeriodo.total ?? lista.length);
   const resumo = el('resumoValidacao');
-  if (resumo) resumo.textContent = 'Total: ' + lista.length + ' | Conciliadas: ' + conciliadas + ' | Não conciliadas: ' + pendentes + ' | Inutilizadas: ' + inutilizadas;
+  if (resumo) resumo.textContent = 'Periodo - Total: ' + total + ' | Conciliadas: ' + conciliadas + ' | Nao conciliadas: ' + pendentes + ' | Inutilizadas: ' + inutilizadas;
   atualizarContadorSelecionados();
   setStatus('Lista atualizada.');
 }
@@ -245,7 +249,7 @@ async function hardRefresh(ev){
   if(!token()){ window.location.replace('/login.html'); return; }
   try { await api('/api/auth/status'); } catch { limparSessao(); window.location.replace('/login.html'); return; }
   const btnAplicar = el('btnAplicarFiltroValidacao'); if (btnAplicar) btnAplicar.addEventListener('click', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
-  const btnLimpar = el('btnLimparFiltroValidacao'); if (btnLimpar) btnLimpar.addEventListener('click', function(){ const a=el('filtroDataInicialValidacao'); const b=el('filtroDataFinalValidacao'); if(a) a.value=''; if(b) b.value=''; carregar().catch(function(e){ setStatus(e.message,true); }); });
+  const btnLimpar = el('btnLimparFiltroValidacao'); if (btnLimpar) btnLimpar.addEventListener('click', function(){ const a=el('filtroDataInicialValidacao'); const b=el('filtroDataFinalValidacao'); const s=el('filtroStatusConciliacaoValidacao'); if(a) a.value=''; if(b) b.value=''; if(s) s.value='TODOS'; carregar().catch(function(e){ setStatus(e.message,true); }); });
   const btnAtualizar = el('btnAtualizarValidacao'); if (btnAtualizar) btnAtualizar.addEventListener('click', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
   const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
   const btnHard = el('botaoHardRefresh'); if (btnHard && !btnHard.__hardRefreshBound) { btnHard.__hardRefreshBound = true; btnHard.addEventListener('click', hardRefresh); }

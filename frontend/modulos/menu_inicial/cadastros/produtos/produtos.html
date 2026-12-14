@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Produtos e estoque</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/produtos/produtos.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div><h1>Produtos e estoque</h1><p class="sub">Cadastre produtos e acompanhe cada movimentação do estoque.</p></div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo" href="/menu-cadastros.html">Cadastros</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <section class="cards indicadores" aria-label="Resumo de produtos">
+      <div class="card"><div class="meta">Total de produtos</div><div class="bal" id="totalProdutos">0</div></div>
+      <div class="card"><div class="meta">Ativos</div><div class="bal" id="produtosAtivos">0</div></div>
+      <div class="card"><div class="meta">Inativos</div><div class="bal" id="produtosInativos">0</div></div>
+      <div class="card"><div class="meta">Estoque zero</div><div class="bal" id="produtosEstoqueZero">0</div></div>
+    </section>
+
+    <main class="produtos-layout">
+      <section class="panel">
+        <div class="titulo-form"><h2 id="tituloProduto">Novo produto</h2><a href="/categorias-produtos.html">Gerenciar categorias</a></div>
+        <form id="formProduto">
+          <input id="produtoId" type="hidden" />
+          <label for="produtoCodigo">Código do produto</label>
+          <input id="produtoCodigo" type="text" value="Gerado automaticamente ao salvar" readonly />
+          <label for="produtoNome">Nome do produto *</label>
+          <input id="produtoNome" type="text" maxlength="180" required />
+          <label for="produtoDescricao">Descrição / função</label>
+          <textarea id="produtoDescricao" maxlength="1000" rows="3"></textarea>
+          <label for="produtoCategoria">Categoria</label>
+          <select id="produtoCategoria"><option value="">Sem categoria</option></select>
+          <label for="produtoUnidade">Unidade de medida *</label>
+          <select id="produtoUnidade" required>
+            <option value="UN">UN — Unidade</option><option value="KG">KG — Quilograma</option>
+            <option value="G">G — Grama</option><option value="LT">LT — Litro</option>
+            <option value="ML">ML — Mililitro</option><option value="MT">MT — Metro</option>
+            <option value="M2">M² — Metro quadrado</option><option value="M3">M³ — Metro cúbico</option>
+            <option value="CX">CX — Caixa</option><option value="PCT">PCT — Pacote</option>
+            <option value="FD">FD — Fardo</option><option value="PAR">PAR — Par</option>
+            <option value="RL">RL — Rolo</option><option value="SC">SC — Saco</option>
+          </select>
+          <div class="campos-duplos">
+            <div><label for="produtoMarca">Marca / fabricante</label><input id="produtoMarca" maxlength="120" /></div>
+            <div><label for="produtoModelo">Modelo / referência</label><input id="produtoModelo" maxlength="120" /></div>
+          </div>
+          <label for="produtoCodigoBarras">Código de barras</label>
+          <input id="produtoCodigoBarras" type="text" inputmode="numeric" maxlength="64" placeholder="Somente números; zeros à esquerda são preservados" />
+          <label for="produtoStatus">Status</label>
+          <select id="produtoStatus"><option value="ATIVO">Ativo</option><option value="INATIVO">Inativo</option></select>
+          <div id="campoSaldoInicial">
+            <label for="produtoSaldoInicial">Saldo inicial (opcional)</label>
+            <input id="produtoSaldoInicial" type="number" min="0" step="0.000001" value="0" />
+            <small>Um saldo maior que zero será registrado como movimentação de saldo inicial.</small>
+          </div>
+          <div id="ajusteUnidade" class="aviso-unidade" hidden>
+            <strong>A unidade será alterada com ajuste auditável.</strong>
+            <label for="motivoAlteracaoUnidade">Motivo *</label>
+            <input id="motivoAlteracaoUnidade" maxlength="500" />
+            <label for="saldoNovaUnidade">Saldo desejado na nova unidade</label>
+            <input id="saldoNovaUnidade" type="number" min="0" step="0.000001" value="0" />
+            <small>O saldo da unidade anterior será zerado no histórico e o novo saldo será registrado na unidade escolhida.</small>
+          </div>
+          <div class="acoes-form"><button id="btnSalvarProduto" type="submit">Salvar produto</button><button id="btnCancelarProduto" class="sec" type="button" hidden>Cancelar edição</button></div>
+        </form>
+        <div id="statusProduto" class="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <div class="titulo-lista"><div><h2>Produtos cadastrados</h2><p class="sub compacto">Pesquisa e filtros com paginação.</p></div></div>
+        <div class="filtros-produtos">
+          <div class="busca"><label for="filtroBuscaProduto">Pesquisar</label><input id="filtroBuscaProduto" placeholder="Nome, código ou código de barras" /></div>
+          <div><label for="filtroCategoriaProduto">Categoria</label><select id="filtroCategoriaProduto"><option value="">Todas</option></select></div>
+          <div><label for="filtroStatusProduto">Status</label><select id="filtroStatusProduto"><option value="TODOS">Todos</option><option value="ATIVO">Ativos</option><option value="INATIVO">Inativos</option></select></div>
+          <label class="check-filtro"><input id="filtroEstoqueZero" type="checkbox" /> Estoque zero</label>
+          <button id="btnAplicarFiltrosProduto" class="sec" type="button">Aplicar filtros</button>
+          <button id="btnLimparFiltrosProduto" class="sec" type="button">Limpar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Produto</th><th>Categoria</th><th>Unidade</th><th>Marca</th><th>Estoque</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody id="tbodyProdutos"><tr><td colspan="8" class="muted">Carregando produtos...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="paginacao"><button id="btnPaginaAnterior" class="sec" type="button">Anterior</button><span id="textoPaginacao">Página 1</span><button id="btnProximaPagina" class="sec" type="button">Próxima</button></div>
+      </section>
+    </main>
+
+    <section id="painelEstoque" class="panel painel-detalhe" hidden>
+      <div class="titulo-lista"><div><h2 id="tituloEstoque">Movimentar estoque</h2><p id="saldoAtualEstoque" class="sub compacto"></p></div><button class="sec fechar-painel" data-fechar="painelEstoque" type="button">Fechar</button></div>
+      <form id="formMovimentacao" class="form-movimentacao">
+        <input id="movimentoProdutoId" type="hidden" />
+        <div><label for="movimentoTipo">Tipo</label><select id="movimentoTipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE">Ajuste por saldo desejado</option></select></div>
+        <div id="campoQuantidadeMovimento"><label for="movimentoQuantidade">Quantidade *</label><input id="movimentoQuantidade" type="number" min="0.000001" step="0.000001" /></div>
+        <div id="campoSaldoDesejado" hidden><label for="movimentoSaldoDesejado">Novo saldo desejado *</label><input id="movimentoSaldoDesejado" type="number" min="0" step="0.000001" /></div>
+        <div><label for="movimentoMotivo">Motivo *</label><input id="movimentoMotivo" maxlength="500" required /></div>
+        <div><label for="movimentoReferencia">Referência / documento</label><input id="movimentoReferencia" maxlength="120" /></div>
+        <button id="btnRegistrarMovimentacao" type="submit">Registrar movimentação</button>
+      </form>
+      <div id="statusEstoque" class="status"></div>
+    </section>
+
+    <section id="painelHistorico" class="panel painel-detalhe" hidden>
+      <div class="titulo-lista"><div><h2 id="tituloHistorico">Histórico de estoque</h2><p class="sub compacto">O histórico é preservado; correções são registradas como ajustes.</p></div><button class="sec fechar-painel" data-fechar="painelHistorico" type="button">Fechar</button></div>
+      <div class="filtros-historico">
+        <div><label for="historicoDataInicial">Data inicial</label><input id="historicoDataInicial" type="date" /></div>
+        <div><label for="historicoDataFinal">Data final</label><input id="historicoDataFinal" type="date" /></div>
+        <div><label for="historicoTipo">Tipo</label><select id="historicoTipo"><option value="TODOS">Todos</option><option value="SALDO_INICIAL">Saldo inicial</option><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE">Ajuste</option><option value="ALTERACAO_UNIDADE">Alteração de unidade</option></select></div>
+        <button id="btnFiltrarHistorico" class="sec" type="button">Aplicar filtros</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Data</th><th>Tipo</th><th>Quantidade</th><th>Unidade</th><th>Saldo resultante</th><th>Motivo</th><th>Referência</th><th>Responsável</th></tr></thead><tbody id="tbodyHistorico"><tr><td colspan="8" class="muted">Selecione um produto.</td></tr></tbody></table>
+      </div>
+      <div class="paginacao"><button id="btnHistoricoAnterior" class="sec" type="button">Anterior</button><span id="textoPaginacaoHistorico">Página 1</span><button id="btnHistoricoProxima" class="sec" type="button">Próxima</button></div>
+    </section>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/senhaModal.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/produtos/produtos.js"></script>
+</body>
+</html>

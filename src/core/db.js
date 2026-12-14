@@ -18,6 +18,7 @@ import sqlite3 from 'sqlite3';           // Biblioteca do SQLite
 import path from 'node:path';             // Ajuda a montar caminhos de arquivo
 import fs from 'node:fs';                 // Ajuda a criar pastas/arquivos
 import { fileURLToPath } from 'node:url'; // Ajuda a descobrir pasta atual no ESM
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 // Descobre a pasta onde este arquivo db.js está.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,12 +30,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
   - Aqui usamos /tmp na Vercel apenas para o app nao quebrar em testes simples.
 */
 const ehVercel = process.env.VERCEL === '1';
-const dbDir = ehVercel
-  ? path.join('/tmp', 'api_banco_db')
-  : path.resolve(__dirname, '../../database');
+const dbPathConfigurado = process.env.API_BANCO_SQLITE_PATH
+  ? path.resolve(process.env.API_BANCO_SQLITE_PATH)
+  : '';
+const dbDir = dbPathConfigurado
+  ? path.dirname(dbPathConfigurado)
+  : ehVercel
+    ? path.join('/tmp', 'api_banco_db')
+    : path.resolve(__dirname, '../../database');
 
 // Caminho completo do arquivo do banco SQLite.
-const dbPath = path.join(dbDir, 'banco.sqlite');
+const dbPath = dbPathConfigurado || path.join(dbDir, 'banco.sqlite');
 
 // Garante que a pasta database exista. Se nǜo existir, cria.
 fs.mkdirSync(dbDir, { recursive: true });
@@ -48,13 +54,21 @@ sqlite3.verbose();
 
 // Abre/cria o arquivo do banco de dados.
 const raw = new sqlite3.Database(dbPath);
+const contextoTransacao = new AsyncLocalStorage();
+let filaOperacoesBanco = Promise.resolve();
+
+function enfileirarOperacao(operacao) {
+  const resultado = filaOperacoesBanco.then(operacao, operacao);
+  filaOperacoesBanco = resultado.then(() => undefined, () => undefined);
+  return resultado;
+}
 
 /*
   FUNÇÃO: run
   - Executa SQL que não precisa devolver linhas (CREATE, INSERT, UPDATE...).
   - Retorna quantas linhas foram afetadas e o último ID inserido (quando houver).
 */
-function run(sql, params = []) {
+function executarRun(sql, params = []) {
   return new Promise((resolve, reject) => {
     raw.run(sql, params, function onRun(err) {
       if (err) return reject(err); // Se deu erro, rejeita a Promise
@@ -68,7 +82,7 @@ function run(sql, params = []) {
   - Busca apenas UMA linha.
   - Exemplo: verificar se já existe conta com determinado ID.
 */
-function get(sql, params = []) {
+function executarGet(sql, params = []) {
   return new Promise((resolve, reject) => {
     raw.get(sql, params, (err, row) => {
       if (err) return reject(err);
@@ -82,12 +96,42 @@ function get(sql, params = []) {
   - Busca VÁRIAS linhas.
   - Exemplo: listar todas as contas ou transações.
 */
-function all(sql, params = []) {
+function executarAll(sql, params = []) {
   return new Promise((resolve, reject) => {
     raw.all(sql, params, (err, rows) => {
       if (err) return reject(err);
       resolve(rows); // rows é um array (pode vir vazio [])
     });
+  });
+}
+
+function run(sql, params = []) {
+  if (contextoTransacao.getStore()) return executarRun(sql, params);
+  return enfileirarOperacao(() => executarRun(sql, params));
+}
+
+function get(sql, params = []) {
+  if (contextoTransacao.getStore()) return executarGet(sql, params);
+  return enfileirarOperacao(() => executarGet(sql, params));
+}
+
+function all(sql, params = []) {
+  if (contextoTransacao.getStore()) return executarAll(sql, params);
+  return enfileirarOperacao(() => executarAll(sql, params));
+}
+
+export function withTransaction(callback) {
+  if (contextoTransacao.getStore()) return Promise.resolve().then(callback);
+  return enfileirarOperacao(async () => {
+    await executarRun('BEGIN IMMEDIATE');
+    try {
+      const resultado = await contextoTransacao.run({ ativa: true }, callback);
+      await executarRun('COMMIT');
+      return resultado;
+    } catch (erro) {
+      try { await executarRun('ROLLBACK'); } catch {}
+      throw erro;
+    }
   });
 }
 
@@ -302,6 +346,149 @@ export async function initDb() {
   `);
   await run('CREATE INDEX IF NOT EXISTS idx_grupos_caixa_tipo ON grupos_caixa(tipo)');
 
+  await run(`
+    CREATE TABLE IF NOT EXISTS categorias_produtos_codigos (
+      codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+      reservado_em TEXT NOT NULL
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS categorias_produtos (
+      id TEXT PRIMARY KEY,
+      codigo INTEGER NOT NULL UNIQUE,
+      nome TEXT NOT NULL,
+      nome_normalizado TEXT NOT NULL UNIQUE,
+      descricao TEXT,
+      status TEXT NOT NULL DEFAULT 'ATIVA' CHECK (status IN ('ATIVA', 'INATIVA')),
+      criado_em TEXT NOT NULL,
+      atualizado_em TEXT NOT NULL,
+      FOREIGN KEY (codigo) REFERENCES categorias_produtos_codigos(codigo) ON DELETE RESTRICT
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_categorias_produtos_nome ON categorias_produtos(nome COLLATE NOCASE)');
+  await run('CREATE INDEX IF NOT EXISTS idx_categorias_produtos_status ON categorias_produtos(status)');
+
+  await run(`
+    CREATE TABLE IF NOT EXISTS produtos_codigos (
+      codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+      reservado_em TEXT NOT NULL
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS produtos (
+      id TEXT PRIMARY KEY,
+      codigo INTEGER NOT NULL UNIQUE,
+      operacao_criacao_id TEXT NOT NULL UNIQUE,
+      payload_hash TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      descricao TEXT,
+      categoria_id TEXT,
+      unidade_medida TEXT NOT NULL CHECK (unidade_medida IN ('UN','KG','G','LT','ML','MT','M2','M3','CX','PCT','FD','PAR','RL','SC')),
+      marca TEXT,
+      modelo TEXT,
+      codigo_barras TEXT,
+      status TEXT NOT NULL DEFAULT 'ATIVO' CHECK (status IN ('ATIVO', 'INATIVO')),
+      criado_em TEXT NOT NULL,
+      atualizado_em TEXT NOT NULL,
+      FOREIGN KEY (codigo) REFERENCES produtos_codigos(codigo) ON DELETE RESTRICT,
+      FOREIGN KEY (categoria_id) REFERENCES categorias_produtos(id) ON DELETE RESTRICT
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_produtos_nome ON produtos(nome COLLATE NOCASE)');
+  await run('CREATE INDEX IF NOT EXISTS idx_produtos_categoria ON produtos(categoria_id)');
+  await run('CREATE INDEX IF NOT EXISTS idx_produtos_status ON produtos(status)');
+  await run(`CREATE UNIQUE INDEX IF NOT EXISTS ux_produtos_codigo_barras_ativos
+    ON produtos(codigo_barras) WHERE status = 'ATIVO' AND codigo_barras IS NOT NULL AND codigo_barras <> ''`);
+  await run(`
+    CREATE TABLE IF NOT EXISTS movimentacoes_estoque (
+      id TEXT PRIMARY KEY,
+      produto_id TEXT NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('SALDO_INICIAL','ENTRADA','SAIDA','AJUSTE')),
+      quantidade_micros INTEGER NOT NULL CHECK (quantidade_micros > 0),
+      unidade_medida TEXT NOT NULL CHECK (unidade_medida IN ('UN','KG','G','LT','ML','MT','M2','M3','CX','PCT','FD','PAR','RL','SC')),
+      efeito INTEGER NOT NULL CHECK (efeito IN (-1, 1)),
+      saldo_resultante_micros INTEGER NOT NULL CHECK (saldo_resultante_micros >= 0),
+      motivo TEXT NOT NULL,
+      referencia TEXT,
+      usuario_id TEXT,
+      usuario_nome TEXT,
+      operacao_id TEXT NOT NULL UNIQUE,
+      payload_hash TEXT NOT NULL,
+      criado_em TEXT NOT NULL,
+      FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_movimentacoes_estoque_produto_data ON movimentacoes_estoque(produto_id, criado_em DESC)');
+  await run('CREATE INDEX IF NOT EXISTS idx_movimentacoes_estoque_tipo_data ON movimentacoes_estoque(tipo, criado_em DESC)');
+  await run(`
+    CREATE TABLE IF NOT EXISTS produtos_historico_unidade (
+      id TEXT PRIMARY KEY,
+      produto_id TEXT NOT NULL,
+      unidade_anterior TEXT NOT NULL,
+      unidade_nova TEXT NOT NULL,
+      saldo_anterior_micros INTEGER NOT NULL CHECK (saldo_anterior_micros >= 0),
+      saldo_novo_micros INTEGER NOT NULL CHECK (saldo_novo_micros >= 0),
+      motivo TEXT NOT NULL,
+      usuario_id TEXT,
+      usuario_nome TEXT,
+      operacao_id TEXT NOT NULL UNIQUE,
+      criado_em TEXT NOT NULL,
+      FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_produtos_historico_unidade_produto_data ON produtos_historico_unidade(produto_id, criado_em DESC)');
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_movimentacoes_estoque_bloquear_alteracao
+    BEFORE UPDATE ON movimentacoes_estoque BEGIN
+      SELECT RAISE(ABORT, 'Movimentações de estoque são imutáveis.');
+    END`);
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_movimentacoes_estoque_bloquear_exclusao
+    BEFORE DELETE ON movimentacoes_estoque BEGIN
+      SELECT RAISE(ABORT, 'Movimentações de estoque não podem ser excluídas.');
+    END`);
+
+  await run(`
+    CREATE TABLE IF NOT EXISTS fornecedores (
+      id TEXT PRIMARY KEY,
+      tipo_pessoa TEXT NOT NULL CHECK (tipo_pessoa IN ('F', 'J')),
+      cpf TEXT UNIQUE,
+      cnpj TEXT UNIQUE,
+      razao_social TEXT,
+      nome_fantasia TEXT,
+      nome_completo TEXT,
+      nome_sistema TEXT NOT NULL,
+      situacao_cadastral TEXT,
+      inscricao_estadual TEXT,
+      telefone TEXT,
+      email TEXT,
+      cep TEXT,
+      logradouro TEXT,
+      numero TEXT,
+      complemento TEXT,
+      bairro TEXT,
+      municipio TEXT,
+      uf TEXT,
+      criado_em TEXT NOT NULL,
+      atualizado_em TEXT NOT NULL,
+      CHECK (
+        (tipo_pessoa = 'F' AND cpf IS NOT NULL AND cnpj IS NULL AND nome_completo IS NOT NULL)
+        OR (tipo_pessoa = 'J' AND cnpj IS NOT NULL AND cpf IS NULL)
+      )
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS fornecedores_codigos (
+      codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+      fornecedor_id TEXT NOT NULL UNIQUE,
+      FOREIGN KEY (fornecedor_id) REFERENCES fornecedores(id) ON DELETE CASCADE
+    )
+  `);
+  await run(`
+    INSERT OR IGNORE INTO fornecedores_codigos (fornecedor_id)
+    SELECT id FROM fornecedores ORDER BY criado_em ASC, id ASC
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_fornecedores_nome_sistema ON fornecedores(nome_sistema COLLATE NOCASE)');
+  await run('CREATE INDEX IF NOT EXISTS idx_fornecedores_tipo_pessoa ON fornecedores(tipo_pessoa)');
+
   const colunasTransacoes = await all("PRAGMA table_info(transacoes)");
   const nomesColunasTransacoes = new Set(colunasTransacoes.map((c) => c.name));
   if (!nomesColunasTransacoes.has('grupo_caixa_id')) {
@@ -337,8 +524,7 @@ export async function initDb() {
   const sessaoSqlRow = await get(`SELECT sql FROM sqlite_master WHERE type='table' AND name='sessoes_autenticacao'`);
   const sessaoSql = String(sessaoSqlRow?.sql || '');
   if (sessaoSql && /FOREIGN KEY/i.test(sessaoSql)) {
-    await run('BEGIN IMMEDIATE');
-    try {
+    await withTransaction(async () => {
       await run(`CREATE TABLE IF NOT EXISTS sessoes_autenticacao_novo (
         id TEXT PRIMARY KEY,
         usuario_id TEXT NOT NULL,
@@ -351,11 +537,7 @@ export async function initDb() {
                  SELECT id, usuario_id, token_hash, criado_em, expira_em, revogado_em FROM sessoes_autenticacao`);
       await run('DROP TABLE sessoes_autenticacao');
       await run('ALTER TABLE sessoes_autenticacao_novo RENAME TO sessoes_autenticacao');
-      await run('COMMIT');
-    } catch (e) {
-      try { await run('ROLLBACK'); } catch {}
-      throw e;
-    }
+    });
   } else {
     await run(`
       CREATE TABLE IF NOT EXISTS sessoes_autenticacao (

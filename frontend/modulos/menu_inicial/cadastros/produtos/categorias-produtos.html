@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Categorias de produtos</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/produtos/produtos.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div><h1>Categorias de produtos</h1><p class="sub">Gerencie categorias sem perder vínculos já usados por produtos.</p></div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo" href="/menu-cadastros.html">Cadastros</a>
+        <a class="link-botao sec btn-topo" href="/produtos.html">Produtos</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main class="produtos-layout">
+      <section class="panel">
+        <h2 id="tituloCategoria">Nova categoria</h2>
+        <form id="formCategoria">
+          <input id="categoriaId" type="hidden" />
+          <label for="categoriaCodigo">Código</label><input id="categoriaCodigo" value="Gerado automaticamente ao salvar" readonly />
+          <label for="categoriaNome">Nome *</label><input id="categoriaNome" maxlength="120" required />
+          <label for="categoriaDescricao">Descrição</label><textarea id="categoriaDescricao" rows="3" maxlength="500"></textarea>
+          <label for="categoriaStatus">Status</label><select id="categoriaStatus"><option value="ATIVA">Ativa</option><option value="INATIVA">Inativa</option></select>
+          <div class="acoes-form"><button id="btnSalvarCategoria" type="submit">Salvar categoria</button><button id="btnCancelarCategoria" class="sec" type="button" hidden>Cancelar edição</button></div>
+        </form>
+        <div id="statusCategoria" class="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Categorias cadastradas</h2>
+        <div class="filtros-historico">
+          <div style="flex:1;min-width:220px"><label for="buscaCategoria">Pesquisar categoria</label><input id="buscaCategoria" placeholder="Nome ou código" /></div>
+          <button id="btnBuscarCategoria" class="sec" type="button">Pesquisar</button>
+          <button id="btnLimparBuscaCategoria" class="sec" type="button">Limpar</button>
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:620px"><thead><tr><th>Código</th><th>Nome</th><th>Descrição</th><th>Status</th><th>Ações</th></tr></thead><tbody id="tbodyCategorias"><tr><td colspan="5" class="muted">Carregando categorias...</td></tr></tbody></table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/produtos/categorias-produtos.js"></script>
+</body>
+</html>

@@ -83,6 +83,14 @@ import {
 import {
   listarGruposCaixa, criarGrupoCaixa, atualizarGrupoCaixa, removerGrupoCaixa,
 } from '../cadastros/gruposCaixa.js';
+import {
+  listarCategoriasProdutos, criarCategoriaProduto, atualizarCategoriaProduto,
+  listarProdutos, obterProduto, criarProduto, atualizarProduto,
+  registrarMovimentacaoEstoque, listarMovimentacoesEstoque,
+} from '../cadastros/produtos.js';
+import {
+  listarFornecedores, obterFornecedor, criarFornecedor, atualizarFornecedor, consultarCnpj,
+} from '../cadastros/fornecedores.js';
 
 // Descobre diretório atual deste arquivo (src/)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -217,14 +225,17 @@ const paginasHtml = {
   '/menu-financeiro.html': 'modulos/navegacao/menu/menu-financeiro.html',
   '/menu-contas-receber.html': 'modulos/navegacao/menu/menu-contas-receber.html',
   '/menu-cadastros.html': 'modulos/navegacao/menu/menu-cadastros.html',
-  '/index.html': 'modulos/contas-a-receber/extrato/extrato.html',
-  '/extrato.html': 'modulos/contas-a-receber/extrato/extrato.html',
-  '/recebimento-pix.html': 'modulos/contas-a-receber/recebimento-pix/recebimento-pix.html',
-  '/cadastro.html': 'modulos/cadastros/cadastro/cadastro.html',
-  '/grupos-caixa.html': 'modulos/cadastros/grupos-caixa/grupos-caixa.html',
-  '/conciliacao.html': 'modulos/financeiro/conciliacao/conciliacao.html',
-  '/validacao-pix.html': 'modulos/contas-a-receber/validacao-pix/validacao-pix.html',
-  '/opcoes.html': 'modulos/configuracoes/opcoes/opcoes.html',
+  '/produtos.html': 'modulos/menu_inicial/cadastros/produtos/produtos.html',
+  '/categorias-produtos.html': 'modulos/menu_inicial/cadastros/produtos/categorias-produtos.html',
+  '/fornecedores.html': 'modulos/menu_inicial/cadastros/fornecedores/fornecedores.html',
+  '/index.html': 'modulos/menu_inicial/financeiro/contas-a-receber/extrato/extrato.html',
+  '/extrato.html': 'modulos/menu_inicial/financeiro/contas-a-receber/extrato/extrato.html',
+  '/recebimento-pix.html': 'modulos/menu_inicial/financeiro/contas-a-receber/recebimento-pix/recebimento-pix.html',
+  '/cadastro.html': 'modulos/menu_inicial/cadastros/cadastro_contas/cadastro.html',
+  '/grupos-caixa.html': 'modulos/menu_inicial/cadastros/grupos-caixa/grupos-caixa.html',
+  '/conciliacao.html': 'modulos/menu_inicial/financeiro/contas-a-receber/conciliacao/conciliacao.html',
+  '/validacao-pix.html': 'modulos/menu_inicial/financeiro/contas-a-receber/validacao-pix/validacao-pix.html',
+  '/opcoes.html': 'modulos/menu_inicial/configuracoes/opcoes/opcoes.html',
 };
 for (const [rotaPublica, arquivoRelativo] of Object.entries(paginasHtml)) {
   app.get(rotaPublica, (_req, res) => {
@@ -312,6 +323,7 @@ app.use('/api', (req, res, next) => {
     (p.startsWith('/pix')) ? !!f.flag_recebimento :
     (req.method === 'GET' && p === '/cadastros/bancos') ? (!!f.flag_cadastros || !!f.flag_conciliacao || !!f.flag_recebimento || !!f.flag_extrato) :
     (req.method === 'GET' && p === '/cadastros/grupos-caixa') ? (!!f.flag_cadastros || !!f.flag_conciliacao) :
+    (p.startsWith('/fornecedores')) ? !!f.flag_cadastros :
     (p.startsWith('/cadastros')) ? !!f.flag_cadastros :
     (p.startsWith('/opcoes')) ? !!f.flag_opcoes :
     (p.startsWith('/conciliacao')) ? !!f.flag_conciliacao : true;
@@ -600,6 +612,80 @@ app.delete(BANCO_INTER_CONFIG.rotas.cadastrosGruposCaixaItem, async (req, res, n
   } catch (e) { next(e); }
 });
 
+/* ===== Produtos, categorias e estoque ===== */
+app.get(BANCO_INTER_CONFIG.rotas.categoriasProdutos, async (req, res, next) => {
+  try {
+    const categorias = await listarCategoriasProdutos({ q: req.query?.q, incluirInativas: req.query?.ativas !== '1' });
+    res.json({ ok: true, categorias });
+  } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.categoriasProdutos, async (req, res, next) => {
+  try { res.status(201).json({ ok: true, categoria: await criarCategoriaProduto(req.body || {}) }); } catch (e) { next(e); }
+});
+app.put(BANCO_INTER_CONFIG.rotas.categoriaProdutoItem, async (req, res, next) => {
+  try { res.json({ ok: true, categoria: await atualizarCategoriaProduto(req.params.id, req.body || {}) }); } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.produtos, async (req, res, next) => {
+  try {
+    res.json({ ok: true, ...(await listarProdutos({
+      q: req.query?.q, categoriaId: req.query?.categoriaId, status: req.query?.status,
+      estoqueZero: req.query?.estoqueZero, pagina: req.query?.pagina, limite: req.query?.limite,
+    })) });
+  } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.produtos, async (req, res, next) => {
+  try { res.status(201).json({ ok: true, produto: await criarProduto(req.body || {}, req.usuarioAutenticado) }); } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.produtoMovimentacoes, async (req, res, next) => {
+  try {
+    res.json({ ok: true, ...(await listarMovimentacoesEstoque(req.params.id, {
+      dataInicial: req.query?.dataInicial, dataFinal: req.query?.dataFinal,
+      tipo: req.query?.tipo, pagina: req.query?.pagina, limite: req.query?.limite,
+    })) });
+  } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.produtoMovimentacoes, async (req, res, next) => {
+  try {
+    const resultado = await registrarMovimentacaoEstoque(req.params.id, req.body || {}, req.usuarioAutenticado);
+    if (!resultado.repetida) {
+      await registrarAuditoria({
+        usuarioId: req.usuarioAutenticado?.id,
+        username: req.usuarioAutenticado?.username,
+        acao: 'ESTOQUE_MOVIMENTADO',
+        detalhe: `${resultado.movimentacao.tipo} produto=${req.params.id} quantidade=${resultado.movimentacao.quantidade} ${resultado.movimentacao.unidadeMedida}`,
+        ip: ipDoReq(req),
+      });
+    }
+    res.json({ ok: true, ...resultado });
+  } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.produtoItem, async (req, res, next) => {
+  try { res.json({ ok: true, produto: await obterProduto(req.params.id) }); } catch (e) { next(e); }
+});
+app.put(BANCO_INTER_CONFIG.rotas.produtoItem, async (req, res, next) => {
+  try { res.json({ ok: true, produto: await atualizarProduto(req.params.id, req.body || {}, req.usuarioAutenticado) }); } catch (e) { next(e); }
+});
+
+/* ===== Fornecedores ===== */
+app.get(BANCO_INTER_CONFIG.rotas.fornecedores, async (req, res, next) => {
+  try {
+    const fornecedores = await listarFornecedores({ q: req.query?.q, tipo: req.query?.tipo });
+    res.json({ ok: true, fornecedores });
+  } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.fornecedorItem, async (req, res, next) => {
+  try { res.json({ ok: true, fornecedor: await obterFornecedor(req.params.id) }); } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.consultaCnpjFornecedor, async (req, res, next) => {
+  try { res.json({ ok: true, dados: await consultarCnpj(req.body?.cnpj) }); } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.fornecedores, async (req, res, next) => {
+  try { res.status(201).json({ ok: true, fornecedor: await criarFornecedor(req.body || {}) }); } catch (e) { next(e); }
+});
+app.put(BANCO_INTER_CONFIG.rotas.fornecedorItem, async (req, res, next) => {
+  try { res.json({ ok: true, fornecedor: await atualizarFornecedor(req.params.id, req.body || {}) }); } catch (e) { next(e); }
+});
+
 /*
   ROTA: POST /api/pix/cobrancas
   - Exige bancoId + chavePixId cadastrados (selecionados na UI).
@@ -626,9 +712,10 @@ app.get('/api/pix/cobrancas/validacao', exigirFlag('flag_validacao_pix'), async 
   try {
     const dataInicial = String(req.query?.dataInicial || '').trim() || null;
     const dataFinal = String(req.query?.dataFinal || '').trim() || null;
+    const statusConciliacao = String(req.query?.statusConciliacao || 'TODOS').trim().toUpperCase();
     const limite = req.query?.limite ?? req.query?.limit ?? 200;
-    const cobrancas = await listarCobrancasParaValidacaoPix({ limite, dataInicial, dataFinal });
-    res.json({ ok: true, cobrancas });
+    const resultado = await listarCobrancasParaValidacaoPix({ limite, dataInicial, dataFinal, statusConciliacao });
+    res.json({ ok: true, ...resultado });
   } catch (erro) { next(erro); }
 });
 
@@ -872,6 +959,8 @@ app.use((erro, _req, res, _next) => {
   let mensagemSegura;
   if (status >= 400 && status < 500) {
     mensagemSegura = [mensagemOriginal || 'Requisição inválida', codigoDescricao].filter(Boolean).join(' | ');
+  } else if (status === 503 && erro?.mensagemPublica) {
+    mensagemSegura = erro.mensagemPublica;
   } else if (status === 503) {
     mensagemSegura = 'Serviço externo indisponível no momento (Pluggy/Banco Inter). Tente novamente em instantes.';
   } else {
@@ -934,9 +1023,12 @@ if (ehExecucaoDireta && !rodandoNaVercel) {
     forcarSaida.unref?.();
 
     try {
-      await new Promise((resolve, reject) => {
+      const fechamentoHttp = new Promise((resolve, reject) => {
         servidorHttp.close((erro) => (erro ? reject(erro) : resolve()));
       });
+      // Evita que conexoes HTTP persistentes mantenham o processo aberto no Windows.
+      servidorHttp.closeAllConnections?.();
+      await fechamentoHttp;
     } catch (erro) {
       if (erro?.code !== 'ERR_SERVER_NOT_RUNNING') {
         console.error('Erro ao fechar servidor HTTP:', erro?.message || erro);

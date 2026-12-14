@@ -9,7 +9,10 @@
   <style>
     .filtros { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-bottom:12px; }
     .filtros > div { min-width: 170px; }
-    .filtros input { margin-top:6px; }
+    .filtros input, .filtros select { margin-top:6px; }
+    .filtros #btnAplicarFiltroValidacao,
+    .filtros #btnLimparFiltroValidacao,
+    .filtros #btnAtualizarValidacao { width:132px; min-height:40px; margin-top:0; }
     .tag { display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600; border:1px solid rgba(255,255,255,.08); }
     .tag-ok { background:#14301f; color:#8be3a0; border-color:#225f39; }
     .tag-pendente { background:#2e2412; color:#f3d08a; border-color:#6a5322; }
@@ -50,9 +53,18 @@
           <label for="filtroDataFinalValidacao">Data final</label>
           <input id="filtroDataFinalValidacao" type="date" />
         </div>
+        <div>
+          <label for="filtroStatusConciliacaoValidacao">Status da Conciliação</label>
+          <select id="filtroStatusConciliacaoValidacao">
+            <option value="TODOS">Todos</option>
+            <option value="NAO_CONCILIADOS">Não conciliados</option>
+            <option value="CONCILIADOS">Conciliados</option>
+            <option value="INUTILIZADOS">Inutilizados</option>
+          </select>
+        </div>
         <div style="display:flex;gap:8px;align-items:end">
           <button id="btnAplicarFiltroValidacao" class="sec" type="button">Aplicar filtro</button>
-          <button id="btnLimparFiltroValidacao" class="sec" type="button">Limpar datas</button>
+          <button id="btnLimparFiltroValidacao" class="sec" type="button">Limpar filtros</button>
           <button id="btnAtualizarValidacao" class="sec" type="button">Atualizar</button>
         </div>
       </div>
@@ -90,6 +102,6 @@
   </div>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>
-  <script src="/modulos/contas-a-receber/validacao-pix/validacao-pix.js"></script>
+  <script src="/modulos/menu_inicial/financeiro/contas-a-receber/validacao-pix/validacao-pix.js"></script>
 </body>
 </html>

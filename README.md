@@ -1,5 +1,19 @@
 # API Banco Inter - Pluggy + SQLite
 
+## Cadastro de fornecedores
+
+O modulo de fornecedores usa as tabelas SQLite `fornecedores` e `fornecedores_codigos`, criadas de forma aditiva durante `initDb()`. A tela mostra um codigo numerico sequencial iniciado em 1; o UUID permanente continua sendo usado internamente. CPF e CNPJ sao normalizados sem mascara e possuem unicidade no banco. O campo CNPJ aceita os formatos numerico e alfanumerico de 14 posicoes; os digitos verificadores seguem o algoritmo modulo 11 da Receita Federal. As rotas exigem sessao e permissao `flag_cadastros`.
+
+- `GET /api/fornecedores?q=&tipo=F|J` - pesquisa por nome ou documento.
+- `GET /api/fornecedores/:id` - consulta um fornecedor para edicao.
+- `POST /api/fornecedores` - cria fornecedor pessoa fisica ou juridica.
+- `PUT /api/fornecedores/:id` - atualiza o registro mantendo o ID.
+- `POST /api/fornecedores/consulta-cnpj` - consulta dados publicos e preenche o formulario, sem salvar o fornecedor.
+
+A Receita Federal disponibiliza consulta oficial de CNPJ por meio do SERPRO. O servico exige contratacao, certificado e-CNPJ e credenciais de acesso, que nao estao configuradas neste projeto. A consulta tenta primeiro a BrasilAPI (`https://brasilapi.com.br/api/cnpj/v1/{cnpj}`), com identificacao explicita do cliente HTTP; se a fonte responder com erro ou estiver indisponivel, usa o acesso publico do CNPJa (`https://api.cnpja.com/v2/establishments/{cnpj}`), sem chave. O acesso publico do CNPJa usa cache de ate 45 dias, pode consultar a Receita em tempo real para dados mais antigos e limita requisicoes por IP. Os timeouts sao de 10 segundos para a primeira fonte e 60 para a alternativa. Se ambas falharem, o formulario continua permitindo cadastro manual. A resposta publica de ambas nao fornece Inscricao Estadual, entao esse campo fica em branco para preenchimento manual.
+
+Para executar os testes de fornecedores em SQLite temporario: `npm test`.
+
 Backend Node.js (ESM) + Express + SQLite (`sqlite3`) para sincronizar contas e transações do **Banco Inter** via Pluggy, com configuração centralizada e foco em clareza para dev júnior.
 
 ## Estrutura

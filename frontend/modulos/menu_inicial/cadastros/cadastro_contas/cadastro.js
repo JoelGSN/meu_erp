@@ -112,9 +112,9 @@ function renderChaves(chaves) {
       <td>${c.tipo || '-'}</td>
       <td style="word-break:break-all">${c.chaveMascarada || '-'}</td>
       <td>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="sec" data-edit-chave="${c.id}" type="button" style="width:auto;margin:0;padding:6px 8px">Editar</button>
-          <button class="sec" data-del-chave="${c.id}" type="button" style="width:auto;margin:0;padding:6px 8px">Remover</button>
+        <div class="acoes-tabela">
+          <button class="sec" data-edit-chave="${c.id}" type="button">Editar</button>
+          <button class="sec" data-del-chave="${c.id}" type="button">Remover</button>
         </div>
       </td>
     </tr>`).join('');
@@ -166,9 +166,9 @@ function renderBancos(bancos) {
       <td>${b.nomeTitular || '-'}<div style="color:var(--muted);font-size:11px">${b.documentoMascarado || '***'}</div></td>
       <td>ISPB ${b.ispb || '-'}<div style="color:var(--muted);font-size:11px;word-break:break-all">Item: ${b.itemId || '-'}</div></td>
       <td>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="sec" data-edit-banco="${b.id}" type="button" style="width:auto;margin:0;padding:6px 8px">Editar</button>
-          <button class="sec" data-del-banco="${b.id}" type="button" style="width:auto;margin:0;padding:6px 8px">Remover</button>
+        <div class="acoes-tabela">
+          <button class="sec" data-edit-banco="${b.id}" type="button">Editar</button>
+          <button class="sec" data-del-banco="${b.id}" type="button">Remover</button>
         </div>
       </td>
     </tr>`).join('');

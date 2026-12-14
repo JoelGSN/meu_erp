@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Fornecedores</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/fornecedores/fornecedores.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Fornecedores</h1>
+        <p class="sub">Cadastre e consulte pessoas físicas e jurídicas.</p>
+      </div>
+      <div class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo" href="/menu-cadastros.html">Cadastros</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="fornecedores-layout">
+      <section class="panel" aria-labelledby="tituloFormulario">
+        <form id="formFornecedor">
+        <h2 id="tituloFormulario">Novo fornecedor</h2>
+        <input id="fornecedorId" type="hidden" />
+
+        <label for="tipoPessoa">Tipo de fornecedor</label>
+        <select id="tipoPessoa" required>
+          <option value="J">Pessoa Jurídica (CNPJ)</option>
+          <option value="F">Pessoa Física (CPF)</option>
+        </select>
+
+        <fieldset id="camposJuridica">
+          <legend>Pessoa Jurídica</legend>
+          <label for="cnpj">CNPJ</label>
+          <div class="linha-consulta">
+            <input id="cnpj" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="18" placeholder="00.000.000/0000-00" required />
+            <button id="btnConsultarCnpj" type="button">Consultar CNPJ</button>
+          </div>
+          <div class="campos-grid">
+            <div><label for="razaoSocial">Razão Social</label><input id="razaoSocial" maxlength="180" /></div>
+            <div><label for="nomeFantasia">Nome Fantasia</label><input id="nomeFantasia" maxlength="180" /></div>
+            <div><label for="situacaoCadastral">Situação Cadastral</label><input id="situacaoCadastral" maxlength="80" /></div>
+            <div><label for="inscricaoEstadual">Inscrição Estadual</label><input id="inscricaoEstadual" maxlength="30" /></div>
+          </div>
+        </fieldset>
+
+        <fieldset id="camposFisica" hidden disabled>
+          <legend>Pessoa Física</legend>
+          <div class="campos-grid">
+            <div><label for="cpf">CPF</label><input id="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required /></div>
+            <div><label for="nomeCompleto">Nome Completo</label><input id="nomeCompleto" maxlength="180" required /></div>
+          </div>
+        </fieldset>
+
+        <label for="nomeSistema">Nome no Meu Sistema <span aria-hidden="true">*</span></label>
+        <input id="nomeSistema" maxlength="120" required placeholder="Ex.: Fornecedor principal" />
+
+        <fieldset class="fieldset-endereco">
+          <legend>Contato e endereço</legend>
+          <div class="campos-grid">
+            <div><label for="telefone">Telefone</label><input id="telefone" maxlength="30" autocomplete="tel" /></div>
+            <div><label for="email">E-mail</label><input id="email" type="email" maxlength="160" autocomplete="email" /></div>
+            <div><label for="cep">CEP</label><input id="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" /></div>
+            <div><label for="logradouro">Logradouro</label><input id="logradouro" maxlength="180" autocomplete="street-address" /></div>
+            <div><label for="numero">Número</label><input id="numero" maxlength="30" /></div>
+            <div><label for="complemento">Complemento</label><input id="complemento" maxlength="120" /></div>
+            <div><label for="bairro">Bairro</label><input id="bairro" maxlength="120" /></div>
+            <div><label for="municipio">Município</label><input id="municipio" maxlength="120" /></div>
+            <div><label for="uf">UF</label><input id="uf" maxlength="2" autocomplete="address-level1" /></div>
+          </div>
+        </fieldset>
+
+        <div class="row botoes-formulario">
+          <button id="btnSalvarFornecedor" type="submit">Salvar Fornecedor</button>
+          <button id="btnLimparFornecedor" class="sec" type="button">Limpar Campos</button>
+          <button id="btnCancelarFornecedor" class="sec" type="button">Cancelar</button>
+        </div>
+        <div id="statusFornecedor" class="status" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="tituloLista">
+        <h2 id="tituloLista">Fornecedores cadastrados</h2>
+        <div class="filtros-fornecedor">
+          <div>
+            <label for="buscaFornecedor">Pesquisar por nome ou CPF/CNPJ</label>
+            <input id="buscaFornecedor" type="search" placeholder="Digite para pesquisar" />
+          </div>
+          <div>
+            <label for="filtroTipo">Tipo</label>
+            <select id="filtroTipo">
+              <option value="">Todos</option>
+              <option value="F">Pessoa Física</option>
+              <option value="J">Pessoa Jurídica</option>
+            </select>
+          </div>
+        </div>
+        <p id="contadorFornecedores" class="contador" aria-live="polite"></p>
+        <div class="table-wrap tabela-fornecedores">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Tipo</th><th>CPF/CNPJ</th><th>Nome no Meu Sistema</th><th>Razão Social / Nome</th><th>Situação</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tbodyFornecedores"><tr><td colspan="7" class="estado-vazio">Carregando fornecedores...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+  <section id="fichaImpressao" class="ficha-impressao" aria-label="Ficha cadastral para impressão"></section>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/fornecedores/fornecedores.js"></script>
+</body>
+</html>

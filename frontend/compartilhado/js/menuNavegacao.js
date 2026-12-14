@@ -86,6 +86,7 @@
     return {
       'cadastro.html': 'flag_cadastros',
       'grupos-caixa.html': 'flag_cadastros',
+      'fornecedores.html': 'flag_cadastros',
       'menu-cadastros.html': 'flag_cadastros'
     }[pagina] || '';
   }

@@ -3,7 +3,7 @@
   Mantem a logica isolada do cadastro/geracao de QR.
 */
 import crypto from 'node:crypto';
-import { all, get, run } from '../core/db.js';
+import { all, get, run, withTransaction } from '../core/db.js';
 
 function agoraIso() { return new Date().toISOString(); }
 
@@ -251,8 +251,7 @@ export async function desfazerConciliacaoGrupo(grupoNumero) {
 export async function salvarGruposCaixaExtrato(itens = []) {
   const lista = Array.isArray(itens) ? itens : [];
   let atualizados = 0;
-  await run('BEGIN IMMEDIATE');
-  try {
+  await withTransaction(async () => {
     for (const item of lista) {
       const id = String(item?.transacaoId || '').trim();
       if (!id) continue;
@@ -264,10 +263,6 @@ export async function salvarGruposCaixaExtrato(itens = []) {
       );
       atualizados += Number(r?.changes || 0);
     }
-    await run('COMMIT');
-  } catch (e) {
-    try { await run('ROLLBACK'); } catch {}
-    throw e;
-  }
+  });
   return { atualizados };
 }
