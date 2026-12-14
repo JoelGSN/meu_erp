@@ -489,6 +489,205 @@ export async function initDb() {
   await run('CREATE INDEX IF NOT EXISTS idx_fornecedores_nome_sistema ON fornecedores(nome_sistema COLLATE NOCASE)');
   await run('CREATE INDEX IF NOT EXISTS idx_fornecedores_tipo_pessoa ON fornecedores(tipo_pessoa)');
 
+  const colunasFornecedores = await all('PRAGMA table_info(fornecedores)');
+  if (!colunasFornecedores.some((coluna) => coluna.name === 'ativo')) {
+    await run('ALTER TABLE fornecedores ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))');
+  }
+
+  await run(`CREATE TABLE IF NOT EXISTS centros_custo_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT, reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS centros_custo (
+    id TEXT PRIMARY KEY, codigo INTEGER NOT NULL UNIQUE, nome TEXT NOT NULL,
+    nome_normalizado TEXT NOT NULL UNIQUE, descricao TEXT,
+    status TEXT NOT NULL DEFAULT 'ATIVO' CHECK (status IN ('ATIVO','INATIVO')),
+    criado_por TEXT, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (codigo) REFERENCES centros_custo_codigos(codigo) ON DELETE RESTRICT
+  )`);
+  const colunasCentrosCusto = new Set((await all('PRAGMA table_info(centros_custo)')).map((c) => c.name));
+  for (const [coluna, tipo] of Object.entries({ departamento: 'TEXT', responsavel: 'TEXT', centro_custo_pai_id: 'TEXT', observacoes: 'TEXT' })) {
+    if (!colunasCentrosCusto.has(coluna)) await run(`ALTER TABLE centros_custo ADD COLUMN ${coluna} ${tipo}`);
+  }
+  await run('CREATE INDEX IF NOT EXISTS idx_centros_custo_status_nome ON centros_custo(status,nome COLLATE NOCASE)');
+  await run('CREATE INDEX IF NOT EXISTS idx_centros_custo_pai ON centros_custo(centro_custo_pai_id)');
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_centros_custo_pai_insert BEFORE INSERT ON centros_custo
+    WHEN NEW.centro_custo_pai_id IS NOT NULL AND (NEW.centro_custo_pai_id=NEW.id OR NOT EXISTS (SELECT 1 FROM centros_custo WHERE id=NEW.centro_custo_pai_id))
+    BEGIN SELECT RAISE(ABORT,'Centro de custo superior inválido.'); END`);
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_centros_custo_pai_update BEFORE UPDATE OF centro_custo_pai_id ON centros_custo
+    WHEN NEW.centro_custo_pai_id IS NOT NULL AND (NEW.centro_custo_pai_id=NEW.id OR NOT EXISTS (SELECT 1 FROM centros_custo WHERE id=NEW.centro_custo_pai_id))
+    BEGIN SELECT RAISE(ABORT,'Centro de custo superior inválido.'); END`);
+  await run(`CREATE TABLE IF NOT EXISTS condicoes_pagamento_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT, reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS condicoes_pagamento (
+    id TEXT PRIMARY KEY, codigo INTEGER NOT NULL UNIQUE, nome TEXT NOT NULL, nome_normalizado TEXT NOT NULL UNIQUE,
+    descricao TEXT, tipo TEXT NOT NULL CHECK (tipo IN ('AVISTA','PRAZO')), quantidade_parcelas INTEGER NOT NULL CHECK (quantidade_parcelas >= 1),
+    intervalo_dias INTEGER NOT NULL DEFAULT 0 CHECK (intervalo_dias >= 0), primeiro_vencimento_dias INTEGER NOT NULL DEFAULT 0 CHECK (primeiro_vencimento_dias >= 0),
+    vencimentos_json TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'ATIVA' CHECK (status IN ('ATIVA','INATIVA')),
+    observacoes TEXT, criado_por TEXT, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (codigo) REFERENCES condicoes_pagamento_codigos(codigo) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_condicoes_pagamento_status_nome ON condicoes_pagamento(status,nome COLLATE NOCASE)');
+  await run(`CREATE TABLE IF NOT EXISTS categorias_despesa (
+    id TEXT PRIMARY KEY, nome TEXT NOT NULL, nome_normalizado TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'ATIVA' CHECK (status IN ('ATIVA','INATIVA')),
+    criado_por TEXT, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL
+  )`);
+
+  await run(`CREATE TABLE IF NOT EXISTS solicitacoes_compra_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT, reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS solicitacoes_compra (
+    id TEXT PRIMARY KEY, codigo INTEGER UNIQUE, operacao_id TEXT UNIQUE, centro_custo_id TEXT NOT NULL,
+    solicitante_id TEXT NOT NULL, solicitante_nome TEXT NOT NULL,
+    justificativa TEXT NOT NULL, prioridade TEXT NOT NULL CHECK (prioridade IN ('NORMAL','ALTA','URGENTE')),
+    observacoes TEXT, status TEXT NOT NULL CHECK (status IN ('RASCUNHO','ABERTA','EM_COMPRA','ATENDIDA','CANCELADA')),
+    criado_em TEXT NOT NULL, finalizada_em TEXT, atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (codigo) REFERENCES solicitacoes_compra_codigos(codigo) ON DELETE RESTRICT,
+    FOREIGN KEY (centro_custo_id) REFERENCES centros_custo(id) ON DELETE RESTRICT
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS solicitacoes_compra_itens (
+    id TEXT PRIMARY KEY, solicitacao_id TEXT NOT NULL, produto_id TEXT NOT NULL,
+    codigo_produto TEXT NOT NULL, nome_produto TEXT NOT NULL, unidade_medida TEXT NOT NULL,
+    quantidade_micros INTEGER NOT NULL CHECK (quantidade_micros > 0), observacoes TEXT,
+    criado_em TEXT NOT NULL,
+    FOREIGN KEY (solicitacao_id) REFERENCES solicitacoes_compra(id) ON DELETE RESTRICT,
+    FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_solicitacoes_compra_status_data ON solicitacoes_compra(status,criado_em DESC)');
+  await run('CREATE INDEX IF NOT EXISTS idx_solicitacoes_compra_itens_solicitacao ON solicitacoes_compra_itens(solicitacao_id)');
+
+  await run(`CREATE TABLE IF NOT EXISTS ordens_compra_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT, reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS ordens_compra (
+    id TEXT PRIMARY KEY, codigo INTEGER UNIQUE, operacao_id TEXT UNIQUE, origem TEXT NOT NULL CHECK (origem IN ('SOLICITACAO','DIRETA')),
+    solicitacao_id TEXT, fornecedor_id TEXT NOT NULL, centro_custo_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('RASCUNHO','CONFIRMADA','PARCIALMENTE_RECEBIDA','RECEBIDA','CANCELADA')),
+    condicao_pagamento TEXT, condicao_pagamento_id TEXT, condicao_pagamento_vencimentos_json TEXT NOT NULL DEFAULT '[0]',
+    previsao_entrega TEXT, observacoes TEXT,
+    frete_centavos INTEGER NOT NULL DEFAULT 0 CHECK (frete_centavos >= 0), outras_despesas_centavos INTEGER NOT NULL DEFAULT 0 CHECK (outras_despesas_centavos >= 0),
+    subtotal_centavos INTEGER NOT NULL DEFAULT 0, desconto_centavos INTEGER NOT NULL DEFAULT 0, total_centavos INTEGER NOT NULL DEFAULT 0,
+    criado_por TEXT NOT NULL, criado_por_nome TEXT NOT NULL, criado_em TEXT NOT NULL,
+    confirmado_por TEXT, confirmado_por_nome TEXT, confirmado_em TEXT,
+    permissao_criacao TEXT NOT NULL, justificativa_excedente TEXT,
+    FOREIGN KEY (codigo) REFERENCES ordens_compra_codigos(codigo) ON DELETE RESTRICT,
+    FOREIGN KEY (solicitacao_id) REFERENCES solicitacoes_compra(id) ON DELETE RESTRICT,
+    FOREIGN KEY (fornecedor_id) REFERENCES fornecedores(id) ON DELETE RESTRICT,
+    FOREIGN KEY (centro_custo_id) REFERENCES centros_custo(id) ON DELETE RESTRICT,
+    FOREIGN KEY (condicao_pagamento_id) REFERENCES condicoes_pagamento(id) ON DELETE RESTRICT,
+    CHECK ((origem='SOLICITACAO' AND solicitacao_id IS NOT NULL) OR (origem='DIRETA' AND solicitacao_id IS NULL))
+  )`);
+  const colunasOrdensCompra = new Set((await all('PRAGMA table_info(ordens_compra)')).map((c) => c.name));
+  if (!colunasOrdensCompra.has('condicao_pagamento_id')) await run('ALTER TABLE ordens_compra ADD COLUMN condicao_pagamento_id TEXT');
+  if (!colunasOrdensCompra.has('condicao_pagamento_vencimentos_json')) await run("ALTER TABLE ordens_compra ADD COLUMN condicao_pagamento_vencimentos_json TEXT NOT NULL DEFAULT '[0]'");
+  await run(`CREATE TABLE IF NOT EXISTS ordens_compra_itens (
+    id TEXT PRIMARY KEY, ordem_id TEXT NOT NULL, solicitacao_item_id TEXT, produto_id TEXT NOT NULL,
+    codigo_produto TEXT NOT NULL, nome_produto TEXT NOT NULL, unidade_medida TEXT NOT NULL,
+    quantidade_micros INTEGER NOT NULL CHECK (quantidade_micros > 0), quantidade_recebida_micros INTEGER NOT NULL DEFAULT 0 CHECK (quantidade_recebida_micros >= 0),
+    valor_unitario_centavos INTEGER NOT NULL CHECK (valor_unitario_centavos >= 0), desconto_centavos INTEGER NOT NULL DEFAULT 0 CHECK (desconto_centavos >= 0),
+    total_centavos INTEGER NOT NULL CHECK (total_centavos >= 0), justificativa_excedente TEXT, observacoes TEXT,
+    criado_em TEXT NOT NULL,
+    FOREIGN KEY (ordem_id) REFERENCES ordens_compra(id) ON DELETE RESTRICT,
+    FOREIGN KEY (solicitacao_item_id) REFERENCES solicitacoes_compra_itens(id) ON DELETE RESTRICT,
+    FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_ordens_compra_status_data ON ordens_compra(status,criado_em DESC)');
+  await run('CREATE INDEX IF NOT EXISTS idx_ordens_compra_origem ON ordens_compra(origem)');
+  await run('CREATE INDEX IF NOT EXISTS idx_ordens_compra_itens_ordem ON ordens_compra_itens(ordem_id)');
+  await run('CREATE INDEX IF NOT EXISTS idx_ordens_compra_itens_solicitacao ON ordens_compra_itens(solicitacao_item_id)');
+  await run(`CREATE TABLE IF NOT EXISTS compras_historico (
+    id TEXT PRIMARY KEY, entidade TEXT NOT NULL, entidade_id TEXT NOT NULL, evento TEXT NOT NULL,
+    dados_json TEXT, usuario_id TEXT, usuario_nome TEXT, permissao_utilizada TEXT, criado_em TEXT NOT NULL
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_compras_historico_entidade_data ON compras_historico(entidade,entidade_id,criado_em DESC)');
+  await run(`CREATE TABLE IF NOT EXISTS recebimentos_compra (
+    id TEXT PRIMARY KEY, ordem_id TEXT NOT NULL, operacao_id TEXT NOT NULL UNIQUE,
+    documento_tipo TEXT, documento_numero TEXT, data_emissao_nf TEXT, observacoes TEXT,
+    recebido_por TEXT NOT NULL, recebido_por_nome TEXT NOT NULL, recebido_em TEXT NOT NULL,
+    estornado_em TEXT, estornado_por TEXT, estornado_por_nome TEXT, estorno_justificativa TEXT,
+    FOREIGN KEY (ordem_id) REFERENCES ordens_compra(id) ON DELETE RESTRICT
+  )`);
+  const colunasRecebimentos = new Set((await all('PRAGMA table_info(recebimentos_compra)')).map((c) => c.name));
+  if (!colunasRecebimentos.has('data_emissao_nf')) await run('ALTER TABLE recebimentos_compra ADD COLUMN data_emissao_nf TEXT');
+  if (!colunasRecebimentos.has('estornado_em')) await run('ALTER TABLE recebimentos_compra ADD COLUMN estornado_em TEXT');
+  if (!colunasRecebimentos.has('estornado_por')) await run('ALTER TABLE recebimentos_compra ADD COLUMN estornado_por TEXT');
+  if (!colunasRecebimentos.has('estornado_por_nome')) await run('ALTER TABLE recebimentos_compra ADD COLUMN estornado_por_nome TEXT');
+  if (!colunasRecebimentos.has('estorno_justificativa')) await run('ALTER TABLE recebimentos_compra ADD COLUMN estorno_justificativa TEXT');
+  await run(`CREATE TABLE IF NOT EXISTS recebimentos_compra_itens (
+    id TEXT PRIMARY KEY, recebimento_id TEXT NOT NULL, ordem_item_id TEXT NOT NULL,
+    produto_id TEXT NOT NULL, quantidade_micros INTEGER NOT NULL CHECK (quantidade_micros > 0),
+    unidade_medida TEXT NOT NULL, operacao_estoque_id TEXT NOT NULL UNIQUE,
+    FOREIGN KEY (recebimento_id) REFERENCES recebimentos_compra(id) ON DELETE RESTRICT,
+    FOREIGN KEY (ordem_item_id) REFERENCES ordens_compra_itens(id) ON DELETE RESTRICT,
+    FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT
+  )`);
+
+  await run(`CREATE TABLE IF NOT EXISTS contas_pagar_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT, reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS contas_pagar (
+    id TEXT PRIMARY KEY, codigo INTEGER NOT NULL UNIQUE, operacao_id TEXT NOT NULL UNIQUE, payload_hash TEXT NOT NULL, fornecedor_id TEXT, favorecido TEXT,
+    descricao TEXT NOT NULL, categoria_id TEXT, centro_custo_id TEXT,
+    origem TEXT NOT NULL CHECK (origem IN ('MANUAL','ORDEM_DE_COMPRA','OUTRA_ORIGEM')),
+    ordem_compra_id TEXT, recebimento_id TEXT UNIQUE, documento_origem TEXT, documento_numero TEXT,
+    data_emissao TEXT, data_competencia TEXT, data_lancamento TEXT NOT NULL,
+    valor_original_centavos INTEGER NOT NULL CHECK (valor_original_centavos >= 0),
+    desconto_centavos INTEGER NOT NULL DEFAULT 0 CHECK (desconto_centavos >= 0),
+    acrescimos_centavos INTEGER NOT NULL DEFAULT 0 CHECK (acrescimos_centavos >= 0),
+    valor_reconhecido_centavos INTEGER NOT NULL CHECK (valor_reconhecido_centavos >= 0),
+    observacoes TEXT, status TEXT NOT NULL DEFAULT 'EM_ABERTO' CHECK (status IN ('EM_ABERTO','PARCIALMENTE_PAGO','PAGO','CANCELADO')),
+    cancelamento_justificativa TEXT, criado_por TEXT NOT NULL, criado_por_nome TEXT NOT NULL,
+    criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (codigo) REFERENCES contas_pagar_codigos(codigo) ON DELETE RESTRICT,
+    FOREIGN KEY (fornecedor_id) REFERENCES fornecedores(id) ON DELETE RESTRICT,
+    FOREIGN KEY (categoria_id) REFERENCES categorias_despesa(id) ON DELETE RESTRICT,
+    FOREIGN KEY (centro_custo_id) REFERENCES centros_custo(id) ON DELETE RESTRICT,
+    FOREIGN KEY (ordem_compra_id) REFERENCES ordens_compra(id) ON DELETE RESTRICT,
+    FOREIGN KEY (recebimento_id) REFERENCES recebimentos_compra(id) ON DELETE RESTRICT
+  )`);
+  const colunasContasPagar = new Set((await all('PRAGMA table_info(contas_pagar)')).map((c) => c.name));
+  if (!colunasContasPagar.has('recebimento_id')) await run('ALTER TABLE contas_pagar ADD COLUMN recebimento_id TEXT');
+  await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_recebimento ON contas_pagar(recebimento_id) WHERE recebimento_id IS NOT NULL');
+  await run(`CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_doc_fornecedor
+    ON contas_pagar(fornecedor_id,documento_numero) WHERE fornecedor_id IS NOT NULL AND documento_numero IS NOT NULL AND documento_numero<>''`);
+  await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_ordem_documento ON contas_pagar(ordem_compra_id,documento_numero) WHERE ordem_compra_id IS NOT NULL AND documento_numero IS NOT NULL AND documento_numero<>\'\'');
+  await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_status_lancamento ON contas_pagar(status,data_lancamento DESC)');
+  await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_fornecedor ON contas_pagar(fornecedor_id)');
+  await run(`CREATE TABLE IF NOT EXISTS contas_pagar_parcelas (
+    id TEXT PRIMARY KEY, conta_id TEXT NOT NULL, numero INTEGER NOT NULL, total_parcelas INTEGER NOT NULL,
+    vencimento TEXT NOT NULL, valor_original_centavos INTEGER NOT NULL CHECK (valor_original_centavos >= 0),
+    juros_centavos INTEGER NOT NULL DEFAULT 0 CHECK (juros_centavos >= 0), multa_centavos INTEGER NOT NULL DEFAULT 0 CHECK (multa_centavos >= 0),
+    desconto_centavos INTEGER NOT NULL DEFAULT 0 CHECK (desconto_centavos >= 0), status TEXT NOT NULL DEFAULT 'EM_ABERTO' CHECK (status IN ('EM_ABERTO','PARCIALMENTE_PAGO','PAGO','CANCELADO')),
+    criado_em TEXT NOT NULL, UNIQUE(conta_id,numero),
+    FOREIGN KEY (conta_id) REFERENCES contas_pagar(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_parcelas_vencimento ON contas_pagar_parcelas(vencimento,status)');
+  await run(`CREATE TABLE IF NOT EXISTS contas_pagar_pagamentos (
+    id TEXT PRIMARY KEY, parcela_id TEXT NOT NULL, tipo TEXT NOT NULL CHECK (tipo IN ('PAGAMENTO','ESTORNO')),
+    pagamento_original_id TEXT, operacao_id TEXT NOT NULL UNIQUE,
+    payload_hash TEXT NOT NULL,
+    data_pagamento TEXT NOT NULL, valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
+    forma_pagamento TEXT NOT NULL, conta_bancaria_id TEXT, documento TEXT, juros_centavos INTEGER NOT NULL DEFAULT 0,
+    multa_centavos INTEGER NOT NULL DEFAULT 0, desconto_centavos INTEGER NOT NULL DEFAULT 0, observacoes TEXT,
+    usuario_id TEXT NOT NULL, usuario_nome TEXT NOT NULL, criado_em TEXT NOT NULL,
+    FOREIGN KEY (parcela_id) REFERENCES contas_pagar_parcelas(id) ON DELETE RESTRICT,
+    FOREIGN KEY (pagamento_original_id) REFERENCES contas_pagar_pagamentos(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_estorno_unico ON contas_pagar_pagamentos(pagamento_original_id) WHERE tipo="ESTORNO"');
+  await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_pagamentos_parcela ON contas_pagar_pagamentos(parcela_id,criado_em)');
+  await run(`CREATE TABLE IF NOT EXISTS contas_pagar_historico (
+    id TEXT PRIMARY KEY, conta_id TEXT NOT NULL, evento TEXT NOT NULL, registro_tipo TEXT NOT NULL,
+    registro_id TEXT, dados_anteriores TEXT, dados_novos TEXT, justificativa TEXT,
+    usuario_id TEXT NOT NULL, usuario_nome TEXT NOT NULL, criado_em TEXT NOT NULL,
+    FOREIGN KEY (conta_id) REFERENCES contas_pagar(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_historico_conta_data ON contas_pagar_historico(conta_id,criado_em DESC)');
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_contas_pagar_pagamentos_sem_update BEFORE UPDATE ON contas_pagar_pagamentos BEGIN SELECT RAISE(ABORT,'Registros de pagamentos são imutáveis.'); END`);
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_contas_pagar_pagamentos_sem_delete BEFORE DELETE ON contas_pagar_pagamentos BEGIN SELECT RAISE(ABORT,'Registros de pagamentos não podem ser excluídos.'); END`);
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_contas_pagar_historico_sem_update BEFORE UPDATE ON contas_pagar_historico BEGIN SELECT RAISE(ABORT,'Histórico financeiro é imutável.'); END`);
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_contas_pagar_historico_sem_delete BEFORE DELETE ON contas_pagar_historico BEGIN SELECT RAISE(ABORT,'Histórico financeiro não pode ser excluído.'); END`);
+
   const colunasTransacoes = await all("PRAGMA table_info(transacoes)");
   const nomesColunasTransacoes = new Set(colunasTransacoes.map((c) => c.name));
   if (!nomesColunasTransacoes.has('grupo_caixa_id')) {
@@ -569,6 +768,23 @@ export async function initDb() {
       flag_opcoes INTEGER NOT NULL DEFAULT 0,
       flag_conciliacao INTEGER NOT NULL DEFAULT 0,
       flag_validacao_pix INTEGER NOT NULL DEFAULT 0,
+      compras_solicitacao_criar INTEGER NOT NULL DEFAULT 0,
+      compras_ordem_criar INTEGER NOT NULL DEFAULT 0,
+      compras_ordem_criar_sem_solicitacao INTEGER NOT NULL DEFAULT 0,
+      cadastros_grupos_caixa_acessar INTEGER NOT NULL DEFAULT 0,
+      cadastros_contas_acessar INTEGER NOT NULL DEFAULT 0,
+      cadastros_fornecedores_acessar INTEGER NOT NULL DEFAULT 0,
+      cadastros_produtos_acessar INTEGER NOT NULL DEFAULT 0,
+      cadastros_categorias_produtos_acessar INTEGER NOT NULL DEFAULT 0,
+      cadastros_centros_custo_acessar INTEGER NOT NULL DEFAULT 0,
+      cadastros_condicoes_pagamento_acessar INTEGER NOT NULL DEFAULT 0,
+      financeiro_contas_pagar_visualizar INTEGER NOT NULL DEFAULT 0,
+      financeiro_contas_pagar_criar INTEGER NOT NULL DEFAULT 0,
+      financeiro_contas_pagar_editar INTEGER NOT NULL DEFAULT 0,
+      financeiro_contas_pagar_pagar INTEGER NOT NULL DEFAULT 0,
+      financeiro_contas_pagar_estornar INTEGER NOT NULL DEFAULT 0,
+      financeiro_contas_pagar_cancelar INTEGER NOT NULL DEFAULT 0,
+      financeiro_contas_pagar_relatorios INTEGER NOT NULL DEFAULT 0,
       criado_em TEXT NOT NULL,
       atualizado_em TEXT NOT NULL
     )
@@ -579,6 +795,41 @@ export async function initDb() {
   const nomesColunasUsuarios = new Set(colunasUsuarios.map((c) => c.name));
   if (!nomesColunasUsuarios.has('flag_validacao_pix')) {
     await run('ALTER TABLE usuarios ADD COLUMN flag_validacao_pix INTEGER NOT NULL DEFAULT 0');
+  }
+  const permissoesAdicionais = {
+    compras_solicitacao_criar: 'INTEGER NOT NULL DEFAULT 0',
+    compras_ordem_criar: 'INTEGER NOT NULL DEFAULT 0',
+    compras_ordem_criar_sem_solicitacao: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_grupos_caixa_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_contas_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_fornecedores_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_produtos_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_categorias_produtos_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_centros_custo_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_condicoes_pagamento_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_visualizar: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_criar: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_editar: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_pagar: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_estornar: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_cancelar: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_relatorios: 'INTEGER NOT NULL DEFAULT 0',
+  };
+  for (const [coluna, tipo] of Object.entries(permissoesAdicionais)) {
+    if (!nomesColunasUsuarios.has(coluna)) {
+      await run(`ALTER TABLE usuarios ADD COLUMN ${coluna} ${tipo}`);
+      nomesColunasUsuarios.add(coluna);
+    }
+  }
+  const novasPermissoesCadastro = [
+    'cadastros_grupos_caixa_acessar','cadastros_contas_acessar','cadastros_fornecedores_acessar',
+    'cadastros_produtos_acessar','cadastros_categorias_produtos_acessar',
+  ];
+  if (novasPermissoesCadastro.some((coluna) => !colunasUsuarios.some((c) => c.name === coluna))) {
+    for (const coluna of novasPermissoesCadastro) {
+      await run(`UPDATE usuarios SET ${coluna}=1 WHERE flag_cadastros=1`);
+    }
+    await run('UPDATE usuarios SET flag_cadastros=0 WHERE perfil NOT IN (\'ADMIN\',\'PROPRIETARIO\')');
   }
   await run("UPDATE usuarios SET flag_validacao_pix = 1 WHERE perfil = 'PROPRIETARIO' AND (flag_validacao_pix IS NULL OR flag_validacao_pix = 0)");
 

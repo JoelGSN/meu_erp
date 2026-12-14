@@ -9,6 +9,25 @@ import crypto from 'node:crypto';
 import { all, get, run } from '../core/db.js';
 
 const SESSAO_HORAS = 8;
+const PERMISSOES_ESPECIAIS = {
+  'compras.solicitacao.criar': 'compras_solicitacao_criar',
+  'compras.ordem.criar': 'compras_ordem_criar',
+  'compras.ordem.criar_sem_solicitacao': 'compras_ordem_criar_sem_solicitacao',
+  'cadastros.grupos_caixa.acessar': 'cadastros_grupos_caixa_acessar',
+  'cadastros.contas.acessar': 'cadastros_contas_acessar',
+  'cadastros.fornecedores.acessar': 'cadastros_fornecedores_acessar',
+  'cadastros.produtos.acessar': 'cadastros_produtos_acessar',
+  'cadastros.categorias_produtos.acessar': 'cadastros_categorias_produtos_acessar',
+  'cadastros.centros_custo.acessar': 'cadastros_centros_custo_acessar',
+  'cadastros.condicoes_pagamento.acessar': 'cadastros_condicoes_pagamento_acessar',
+  'financeiro.contas_pagar.visualizar': 'financeiro_contas_pagar_visualizar',
+  'financeiro.contas_pagar.criar': 'financeiro_contas_pagar_criar',
+  'financeiro.contas_pagar.editar': 'financeiro_contas_pagar_editar',
+  'financeiro.contas_pagar.pagar': 'financeiro_contas_pagar_pagar',
+  'financeiro.contas_pagar.estornar': 'financeiro_contas_pagar_estornar',
+  'financeiro.contas_pagar.cancelar': 'financeiro_contas_pagar_cancelar',
+  'financeiro.contas_pagar.relatorios': 'financeiro_contas_pagar_relatorios',
+};
 
 function agoraIso() { return new Date().toISOString(); }
 function hashToken(token) { return crypto.createHash('sha256').update(String(token || ''), 'utf8').digest('hex'); }
@@ -45,6 +64,8 @@ function boolFlag(v, padrao = 0) {
 }
 function sanitizarUsuario(row) {
   if (!row) return null;
+  const admin = ['ADMIN','PROPRIETARIO'].includes(String(row.perfil));
+  const temCadastro = (coluna) => admin || Number(row[coluna]) === 1;
   return {
     id: row.id,
     username: row.username,
@@ -52,12 +73,17 @@ function sanitizarUsuario(row) {
     perfil: row.perfil,
     ativo: Number(row.ativo) === 1,
     flags: {
-      flag_extrato: Number(row.flag_extrato) === 1,
-      flag_recebimento: Number(row.flag_recebimento) === 1,
-      flag_cadastros: Number(row.flag_cadastros) === 1,
-      flag_opcoes: Number(row.flag_opcoes) === 1,
-      flag_conciliacao: Number(row.flag_conciliacao) === 1,
-      flag_validacao_pix: Number(row.flag_validacao_pix) === 1,
+      flag_extrato: admin || Number(row.flag_extrato) === 1,
+      flag_recebimento: admin || Number(row.flag_recebimento) === 1,
+      flag_cadastros: admin || [
+        'cadastros_grupos_caixa_acessar','cadastros_contas_acessar','cadastros_fornecedores_acessar',
+        'cadastros_produtos_acessar','cadastros_categorias_produtos_acessar','cadastros_centros_custo_acessar',
+        'cadastros_condicoes_pagamento_acessar',
+      ].some(temCadastro),
+      flag_opcoes: admin || Number(row.flag_opcoes) === 1,
+      flag_conciliacao: admin || Number(row.flag_conciliacao) === 1,
+      flag_validacao_pix: admin || Number(row.flag_validacao_pix) === 1,
+      ...Object.fromEntries(Object.entries(PERMISSOES_ESPECIAIS).map(([nome, coluna]) => [nome, admin || Number(row[coluna]) === 1])),
     },
     criadoEm: row.criado_em,
     atualizadoEm: row.atualizado_em,
@@ -68,6 +94,15 @@ export function usuarioTemFlag(usuario, flag) {
   if (!usuario) return false;
   if (String(usuario.perfil) === 'PROPRIETARIO' || String(usuario.perfil) === 'ADMIN') return true;
   return Number(usuario[flag] ?? usuario?.flags?.[flag]) === 1;
+}
+
+export function usuarioTemPermissaoEspecial(usuario, permissao) {
+  if (!usuario) return false;
+  if (String(usuario.perfil) === 'PROPRIETARIO' || String(usuario.perfil) === 'ADMIN') return true;
+  const coluna = PERMISSOES_ESPECIAIS[permissao];
+  if (!coluna) return false;
+  const flags = usuario.flags || {};
+  return flags[permissao] === true || flags[permissao] === 1 || Number(usuario[coluna]) === 1;
 }
 
 async function garantirMigracaoLegado() {
@@ -194,7 +229,12 @@ export async function validarSessaoPorToken(tokenSessao) {
   const sessao = await get(
     `SELECT s.id, s.usuario_id, s.expira_em, s.revogado_em,
             u.id as u_id, u.username, u.nome_exibicao, u.perfil, u.ativo,
-            u.flag_extrato, u.flag_recebimento, u.flag_cadastros, u.flag_opcoes, u.flag_conciliacao, u.flag_validacao_pix
+            u.flag_extrato, u.flag_recebimento, u.flag_cadastros, u.flag_opcoes, u.flag_conciliacao, u.flag_validacao_pix,
+            u.compras_solicitacao_criar, u.compras_ordem_criar, u.compras_ordem_criar_sem_solicitacao,
+            u.cadastros_grupos_caixa_acessar, u.cadastros_contas_acessar, u.cadastros_fornecedores_acessar,
+            u.cadastros_produtos_acessar, u.cadastros_categorias_produtos_acessar,
+            u.financeiro_contas_pagar_visualizar, u.financeiro_contas_pagar_criar, u.financeiro_contas_pagar_editar,
+            u.financeiro_contas_pagar_pagar, u.financeiro_contas_pagar_estornar, u.financeiro_contas_pagar_cancelar, u.financeiro_contas_pagar_relatorios
      FROM sessoes_autenticacao s
      JOIN usuarios u ON u.id = s.usuario_id
      WHERE s.token_hash = ?
@@ -214,6 +254,20 @@ export async function validarSessaoPorToken(tokenSessao) {
         id: sessao.u_id, username: sessao.username, nome_exibicao: sessao.nome_exibicao, perfil: sessao.perfil, ativo: sessao.ativo,
         flag_extrato: sessao.flag_extrato, flag_recebimento: sessao.flag_recebimento, flag_cadastros: sessao.flag_cadastros,
         flag_opcoes: sessao.flag_opcoes, flag_conciliacao: sessao.flag_conciliacao, flag_validacao_pix: sessao.flag_validacao_pix,
+        compras_solicitacao_criar: sessao.compras_solicitacao_criar, compras_ordem_criar: sessao.compras_ordem_criar,
+        compras_ordem_criar_sem_solicitacao: sessao.compras_ordem_criar_sem_solicitacao,
+        cadastros_grupos_caixa_acessar: sessao.cadastros_grupos_caixa_acessar,
+        cadastros_contas_acessar: sessao.cadastros_contas_acessar,
+        cadastros_fornecedores_acessar: sessao.cadastros_fornecedores_acessar,
+        cadastros_produtos_acessar: sessao.cadastros_produtos_acessar,
+        cadastros_categorias_produtos_acessar: sessao.cadastros_categorias_produtos_acessar,
+        financeiro_contas_pagar_visualizar: sessao.financeiro_contas_pagar_visualizar,
+        financeiro_contas_pagar_criar: sessao.financeiro_contas_pagar_criar,
+        financeiro_contas_pagar_editar: sessao.financeiro_contas_pagar_editar,
+        financeiro_contas_pagar_pagar: sessao.financeiro_contas_pagar_pagar,
+        financeiro_contas_pagar_estornar: sessao.financeiro_contas_pagar_estornar,
+        financeiro_contas_pagar_cancelar: sessao.financeiro_contas_pagar_cancelar,
+        financeiro_contas_pagar_relatorios: sessao.financeiro_contas_pagar_relatorios,
       }),
     };
   }
@@ -282,7 +336,7 @@ export function extrairTokenSessao(req) {
 
 export async function listarUsuarios() {
   await garantirMigracaoLegado();
-  const rows = await all(`SELECT id, username, nome_exibicao, perfil, ativo, flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, flag_validacao_pix, criado_em, atualizado_em
+  const rows = await all(`SELECT *
     FROM usuarios ORDER BY CASE perfil WHEN 'PROPRIETARIO' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, username ASC`);
   return rows.map(sanitizarUsuario);
 }
@@ -313,20 +367,22 @@ export async function criarUsuario(payload, ator) {
   const flags = {
     flag_extrato: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_extrato, 0),
     flag_recebimento: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_recebimento, 0),
-    flag_cadastros: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_cadastros, 0),
+    flag_cadastros: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : 0,
     flag_opcoes: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_opcoes, 0),
     flag_conciliacao: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_conciliacao, 0),
     flag_validacao_pix: perfil === 'PROPRIETARIO' || perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_validacao_pix, 0),
   };
+  const flagsEspeciais = Object.fromEntries(Object.entries(PERMISSOES_ESPECIAIS).map(([nome, coluna]) => [coluna, perfil === 'ADMIN' || perfil === 'PROPRIETARIO' ? 1 : boolFlag(payload?.[nome], 0)]));
   const ativo = boolFlag(payload?.ativo, 1);
   if (!ativo && !['ADMIN','PROPRIETARIO'].includes(String(ator?.perfil || ''))) {
     const err = new Error('Somente ADMIN ou PROPRIETARIO pode criar usuario inativo.'); err.status = 403; throw err;
   }
-  await run(`INSERT INTO usuarios (id, username, nome_exibicao, perfil, password_hash, password_salt, ativo,
-      flag_extrato, flag_recebimento, flag_cadastros, flag_opcoes, flag_conciliacao, flag_validacao_pix, criado_em, atualizado_em)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, username, String(payload?.nomeExibicao || username).trim().slice(0,80), perfil, hash, salt, ativo,
-     flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix, ts, ts]);
+  const colunasEspecializadas = Object.values(PERMISSOES_ESPECIAIS);
+  const colunasUsuario = ['id','username','nome_exibicao','perfil','password_hash','password_salt','ativo','flag_extrato','flag_recebimento','flag_cadastros','flag_opcoes','flag_conciliacao','flag_validacao_pix',...colunasEspecializadas,'criado_em','atualizado_em'];
+  const valoresUsuario = [id, username, String(payload?.nomeExibicao || username).trim().slice(0,80), perfil, hash, salt, ativo,
+    flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix,
+    ...colunasEspecializadas.map((coluna) => flagsEspeciais[coluna]), ts, ts];
+  await run(`INSERT INTO usuarios (${colunasUsuario.join(',')}) VALUES (${colunasUsuario.map(() => '?').join(',')})`, valoresUsuario);
   await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_CRIADO', detalhe: `Usuario criado: ${username} (${perfil})` });
   return sanitizarUsuario(await obterUsuarioPorId(id));
 }
@@ -374,11 +430,12 @@ export async function atualizarUsuario(id, payload, ator) {
   const flags = {
     flag_extrato: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_extrato, atual.flag_extrato),
     flag_recebimento: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_recebimento, atual.flag_recebimento),
-    flag_cadastros: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_cadastros, atual.flag_cadastros),
+    flag_cadastros: perfil === 'ADMIN' ? 1 : 0,
     flag_opcoes: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_opcoes, atual.flag_opcoes),
     flag_conciliacao: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_conciliacao, atual.flag_conciliacao),
     flag_validacao_pix: perfil === 'ADMIN' ? 1 : boolFlag(payload?.flag_validacao_pix, atual.flag_validacao_pix),
   };
+  const flagsEspeciais = Object.fromEntries(Object.entries(PERMISSOES_ESPECIAIS).map(([nome, coluna]) => [coluna, perfil === 'ADMIN' ? 1 : boolFlag(payload?.[nome], Number(atual[coluna] || 0))]));
   let hash = atual.password_hash, salt = atual.password_salt;
   if (String(payload?.senha || '').trim()) {
     const erroSenha = validarSenhaForte(payload.senha);
@@ -386,8 +443,10 @@ export async function atualizarUsuario(id, payload, ator) {
     const hs = criarHashSenha(payload.senha); hash = hs.hash; salt = hs.salt;
   }
   const ts = agoraIso();
-  await run(`UPDATE usuarios SET username=?, nome_exibicao=?, perfil=?, ativo=?, flag_extrato=?, flag_recebimento=?, flag_cadastros=?, flag_opcoes=?, flag_conciliacao=?, flag_validacao_pix=?, password_hash=?, password_salt=?, atualizado_em=? WHERE id=?`,
-    [username, nome, perfil, ativo, flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix, hash, salt, ts, atual.id]);
+  const assignmentsEspecializadas = Object.values(PERMISSOES_ESPECIAIS).map((coluna) => `${coluna}=?`).join(',');
+  await run(`UPDATE usuarios SET username=?, nome_exibicao=?, perfil=?, ativo=?, flag_extrato=?, flag_recebimento=?, flag_cadastros=?, flag_opcoes=?, flag_conciliacao=?, flag_validacao_pix=?, ${assignmentsEspecializadas}, password_hash=?, password_salt=?, atualizado_em=? WHERE id=?`,
+    [username, nome, perfil, ativo, flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix,
+      ...Object.values(PERMISSOES_ESPECIAIS).map((coluna) => flagsEspeciais[coluna]), hash, salt, ts, atual.id]);
   if (!ativo) await run('UPDATE sessoes_autenticacao SET revogado_em=? WHERE usuario_id=? AND revogado_em IS NULL', [ts, atual.id]);
   await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_EDITADO', detalhe: `Usuario editado: ${atual.username}` });
   return sanitizarUsuario(await obterUsuarioPorId(atual.id));

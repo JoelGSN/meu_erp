@@ -81,13 +81,15 @@
     return !!(usuario.flags && Number(usuario.flags[flag]) === 1);
   }
 
+  function temPermissao(usuario, permissao) {
+    if (!usuario) return false;
+    if (String(usuario.perfil) === 'PROPRIETARIO') return true;
+    return usuario.flags?.[permissao] === true || Number(usuario.flags?.[permissao]) === 1;
+  }
+
   function flagDaPaginaAtual() {
     const pagina = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
     return {
-      'cadastro.html': 'flag_cadastros',
-      'grupos-caixa.html': 'flag_cadastros',
-      'fornecedores.html': 'flag_cadastros',
-      'menu-cadastros.html': 'flag_cadastros'
     }[pagina] || '';
   }
 
@@ -107,8 +109,18 @@
     });
     document.querySelectorAll('[data-any-flag]').forEach(function (el) {
       const flags = String(el.getAttribute('data-any-flag') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-      const ok = flags.some(function (f) { return temFlag(usuario, f); });
+      const permissoes = String(el.getAttribute('data-any-permissao') || el.getAttribute('data-any-permission') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      const ok = flags.some(function (f) { return temFlag(usuario, f); }) || permissoes.some(function (p) { return temPermissao(usuario, p); });
       if (!ok) ocultarElemento(el);
+    });
+    document.querySelectorAll('[data-permissao]').forEach(function(el){
+      const permissao=String(el.getAttribute('data-permissao')||'').trim();
+      if(permissao&&!temPermissao(usuario,permissao))ocultarElemento(el);
+    });
+    document.querySelectorAll('[data-any-permissao]').forEach(function(el){
+      if(el.hasAttribute('data-any-flag'))return;
+      const permissoes=String(el.getAttribute('data-any-permissao')||'').split(',').map(function(s){return s.trim();}).filter(Boolean);
+      if(!permissoes.some(function(p){return temPermissao(usuario,p);}))ocultarElemento(el);
     });
   }
 
@@ -119,6 +131,14 @@
       const st = await api('/api/auth/status');
       if (!st || !st.sessaoValida) { limparSessaoLocal(); redirecionarLogin(); return; }
       const usuario = st.usuario || window.__usuarioAutenticado || null;
+      const permissoesPagina=String(document.body?.dataset.anyPermission||'').split(',').map((s)=>s.trim()).filter(Boolean);
+      const flagsPagina=String(document.body?.dataset.anyFlag||'').split(',').map((s)=>s.trim()).filter(Boolean);
+      const permissaoPagina=String(document.body?.dataset.permission||'').trim();
+      if((permissaoPagina&&!temPermissao(usuario,permissaoPagina))||((permissoesPagina.length||flagsPagina.length)&&!permissoesPagina.some((p)=>temPermissao(usuario,p))&&!flagsPagina.some((p)=>temFlag(usuario,p)))){
+        if(typeof window.mostrarModalAcessoNegado==='function')window.mostrarModalAcessoNegado('Acesso negado para este módulo de acordo com as permissões do usuário.');
+        else window.location.replace('/menu.html');
+        return;
+      }
       const flagPagina = flagDaPaginaAtual();
       if (flagPagina && !temFlag(usuario, flagPagina)) {
         if (typeof window.mostrarModalAcessoNegado === 'function') {

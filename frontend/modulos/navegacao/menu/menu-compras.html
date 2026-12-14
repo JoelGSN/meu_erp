@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Compras</title>
+  <link rel="stylesheet" href="/modulos/navegacao/menu/menu.css" />
+</head>
+<body data-any-permission="compras.solicitacao.criar,compras.ordem.criar">
+  <div class="wrap">
+    <header class="topbar">
+      <div><h1>Compras</h1><p class="sub">Solicitações internas e Ordens de Compra.</p></div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu.html">Menu Iniciar</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+    <section class="panel"><div class="menu-grid">
+      <div class="menu-card" data-permissao="compras.solicitacao.criar"><p>Peça produtos para aquisição e acompanhe o saldo pendente.</p><a class="link-botao" href="/solicitacao-compra.html" data-permissao="compras.solicitacao.criar">Solicitação de Compras</a></div>
+      <div class="menu-card" data-permissao="compras.ordem.criar"><p>Consulte solicitações, negocie com fornecedores e acompanhe recebimentos.</p><a class="link-botao" href="/ordens-compra.html" data-permissao="compras.ordem.criar">Ordens de Compra</a></div>
+    </div></section>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@
   <title>Cadastros</title>
   <link rel="stylesheet" href="/modulos/navegacao/menu/menu.css" />
 </head>
-<body>
+<body data-any-permission="cadastros.grupos_caixa.acessar,cadastros.contas.acessar,cadastros.fornecedores.acessar,cadastros.produtos.acessar,cadastros.categorias_produtos.acessar,cadastros.centros_custo.acessar,cadastros.condicoes_pagamento.acessar" data-any-flag="flag_opcoes">
   <div class="wrap">
     <div class="topbar">
       <div>
@@ -16,7 +16,7 @@
       </div>
       <div class="topbar-acoes">
         <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
-        <a class="link-botao sec btn-topo" href="/menu-financeiro.html">Financeiro</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-financeiro.html">Financeiro</a>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
         <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
       </div>
@@ -26,23 +26,35 @@
       <div class="menu-grid">
         <div class="menu-card" data-menu-card="grupos-caixa">
           <p>Cadastro de itens de fluxo de caixa (Crédito e Débito).</p>
-          <a class="link-botao" href="/grupos-caixa.html" data-flag="flag_cadastros">Cadastro de Grupos de Caixa</a>
+          <a class="link-botao" href="/grupos-caixa.html" data-permissao="cadastros.grupos_caixa.acessar">Cadastro de Grupos de Caixa</a>
         </div>
         <div class="menu-card" data-menu-card="cadastro-contas">
           <p>Chaves Pix e bancos/contas.</p>
-          <a class="link-botao" href="/cadastro.html" data-flag="flag_cadastros">Cadastro de contas</a>
+          <a class="link-botao" href="/cadastro.html" data-permissao="cadastros.contas.acessar">Cadastro de contas</a>
         </div>
         <div class="menu-card" data-menu-card="fornecedores">
           <p>Cadastro e consulta de fornecedores para uso nos módulos do sistema.</p>
-          <a class="link-botao" href="/fornecedores.html" data-flag="flag_cadastros">Fornecedores</a>
+          <a class="link-botao" href="/fornecedores.html" data-permissao="cadastros.fornecedores.acessar">Fornecedores</a>
         </div>
         <div class="menu-card" data-menu-card="produtos">
           <p>Produtos, categorias e controle de estoque.</p>
-          <a class="link-botao" href="/produtos.html" data-flag="flag_cadastros">Produtos</a>
+          <a class="link-botao" href="/produtos.html" data-permissao="cadastros.produtos.acessar">Produtos</a>
         </div>
         <div class="menu-card" data-menu-card="categorias-produtos">
           <p>Cadastre e organize as categorias usadas pelos produtos.</p>
-          <a class="link-botao" href="/categorias-produtos.html" data-flag="flag_cadastros">Cadastro de categorias</a>
+          <a class="link-botao" href="/categorias-produtos.html" data-permissao="cadastros.categorias_produtos.acessar">Cadastro de categorias</a>
+        </div>
+        <div class="menu-card" data-menu-card="centros-custo">
+          <p>Organize despesas e compras por setor ou atividade.</p>
+          <a class="link-botao" href="/centros-custo.html" data-permissao="cadastros.centros_custo.acessar">Centros de custo</a>
+        </div>
+        <div class="menu-card" data-menu-card="condicoes-pagamento">
+          <p>Cadastre condições e prazos de pagamento para uso nos lançamentos.</p>
+          <a class="link-botao" href="/condicoes-pagamento.html" data-permissao="cadastros.condicoes_pagamento.acessar">Condições de pagamento</a>
+        </div>
+        <div class="menu-card" data-menu-card="usuarios-preferencias">
+          <p>Gerencie os usuários, suas permissões e as preferências do sistema.</p>
+          <a class="link-botao" href="/opcoes.html" data-flag="flag_opcoes">Cadastro de usuários e preferências</a>
         </div>
       </div>
     </div>

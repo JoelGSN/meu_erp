@@ -9,6 +9,9 @@
   --cor-fundo-gradiente-inicio: #081022;
   --cor-fundo-painel: #121a33;
   --cor-fundo-painel-translucido: rgba(18, 26, 51, 0.92);
+  --cor-fundo-janela-primaria: var(--cor-fundo-painel-translucido);
+  --cor-fundo-janela-secundaria: #192849;
+  --cor-fundo-janela-terciaria: #20345b;
   --cor-fundo-controle: #0d1530;  /*fundo dos inputs*/
   --cor-fundo-botao-secundario: #223058;
   --cor-fundo-pill: #18264d;
@@ -89,7 +92,20 @@ p.sub { margin: 0 0 20px; color: var(--cor-texto-secundario); }
 }
 
 .grid { display: grid; gap: 16px; grid-template-columns: 360px minmax(0, 1fr); }
-.panel { background: var(--cor-fundo-painel-translucido); border: 1px solid var(--cor-borda); border-radius: 14px; padding: 16px; }
+.panel { background: var(--cor-fundo-janela-primaria); border: 1px solid var(--cor-borda); border-radius: 14px; padding: 16px; }
+.panel .panel { background: var(--cor-fundo-janela-secundaria); }
+.panel .panel .panel { background: var(--cor-fundo-janela-terciaria); }
+
+dialog {
+  border: 1px solid var(--cor-borda);
+  border-radius: 14px;
+  background: var(--cor-fundo-janela-secundaria);
+  color: var(--cor-texto-principal);
+  color-scheme: dark;
+  box-shadow: 0 12px 36px var(--cor-sombra-forte);
+}
+dialog::backdrop { background: var(--cor-sobreposicao-modal); }
+dialog > .panel { background: var(--cor-fundo-janela-terciaria); }
 
 label { display: block; font-size: 12px; color: var(--cor-texto-secundario); margin: 10px 0 4px; }
 input, select, button { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--cor-borda); background: var(--cor-fundo-controle); color: var(--cor-texto-principal); }
@@ -113,6 +129,19 @@ a.link-botao[href="/opcoes.html"] {
 }
 .link-botao.btn-opcoes:hover,
 a.link-botao[href="/opcoes.html"]:hover {
+  background: #b45309;
+  color: #111827;
+}
+.link-botao.nav-contexto,
+.link-botao.sec.nav-contexto,
+.link-botao.sec.btn-topo.nav-contexto {
+  background: #d97706;
+  color: #111827;
+  border-color: #f59e0b;
+}
+.link-botao.nav-contexto:hover,
+.link-botao.sec.nav-contexto:hover,
+.link-botao.sec.btn-topo.nav-contexto:hover {
   background: #b45309;
   color: #111827;
 }
@@ -167,7 +196,7 @@ th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top
   padding: 16px; z-index: 9999;
 }
 .modal-senha {
-  width: 100%; max-width: 420px; background: var(--cor-fundo-painel);
+  width: 100%; max-width: 420px; background: var(--cor-fundo-janela-secundaria);
   border: 1px solid var(--cor-borda); border-radius: 14px; padding: 18px;
   box-shadow: 0 10px 30px var(--cor-sombra-forte);
 }

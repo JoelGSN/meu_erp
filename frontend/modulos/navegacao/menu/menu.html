@@ -15,7 +15,6 @@
         <p class="sub">Escolha um módulo para continuar.</p>
       </div>
       <div class="topbar-acoes">
-        <a id="btnTopoOpcoes" class="link-botao btn-topo btn-opcoes" href="/opcoes.html" data-flag="flag_opcoes">Opções</a>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
         <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
       </div>
@@ -26,11 +25,15 @@
       <div class="menu-grid">
         <div class="menu-card" data-menu-card="financeiro">
           <p>Operações financeiras</p>
-          <a class="link-botao" href="/menu-financeiro.html" data-any-flag="flag_extrato,flag_recebimento,flag_cadastros,flag_conciliacao">Financeiro</a>
+          <a class="link-botao" href="/menu-financeiro.html" data-any-flag="flag_extrato,flag_recebimento,flag_conciliacao" data-any-permissao="financeiro.contas_pagar.visualizar,financeiro.contas_pagar.criar">Financeiro</a>
+        </div>
+        <div class="menu-card" data-menu-card="compras" data-any-permissao="compras.solicitacao.criar,compras.ordem.criar">
+          <p>Solicita&ccedil;&otilde;es para aquisi&ccedil;&atilde;o e Ordens de Compra.</p>
+          <a class="link-botao" href="/menu-compras.html" data-any-permissao="compras.solicitacao.criar,compras.ordem.criar">Compras</a>
         </div>
         <div class="menu-card" data-menu-card="cadastros">
           <p>Cadastros em Geral.</p>
-          <a class="link-botao" href="/menu-cadastros.html" data-flag="flag_cadastros">Cadastros</a>
+          <a class="link-botao" href="/menu-cadastros.html" data-any-flag="flag_opcoes" data-any-permissao="cadastros.grupos_caixa.acessar,cadastros.contas.acessar,cadastros.fornecedores.acessar,cadastros.produtos.acessar,cadastros.categorias_produtos.acessar">Cadastros</a>
         </div>
       </div>
     </div>

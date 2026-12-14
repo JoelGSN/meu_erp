@@ -65,3 +65,5 @@
   .ficha-impressao { display: block !important; }
   .ficha-cartao { max-width: none; margin: 0; box-shadow: none; }
 }
+.fornecedor-status { display:flex; align-items:center; gap:8px; }
+.fornecedor-status input { width:16px; height:16px; margin:0; }

@@ -1,1 +1,6 @@
 @import url('/compartilhado/css/base.css');
+.permissoes-especiais { margin:14px 0; padding:10px 12px; border:1px solid var(--cor-borda); border-radius:10px; }
+.permissoes-especiais legend { padding:0 6px; color:var(--cor-destaque); font-weight:700; }
+.permissoes-especiais label { margin:6px 0; }
+.permissoes-especiais.permissoes-somente-leitura label { color:#9aa3b5; cursor:not-allowed; }
+.permissoes-especiais.permissoes-somente-leitura input[type="checkbox"] { filter:grayscale(1); opacity:.65; cursor:not-allowed; }

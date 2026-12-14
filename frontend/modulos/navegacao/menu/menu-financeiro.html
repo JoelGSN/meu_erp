@@ -15,7 +15,7 @@
         <p class="sub">Selecione uma área.</p>
       </div>
       <div class="topbar-acoes">
-        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu.html">Menu Iniciar</a>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
         <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
       </div>
@@ -26,6 +26,10 @@
         <div class="menu-card" data-menu-card="contas-receber">
           <p>Extrato, recebimento Pix, conciliação e validação de Pix.</p>
           <a class="link-botao" href="/menu-contas-receber.html" data-any-flag="flag_extrato,flag_recebimento,flag_conciliacao,flag_validacao_pix">Contas a receber</a>
+        </div>
+        <div class="menu-card" data-menu-card="contas-pagar" data-any-permissao="financeiro.contas_pagar.visualizar,financeiro.contas_pagar.criar">
+          <p>Obrigações, vencimentos, parcelas e pagamentos.</p>
+          <a class="link-botao" href="/contas-pagar.html" data-any-permissao="financeiro.contas_pagar.visualizar,financeiro.contas_pagar.criar">Contas a Pagar</a>
         </div>
       </div>
     </div>

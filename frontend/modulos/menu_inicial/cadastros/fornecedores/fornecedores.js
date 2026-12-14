@@ -157,6 +157,7 @@ function coletarFornecedor() {
     bairro: valorCampo('bairro'),
     municipio: valorCampo('municipio'),
     uf: valorCampo('uf').toUpperCase(),
+    ativo: SELETOR('fornecedorAtivo').checked ? 1 : 0,
   };
 }
 
@@ -165,6 +166,7 @@ function limparFormulario() {
   SELETOR('fornecedorId').value = '';
   SELETOR('tituloFormulario').textContent = 'Novo fornecedor';
   SELETOR('btnSalvarFornecedor').textContent = 'Salvar Fornecedor';
+  SELETOR('fornecedorAtivo').checked = true;
   alternarTipo();
   definirStatus('');
 }
@@ -250,6 +252,7 @@ async function editarFornecedor(id) {
     SELETOR('cnpj').value = item.cnpj ? mascarar(item.cnpj, 'cnpj') : '';
     SELETOR('cpf').value = item.cpf ? mascarar(item.cpf, 'cpf') : '';
     SELETOR('nomeSistema').value = item.nomeSistema || '';
+    SELETOR('fornecedorAtivo').checked = item.ativo !== false;
     SELETOR('razaoSocial').value = item.razaoSocial || '';
     SELETOR('nomeFantasia').value = item.nomeFantasia || '';
     SELETOR('nomeCompleto').value = item.nomeCompleto || '';

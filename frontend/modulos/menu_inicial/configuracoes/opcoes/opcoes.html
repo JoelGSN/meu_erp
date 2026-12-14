@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>Opções</title>
+  <title>Cadastro de usu&aacute;rios e prefer&ecirc;ncias</title>
   <link rel="stylesheet" href="/modulos/menu_inicial/configuracoes/opcoes/opcoes.css" />
 </head>
 <body>
@@ -12,12 +12,12 @@
     <div class="topbar">
       <div class="topbar-identidade">
         <div>
-          <h1>Opções do sistema</h1>
+          <h1>Cadastro de usu&aacute;rios e prefer&ecirc;ncias</h1>
           <p class="sub">Acesso restrito a ADMIN e PROPRIETARIO. Apenas o PROPRIETARIO pode criar contas ADMIN.</p>
         </div>
       </div>
       <div class="topbar-acoes">
-        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-cadastros.html">Cadastros</a>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
         <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
       </div>
@@ -38,14 +38,40 @@
         <input id="usuarioSenha" type="password" autocomplete="new-password" />
         <label for="usuarioSenha2">Confirmar senha</label>
         <input id="usuarioSenha2" type="password" autocomplete="new-password" />
-        <br><br><br>
-        <label >Contas a Receber</label>
-        <label><input type="checkbox" id="flagExtrato" style="width:auto"> Extrato</label>
-        <label><input type="checkbox" id="flagRecebimento" style="width:auto"> Recebimento Pix</label>
-        <label><input type="checkbox" id="flagCadastros" style="width:auto"> Cadastros</label>
-        <label><input type="checkbox" id="flagConciliacao" style="width:auto"> Conciliação</label>
-        <label><input type="checkbox" id="flagValidacaoPix" style="width:auto"> Validação de Pix</label>
-        <label><input type="checkbox" id="flagOpcoes" style="width:auto"> Opções</label>
+        <fieldset class="permissoes-especiais">
+          <legend>PERMISSÕES DE CONTAS A RECEBER</legend>
+          <label><input type="checkbox" id="flagExtrato" style="width:auto"> Extrato</label>
+          <label><input type="checkbox" id="flagRecebimento" style="width:auto"> Recebimento Pix</label>
+          <label><input type="checkbox" id="flagConciliacao" style="width:auto"> Conciliação</label>
+          <label><input type="checkbox" id="flagValidacaoPix" style="width:auto"> Validação de Pix</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>PERMISSÕES DE CADASTROS</legend>
+          <label><input type="checkbox" id="permCadastroGruposCaixa" style="width:auto"> Cadastro de grupos de caixa</label>
+          <label><input type="checkbox" id="permCadastroContas" style="width:auto"> Cadastro de contas e chaves Pix</label>
+          <label><input type="checkbox" id="permCadastroFornecedores" style="width:auto"> Cadastro de fornecedores</label>
+          <label><input type="checkbox" id="permCadastroProdutos" style="width:auto"> Cadastro de produtos e estoque</label>
+          <label><input type="checkbox" id="permCadastroCategorias" style="width:auto"> Cadastro de categorias de produtos</label>
+          <label><input type="checkbox" id="permCadastroCentrosCusto" style="width:auto"> Cadastro de centros de custo</label>
+          <label><input type="checkbox" id="permCadastroCondicoesPagamento" style="width:auto"> Cadastro de condições de pagamento</label>
+          <label><input type="checkbox" id="flagOpcoes" style="width:auto"> Cadastro de usuários e preferências</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>PERMISSÕES DE COMPRAS</legend>
+          <label><input type="checkbox" id="permComprasSolicitacao" style="width:auto"> Criar solicitações de compra</label>
+          <label><input type="checkbox" id="permComprasOrdem" style="width:auto"> Criar ordens de compra</label>
+          <label><input type="checkbox" id="permComprasDireta" style="width:auto"> Criar ordens de compra sem solicitação</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>PERMISSÕES FINANCEIRAS — CONTAS A PAGAR</legend>
+          <label><input type="checkbox" id="permPagarVisualizar" style="width:auto"> Visualizar contas a pagar</label>
+          <label><input type="checkbox" id="permPagarCriar" style="width:auto"> Criar contas a pagar</label>
+          <label><input type="checkbox" id="permPagarEditar" style="width:auto"> Editar contas a pagar</label>
+          <label><input type="checkbox" id="permPagarPagar" style="width:auto"> Registrar pagamentos</label>
+          <label><input type="checkbox" id="permPagarEstornar" style="width:auto"> Estornar pagamentos</label>
+          <label><input type="checkbox" id="permPagarCancelar" style="width:auto"> Cancelar contas a pagar</label>
+          <label><input type="checkbox" id="permPagarRelatorios" style="width:auto"> Consultar relatórios financeiros</label>
+        </fieldset>
         <label><input type="checkbox" id="usuarioAtivo" style="width:auto" checked> Usuário ativo</label>
         <br><br><br>
         <button id="btnSalvarUsuario" type="button">Salvar usuário</button>

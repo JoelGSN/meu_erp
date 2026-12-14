@@ -1,4 +1,23 @@
 const CHAVE_SESSAO = 'api_banco_sessao_token';
+const PERMISSOES_NOVAS = {
+  'compras.solicitacao.criar':'permComprasSolicitacao',
+  'compras.ordem.criar':'permComprasOrdem',
+  'compras.ordem.criar_sem_solicitacao':'permComprasDireta',
+  'cadastros.grupos_caixa.acessar':'permCadastroGruposCaixa',
+  'cadastros.contas.acessar':'permCadastroContas',
+  'cadastros.fornecedores.acessar':'permCadastroFornecedores',
+  'cadastros.produtos.acessar':'permCadastroProdutos',
+  'cadastros.categorias_produtos.acessar':'permCadastroCategorias',
+  'cadastros.centros_custo.acessar':'permCadastroCentrosCusto',
+  'cadastros.condicoes_pagamento.acessar':'permCadastroCondicoesPagamento',
+  'financeiro.contas_pagar.visualizar':'permPagarVisualizar',
+  'financeiro.contas_pagar.criar':'permPagarCriar',
+  'financeiro.contas_pagar.editar':'permPagarEditar',
+  'financeiro.contas_pagar.pagar':'permPagarPagar',
+  'financeiro.contas_pagar.estornar':'permPagarEstornar',
+  'financeiro.contas_pagar.cancelar':'permPagarCancelar',
+  'financeiro.contas_pagar.relatorios':'permPagarRelatorios',
+};
 let usuarioAtual = null;
 function el(id){ return document.getElementById(id); }
 function podeAdministrarUsuarios(){ return ['ADMIN','PROPRIETARIO'].includes(String(usuarioAtual?.perfil || '')); }
@@ -29,19 +48,27 @@ async function garantirAutenticacao(){
 
 function limparForm(){
   el('usuarioId').value=''; el('usuarioUsername').value=''; el('usuarioNome').value=''; el('usuarioPerfil').value='OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
-  ['flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach((id)=>{ const n=el(id); if(n) n.checked = (id==='usuarioAtivo'); });
-  ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; });
+  ['flagExtrato','flagRecebimento','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach((id)=>{ const n=el(id); if(n) n.checked = (id==='usuarioAtivo'); });
+  Object.values(PERMISSOES_NOVAS).forEach((id)=>{const n=el(id);if(n){n.checked=false;n.disabled=false;}});
+  ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; });
   el('usuarioAtivo').disabled = !podeAdministrarUsuarios();
   el('perfilAdmin').hidden = !ehProprietario();
   sincronizarPerfilForm();
 }
 
-function sincronizarPerfilForm(){
-  const admin = el('usuarioPerfil').value === 'ADMIN';
-  ['flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes'].forEach(id=>{
+function sincronizarPerfilForm(perfil=el('usuarioPerfil').value){
+  const admin = ['ADMIN','PROPRIETARIO'].includes(String(perfil));
+  document.querySelectorAll('.permissoes-especiais').forEach(fieldset=>fieldset.classList.toggle('permissoes-somente-leitura',admin));
+  ['flagExtrato','flagRecebimento','flagConciliacao','flagValidacaoPix','flagOpcoes'].forEach(id=>{
     const campo = el(id);
     if(admin) campo.checked = true;
     campo.disabled = admin;
+  });
+  Object.values(PERMISSOES_NOVAS).forEach(id=>{
+    const campo=el(id);
+    if(!campo)return;
+    if(admin)campo.checked=true;
+    campo.disabled=admin;
   });
 }
 
@@ -53,7 +80,8 @@ async function carregarUsuarios(){
     if(!usuarios.length){ tbody.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Nenhum usuário.</td></tr>'; return; }
     tbody.innerHTML = usuarios.map(u=>{
       const permissoes = u.flags || {};
-      const flags = `E:${permissoes.flag_extrato ? '1' : '0'} R:${permissoes.flag_recebimento ? '1' : '0'} C:${permissoes.flag_cadastros ? '1' : '0'} K:${permissoes.flag_conciliacao ? '1' : '0'} V:${permissoes.flag_validacao_pix ? '1' : '0'} O:${permissoes.flag_opcoes ? '1' : '0'}`;
+      const qtdCadastros=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('cadastros.')&&permissoes[k]).length+Number(!!permissoes.flag_opcoes);
+      const flags = `E:${permissoes.flag_extrato ? '1' : '0'} R:${permissoes.flag_recebimento ? '1' : '0'} K:${permissoes.flag_conciliacao ? '1' : '0'} V:${permissoes.flag_validacao_pix ? '1' : '0'} | Cadastros:${qtdCadastros}/8 | Compras:${Number(!!permissoes['compras.solicitacao.criar'])+Number(!!permissoes['compras.ordem.criar'])+Number(!!permissoes['compras.ordem.criar_sem_solicitacao'])}/3 | Pagar:${Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('financeiro.')&&permissoes[k]).length}/7`;
       const ativo = u.ativo ? 'Sim' : 'Não';
       const podeEditar = !(u.perfil === 'ADMIN' && !ehProprietario()) && !(u.perfil === 'PROPRIETARIO' && !ehProprietario());
       const podeAlterarStatus = podeAdministrarUsuarios() && u.perfil !== 'PROPRIETARIO' && u.id !== usuarioAtual?.id;
@@ -73,14 +101,15 @@ function preencherForm(u){
   if(!u) return;
   const permissoes = u.flags || {};
   el('usuarioId').value=u.id; el('usuarioUsername').value=u.username||''; el('usuarioNome').value=u.nomeExibicao||''; el('usuarioPerfil').value=u.perfil||'OPERADOR'; el('usuarioSenha').value=''; el('usuarioSenha2').value='';
-  el('flagExtrato').checked=!!permissoes.flag_extrato; el('flagRecebimento').checked=!!permissoes.flag_recebimento; el('flagCadastros').checked=!!permissoes.flag_cadastros; if(el('flagConciliacao')) el('flagConciliacao').checked=!!permissoes.flag_conciliacao; if(el('flagValidacaoPix')) el('flagValidacaoPix').checked=!!permissoes.flag_validacao_pix; el('flagOpcoes').checked=!!permissoes.flag_opcoes; el('usuarioAtivo').checked=!!u.ativo;
+  el('flagExtrato').checked=!!permissoes.flag_extrato; el('flagRecebimento').checked=!!permissoes.flag_recebimento; if(el('flagConciliacao')) el('flagConciliacao').checked=!!permissoes.flag_conciliacao; if(el('flagValidacaoPix')) el('flagValidacaoPix').checked=!!permissoes.flag_validacao_pix; el('flagOpcoes').checked=!!permissoes.flag_opcoes; el('usuarioAtivo').checked=!!u.ativo;
+  Object.entries(PERMISSOES_NOVAS).forEach(([nome,id])=>{const n=el(id);if(n){n.checked=!!permissoes[nome];n.disabled=false;}});
   el('perfilAdmin').hidden = !ehProprietario();
   el('usuarioAtivo').disabled = !podeAdministrarUsuarios();
   sincronizarPerfilForm();
-  if(String(u.perfil)==='PROPRIETARIO'){ ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=true; }); setStatus('statusUsuario','Proprietário: edição limitada nesta etapa (sem rebaixar/desativar).'); }
-  else { ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagCadastros','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; }); setStatus('statusUsuario','Editando usuário.'); }
+  if(String(u.perfil)==='PROPRIETARIO'){ ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=true; }); setStatus('statusUsuario','Proprietário: edição limitada nesta etapa (sem rebaixar/desativar).'); }
+  else { ['usuarioUsername','usuarioPerfil','flagExtrato','flagRecebimento','flagConciliacao','flagValidacaoPix','flagOpcoes','usuarioAtivo'].forEach(id=>{ const n=el(id); if(n) n.disabled=false; }); setStatus('statusUsuario','Editando usuário.'); }
   el('usuarioAtivo').disabled = !podeAdministrarUsuarios() || String(u.perfil) === 'PROPRIETARIO';
-  if (el('usuarioPerfil').value === 'ADMIN') sincronizarPerfilForm();
+  if (['ADMIN','PROPRIETARIO'].includes(String(u.perfil))) sincronizarPerfilForm(u.perfil);
 }
 
 async function alterarStatusUsuario(id, ativo){
@@ -150,10 +179,10 @@ async function salvarUsuario(){
     senha: senhaNova,
     flag_extrato: el('flagExtrato').checked ? 1 : 0,
     flag_recebimento: el('flagRecebimento').checked ? 1 : 0,
-    flag_cadastros: el('flagCadastros').checked ? 1 : 0,
     flag_conciliacao: el('flagConciliacao') && el('flagConciliacao').checked ? 1 : 0,
     flag_validacao_pix: el('flagValidacaoPix') && el('flagValidacaoPix').checked ? 1 : 0,
     flag_opcoes: el('flagOpcoes').checked ? 1 : 0,
+    ...Object.fromEntries(Object.entries(PERMISSOES_NOVAS).map(([nome,id])=>[nome,el(id).checked?1:0])),
     ativo: el('usuarioAtivo').checked ? 1 : 0,
   };
   if(!payload.username) return setStatus('statusUsuario','Informe o usuário.',true);

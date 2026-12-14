@@ -91,6 +91,19 @@ import {
 import {
   listarFornecedores, obterFornecedor, criarFornecedor, atualizarFornecedor, consultarCnpj,
 } from '../cadastros/fornecedores.js';
+import { usuarioTemPermissaoEspecial } from '../auth/auth.js';
+import {
+  listarCentrosCusto, criarCentroCusto, atualizarCentroCusto, atualizarStatusCentroCusto,
+  listarCondicoesPagamento, criarCondicaoPagamento, atualizarCondicaoPagamento, atualizarStatusCondicaoPagamento,
+  listarCategoriasDespesa, criarCategoriaDespesa,
+  buscarProdutosCompras, criarSolicitacaoCompra, obterSolicitacaoCompra, listarSolicitacoesCompra,
+  listarFornecedoresCompras, criarOrdensCompra, obterOrdemCompra, listarOrdensCompra, cancelarOrdemCompra, registrarRecebimentoCompra, estornarRecebimentoCompra, listarHistoricoCompras,
+} from '../compras/compras.js';
+import {
+  criarContaPagar, obterContaPagar, listarContasPagar, registrarPagamento, estornarPagamento,
+  cancelarContaPagar, editarDadosContaPagar, listarRelatorioContasPagar,
+  listarOrdensParaReconhecimento,
+} from '../financeiro/contasPagar.js';
 
 // Descobre diretório atual deste arquivo (src/)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -227,7 +240,13 @@ const paginasHtml = {
   '/menu-cadastros.html': 'modulos/navegacao/menu/menu-cadastros.html',
   '/produtos.html': 'modulos/menu_inicial/cadastros/produtos/produtos.html',
   '/categorias-produtos.html': 'modulos/menu_inicial/cadastros/produtos/categorias-produtos.html',
+  '/centros-custo.html': 'modulos/menu_inicial/cadastros/centros-custo/centros-custo.html',
+  '/condicoes-pagamento.html': 'modulos/menu_inicial/cadastros/condicoes-pagamento/condicoes-pagamento.html',
   '/fornecedores.html': 'modulos/menu_inicial/cadastros/fornecedores/fornecedores.html',
+  '/menu-compras.html': 'modulos/navegacao/menu/menu-compras.html',
+  '/solicitacao-compra.html': 'modulos/menu_inicial/compras/solicitacao/solicitacao.html',
+  '/ordens-compra.html': 'modulos/menu_inicial/compras/ordens/ordens.html',
+  '/contas-pagar.html': 'modulos/menu_inicial/financeiro/contas-a-pagar/contas-pagar.html',
   '/index.html': 'modulos/menu_inicial/financeiro/contas-a-receber/extrato/extrato.html',
   '/extrato.html': 'modulos/menu_inicial/financeiro/contas-a-receber/extrato/extrato.html',
   '/recebimento-pix.html': 'modulos/menu_inicial/financeiro/contas-a-receber/recebimento-pix/recebimento-pix.html',
@@ -308,6 +327,17 @@ app.use((req, res, next) => {
   return autenticarSessao(req, res, next);
 });
 
+function exigirPermissaoEspecial(nome) {
+  return (req, res, next) => usuarioTemPermissaoEspecial(req.usuarioAutenticado, nome)
+    ? next()
+    : res.status(403).json({ ok: false, error: 'Acesso negado para esta operação.' });
+}
+function exigirAlgumaPermissaoEspecial(nomes) {
+  return (req, res, next) => nomes.some((nome) => usuarioTemPermissaoEspecial(req.usuarioAutenticado, nome))
+    ? next()
+    : res.status(403).json({ ok: false, error: 'Acesso negado para esta operação.' });
+}
+
 // Bloqueio por flag de modulo (backend).
 app.use('/api', (req, res, next) => {
   const p = req.path || '';
@@ -317,14 +347,25 @@ app.use('/api', (req, res, next) => {
   if (!u) return next();
   if (String(u.perfil) === 'PROPRIETARIO' || String(u.perfil) === 'ADMIN') return next();
   const f = u.flags || {};
+  const cadastro = (nome) => usuarioTemPermissaoEspecial(u, `cadastros.${nome}.acessar`);
+  const leituraBancosCompartilhada = req.method === 'GET' && (
+    !!f.flag_conciliacao || !!f.flag_recebimento || !!f.flag_extrato || usuarioTemPermissaoEspecial(u,'financeiro.contas_pagar.pagar')
+  );
+  const leituraFornecedoresCompartilhada = req.method === 'GET' && [
+    'compras.ordem.criar','financeiro.contas_pagar.visualizar','financeiro.contas_pagar.criar'
+  ].some((nome) => usuarioTemPermissaoEspecial(u, nome));
   const ok =
     (p.startsWith('/pluggy') || p.startsWith('/contas') || p.startsWith('/transacoes')) ? !!f.flag_extrato :
     (p.startsWith('/pix/cobrancas/validacao') || p.includes('desfazer-inutilizacao') || p.includes('/inutilizar')) ? !!f.flag_validacao_pix :
     (p.startsWith('/pix')) ? !!f.flag_recebimento :
-    (req.method === 'GET' && p === '/cadastros/bancos') ? (!!f.flag_cadastros || !!f.flag_conciliacao || !!f.flag_recebimento || !!f.flag_extrato) :
-    (req.method === 'GET' && p === '/cadastros/grupos-caixa') ? (!!f.flag_cadastros || !!f.flag_conciliacao) :
-    (p.startsWith('/fornecedores')) ? !!f.flag_cadastros :
-    (p.startsWith('/cadastros')) ? !!f.flag_cadastros :
+    (p.startsWith('/cadastros/chaves-pix') || p.startsWith('/cadastros/bancos')) ? (cadastro('contas') || leituraBancosCompartilhada) :
+    (p.startsWith('/cadastros/grupos-caixa')) ? (cadastro('grupos_caixa') || req.method === 'GET' && !!f.flag_conciliacao) :
+    (p.startsWith('/cadastros/centros-custo')) ? cadastro('centros_custo') :
+    (p.startsWith('/cadastros/condicoes-pagamento')) ? cadastro('condicoes_pagamento') :
+    (p.startsWith('/cadastros/categorias-produtos')) ? (cadastro('categorias_produtos') || req.method === 'GET' && cadastro('produtos')) :
+    (p.startsWith('/cadastros/produtos')) ? cadastro('produtos') :
+    (p.startsWith('/fornecedores')) ? (cadastro('fornecedores') || leituraFornecedoresCompartilhada) :
+    (p.startsWith('/cadastros')) ? false :
     (p.startsWith('/opcoes')) ? !!f.flag_opcoes :
     (p.startsWith('/conciliacao')) ? !!f.flag_conciliacao : true;
   if (!ok) return res.status(403).json({ ok: false, error: 'Acesso negado para este modulo.' });
@@ -669,7 +710,7 @@ app.put(BANCO_INTER_CONFIG.rotas.produtoItem, async (req, res, next) => {
 /* ===== Fornecedores ===== */
 app.get(BANCO_INTER_CONFIG.rotas.fornecedores, async (req, res, next) => {
   try {
-    const fornecedores = await listarFornecedores({ q: req.query?.q, tipo: req.query?.tipo });
+    const fornecedores = await listarFornecedores({ q: req.query?.q, tipo: req.query?.tipo, somenteAtivos: req.query?.ativos === '1' });
     res.json({ ok: true, fornecedores });
   } catch (e) { next(e); }
 });
@@ -685,6 +726,48 @@ app.post(BANCO_INTER_CONFIG.rotas.fornecedores, async (req, res, next) => {
 app.put(BANCO_INTER_CONFIG.rotas.fornecedorItem, async (req, res, next) => {
   try { res.json({ ok: true, fornecedor: await atualizarFornecedor(req.params.id, req.body || {}) }); } catch (e) { next(e); }
 });
+
+/* ===== Compras ===== */
+app.get(BANCO_INTER_CONFIG.rotas.comprasCentrosCusto, exigirAlgumaPermissaoEspecial([
+  'compras.solicitacao.criar','compras.ordem.criar','financeiro.contas_pagar.visualizar','financeiro.contas_pagar.criar'
+]), async (_req,res,next)=>{try{res.json({ok:true,centros:await listarCentrosCusto()});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.comprasCentrosCusto, exigirPermissaoEspecial('cadastros.centros_custo.acessar'), async(req,res,next)=>{try{res.status(201).json({ok:true,centro:await criarCentroCusto(req.body||{},req.usuarioAutenticado)});}catch(e){next(e);}});
+app.patch(BANCO_INTER_CONFIG.rotas.comprasCentroCustoItem, exigirPermissaoEspecial('cadastros.centros_custo.acessar'), async(req,res,next)=>{try{res.json({ok:true,centro:await atualizarStatusCentroCusto(req.params.id,req.body?.status)});}catch(e){next(e);}});
+app.get('/api/cadastros/centros-custo', exigirPermissaoEspecial('cadastros.centros_custo.acessar'), async(req,res,next)=>{try{res.json({ok:true,centros:await listarCentrosCusto({incluirInativos:true,q:req.query?.q,status:req.query?.status})});}catch(e){next(e);}});
+app.post('/api/cadastros/centros-custo', exigirPermissaoEspecial('cadastros.centros_custo.acessar'), async(req,res,next)=>{try{res.status(201).json({ok:true,centro:await criarCentroCusto(req.body||{},req.usuarioAutenticado)});}catch(e){next(e);}});
+app.put('/api/cadastros/centros-custo/:id', exigirPermissaoEspecial('cadastros.centros_custo.acessar'), async(req,res,next)=>{try{res.json({ok:true,centro:await atualizarCentroCusto(req.params.id,req.body||{})});}catch(e){next(e);}});
+app.patch('/api/cadastros/centros-custo/:id/status', exigirPermissaoEspecial('cadastros.centros_custo.acessar'), async(req,res,next)=>{try{res.json({ok:true,centro:await atualizarStatusCentroCusto(req.params.id,req.body?.status)});}catch(e){next(e);}});
+app.get('/api/cadastros/condicoes-pagamento', exigirPermissaoEspecial('cadastros.condicoes_pagamento.acessar'), async(req,res,next)=>{try{res.json({ok:true,condicoes:await listarCondicoesPagamento({q:req.query?.q,status:req.query?.status})});}catch(e){next(e);}});
+app.post('/api/cadastros/condicoes-pagamento', exigirPermissaoEspecial('cadastros.condicoes_pagamento.acessar'), async(req,res,next)=>{try{res.status(201).json({ok:true,condicao:await criarCondicaoPagamento(req.body||{},req.usuarioAutenticado)});}catch(e){next(e);}});
+app.put('/api/cadastros/condicoes-pagamento/:id', exigirPermissaoEspecial('cadastros.condicoes_pagamento.acessar'), async(req,res,next)=>{try{res.json({ok:true,condicao:await atualizarCondicaoPagamento(req.params.id,req.body||{})});}catch(e){next(e);}});
+app.patch('/api/cadastros/condicoes-pagamento/:id/status', exigirPermissaoEspecial('cadastros.condicoes_pagamento.acessar'), async(req,res,next)=>{try{res.json({ok:true,condicao:await atualizarStatusCondicaoPagamento(req.params.id,req.body?.status)});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.comprasProdutos, exigirAlgumaPermissaoEspecial(['compras.solicitacao.criar','compras.ordem.criar']), async(req,res,next)=>{try{res.json({ok:true,produtos:await buscarProdutosCompras({q:req.query?.q,categoriaId:req.query?.categoriaId})});}catch(e){next(e);}});
+app.get('/api/compras/fornecedores', exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{res.json({ok:true,fornecedores:await listarFornecedoresCompras({q:req.query?.q})});}catch(e){next(e);}});
+app.get('/api/compras/condicoes-pagamento', exigirPermissaoEspecial('compras.ordem.criar'), async(_req,res,next)=>{try{res.json({ok:true,condicoes:await listarCondicoesPagamento({status:'ATIVA'})});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.comprasSolicitacoes, exigirAlgumaPermissaoEspecial(['compras.solicitacao.criar','compras.ordem.criar']), async(req,res,next)=>{try{res.json({ok:true,solicitacoes:await listarSolicitacoesCompra(req.query||{})});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.comprasSolicitacoes, exigirPermissaoEspecial('compras.solicitacao.criar'), async(req,res,next)=>{try{const solicitacao=await criarSolicitacaoCompra(req.body||{},req.usuarioAutenticado);await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'COMPRAS_SOLICITACAO_CRIADA',detalhe:`Solicitação ${solicitacao.numero} finalizada`,ip:ipDoReq(req)});res.status(201).json({ok:true,solicitacao});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.comprasSolicitacaoItem, exigirAlgumaPermissaoEspecial(['compras.solicitacao.criar','compras.ordem.criar']), async(req,res,next)=>{try{res.json({ok:true,solicitacao:await obterSolicitacaoCompra(req.params.id)});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.comprasOrdens, exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{res.json({ok:true,ordens:await listarOrdensCompra(req.query||{})});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.comprasOrdens, exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{const resultado=await criarOrdensCompra(req.body||{},req.usuarioAutenticado,{permissao:'compras.ordem.criar'});for(const o of resultado.ordens)await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'COMPRAS_ORDEM_CONFIRMADA',detalhe:`Ordem ${o.numero} origem SOLICITACAO`,ip:ipDoReq(req)});res.status(201).json({ok:true,...resultado});}catch(e){next(e);}});
+app.post('/api/compras/ordens/direta', exigirPermissaoEspecial('compras.ordem.criar'), exigirPermissaoEspecial('compras.ordem.criar_sem_solicitacao'), async(req,res,next)=>{try{const resultado=await criarOrdensCompra(req.body||{},req.usuarioAutenticado,{direta:true,permissao:'compras.ordem.criar+compras.ordem.criar_sem_solicitacao'});for(const o of resultado.ordens)await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'COMPRAS_ORDEM_DIRETA_CONFIRMADA',detalhe:`Ordem ${o.numero} origem DIRETA`,ip:ipDoReq(req)});res.status(201).json({ok:true,...resultado});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.comprasOrdemItem, exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{res.json({ok:true,ordem:await obterOrdemCompra(req.params.id),historico:await listarHistoricoCompras('ORDEM',req.params.id)});}catch(e){next(e);}});
+app.delete(BANCO_INTER_CONFIG.rotas.comprasOrdemItem, exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{const resultado=await cancelarOrdemCompra(req.params.id,req.body||{},req.usuarioAutenticado);if(!resultado.repetido)await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'COMPRAS_ORDEM_CANCELADA',detalhe:`Ordem ${resultado.ordem.numero} cancelada`,ip:ipDoReq(req)});res.json({ok:true,...resultado});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.comprasRecebimento, exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{const resultado=await registrarRecebimentoCompra(req.params.id,req.body||{},req.usuarioAutenticado);if(!resultado.repetido)await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'COMPRAS_RECEBIMENTO',detalhe:`Recebimento registrado na Ordem ${resultado.ordem.numero}`,ip:ipDoReq(req)});res.json({ok:true,...resultado});}catch(e){next(e);}});
+app.post('/api/compras/ordens/:id/recebimentos/:recebimentoId/estorno', exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{const resultado=await estornarRecebimentoCompra(req.params.id,req.params.recebimentoId,req.body||{},req.usuarioAutenticado);if(!resultado.repetido)await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'COMPRAS_RECEBIMENTO_ESTORNADO',detalhe:`Estornado recebimento ${req.params.recebimentoId} da Ordem ${resultado.ordem.numero}`,ip:ipDoReq(req)});res.json({ok:true,...resultado});}catch(e){next(e);}});
+
+/* ===== Contas a Pagar ===== */
+app.get('/api/financeiro/contas-pagar/referencias', exigirAlgumaPermissaoEspecial(['financeiro.contas_pagar.visualizar','financeiro.contas_pagar.criar']), async(_req,res,next)=>{try{res.json({ok:true,centros:await listarCentrosCusto(),categorias:await listarCategoriasDespesa(),fornecedores:await listarFornecedoresCompras({}),formasPagamento:['PIX','TRANSFERENCIA','BOLETO','CARTAO','DINHEIRO','DEBITO_AUTOMATICO','OUTRO']});}catch(e){next(e);}});
+app.get('/api/financeiro/contas-pagar/ordens-documentadas', exigirPermissaoEspecial('financeiro.contas_pagar.criar'), async(_req,res,next)=>{try{res.json({ok:true,ordens:await listarOrdensParaReconhecimento()});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.comprasCategoriasDespesa, exigirAlgumaPermissaoEspecial(['financeiro.contas_pagar.visualizar','financeiro.contas_pagar.criar']), async(_req,res,next)=>{try{res.json({ok:true,categorias:await listarCategoriasDespesa()});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.comprasCategoriasDespesa, exigirFlag('flag_opcoes'), async(req,res,next)=>{try{res.status(201).json({ok:true,categoria:await criarCategoriaDespesa(req.body||{},req.usuarioAutenticado)});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.contasPagar, exigirPermissaoEspecial('financeiro.contas_pagar.visualizar'), async(req,res,next)=>{try{res.json({ok:true,...await listarContasPagar(req.query||{})});}catch(e){next(e);}});
+app.get('/api/financeiro/contas-pagar/relatorios', exigirPermissaoEspecial('financeiro.contas_pagar.relatorios'), async(req,res,next)=>{try{res.json({ok:true,...await listarRelatorioContasPagar(req.query||{})});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.contasPagar, exigirPermissaoEspecial('financeiro.contas_pagar.criar'), async(req,res,next)=>{try{const conta=await criarContaPagar(req.body||{},req.usuarioAutenticado);await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'CONTAS_PAGAR_TITULO_CRIADO',detalhe:`Título ${conta.numero} criado (${conta.origem})`,ip:ipDoReq(req)});res.status(201).json({ok:true,conta});}catch(e){next(e);}});
+app.get(BANCO_INTER_CONFIG.rotas.contasPagarItem, exigirPermissaoEspecial('financeiro.contas_pagar.visualizar'), async(req,res,next)=>{try{res.json({ok:true,conta:await obterContaPagar(req.params.id)});}catch(e){next(e);}});
+app.put(BANCO_INTER_CONFIG.rotas.contasPagarItem, exigirPermissaoEspecial('financeiro.contas_pagar.editar'), async(req,res,next)=>{try{const conta=await editarDadosContaPagar(req.params.id,req.body||{},req.usuarioAutenticado);await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'CONTAS_PAGAR_TITULO_EDITADO',detalhe:`Título ${conta.numero} atualizado`,ip:ipDoReq(req)});res.json({ok:true,conta});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.contasPagarPagamento, exigirPermissaoEspecial('financeiro.contas_pagar.pagar'), async(req,res,next)=>{try{const resultado=await registrarPagamento(req.params.id,req.params.parcelaId,req.body||{},req.usuarioAutenticado);if(!resultado.repetido)await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'CONTAS_PAGAR_PAGAMENTO',detalhe:`Pagamento registrado no título ${req.params.id}`,ip:ipDoReq(req)});res.json({ok:true,...resultado});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.contasPagarEstorno, exigirPermissaoEspecial('financeiro.contas_pagar.estornar'), async(req,res,next)=>{try{const resultado=await estornarPagamento(req.params.id,req.params.pagamentoId,req.body||{},req.usuarioAutenticado);if(!resultado.repetido)await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'CONTAS_PAGAR_ESTORNO',detalhe:`Estorno registrado no título ${req.params.id}`,ip:ipDoReq(req)});res.json({ok:true,...resultado});}catch(e){next(e);}});
+app.post(BANCO_INTER_CONFIG.rotas.contasPagarCancelamento, exigirPermissaoEspecial('financeiro.contas_pagar.cancelar'), async(req,res,next)=>{try{const conta=await cancelarContaPagar(req.params.id,req.body?.justificativa,req.usuarioAutenticado);await registrarAuditoria({usuarioId:req.usuarioAutenticado.id,username:req.usuarioAutenticado.username,acao:'CONTAS_PAGAR_CANCELADO',detalhe:`Título ${conta.numero} cancelado`,ip:ipDoReq(req)});res.json({ok:true,conta});}catch(e){next(e);}});
 
 /*
   ROTA: POST /api/pix/cobrancas

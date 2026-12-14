@@ -75,6 +75,7 @@ function normalizarFornecedor(payload = {}) {
     bairro: texto(payload.bairro, 120),
     municipio: texto(payload.municipio, 120),
     uf: texto(payload.uf, 2)?.toUpperCase() || null,
+    ativo: payload.ativo === undefined ? 1 : (payload.ativo === true || payload.ativo === 1 || payload.ativo === '1' ? 1 : 0),
   };
 
   if (tipoPessoa === 'F' && !fornecedor.nome_completo) throw erro('Informe o nome completo do fornecedor.');
@@ -109,6 +110,7 @@ function fornecedorPublico(row) {
     uf: row.uf,
     criadoEm: row.criado_em,
     atualizadoEm: row.atualizado_em,
+    ativo: Number(row.ativo ?? 1) === 1,
   };
 }
 
@@ -119,7 +121,7 @@ function queryDocumental(valor) {
     : '';
 }
 
-export async function listarFornecedores({ q = '', tipo = '' } = {}) {
+export async function listarFornecedores({ q = '', tipo = '', somenteAtivos = false } = {}) {
   const busca = String(q || '').trim().slice(0, 120);
   const tipoLimpo = String(tipo || '').trim().toUpperCase();
   if (tipoLimpo && !['F', 'J'].includes(tipoLimpo)) throw erro('Filtro de tipo inválido.');
@@ -136,10 +138,10 @@ export async function listarFornecedores({ q = '', tipo = '' } = {}) {
     parametros.push(termo, termo, termo, `%${doc}%`, `%${doc}%`);
   }
   const rows = await all(
-    `SELECT fc.codigo, f.id, f.tipo_pessoa, f.cpf, f.cnpj, f.razao_social, f.nome_completo, f.nome_sistema, f.situacao_cadastral
+    `SELECT fc.codigo, f.id, f.tipo_pessoa, f.cpf, f.cnpj, f.razao_social, f.nome_completo, f.nome_sistema, f.situacao_cadastral, f.ativo
      FROM fornecedores f
      JOIN fornecedores_codigos fc ON fc.fornecedor_id = f.id
-     ${where ? `WHERE ${where}` : ''}
+     ${where ? `WHERE ${where}${somenteAtivos ? ' AND f.ativo=1' : ''}` : somenteAtivos ? 'WHERE f.ativo=1' : ''}
      ORDER BY f.nome_sistema COLLATE NOCASE, fc.codigo`,
     parametros
   );

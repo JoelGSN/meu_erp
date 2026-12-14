@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" /><title>Solicitação de Compras</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/compras/compras.css" />
+</head>
+<body data-permission="compras.solicitacao.criar">
+  <div class="wrap">
+    <header class="topbar compras-topo"><div><h1>Solicitação de Compras</h1><p class="sub">Monte a solicitação e finalize para disponibilizá-la ao comprador.</p></div><nav class="topbar-acoes"><a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a><a class="link-botao sec btn-topo nav-contexto" href="/menu-compras.html">Compras</a><button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button><button id="botaoSair" class="sec btn-topo" type="button">Sair</button></nav></header>
+    <main class="compras-layout">
+      <section class="panel">
+        <h2>Dados da solicitação</h2>
+        <div class="grade-campos">
+          <div><label for="centroCusto">Centro de custo *</label><select id="centroCusto" required><option value="">Selecione</option></select></div>
+          <div><label for="prioridade">Prioridade</label><select id="prioridade"><option value="NORMAL">Normal</option><option value="ALTA">Alta</option><option value="URGENTE">Urgente</option></select></div>
+          <div class="campo-largo"><label for="justificativa">Justificativa *</label><textarea id="justificativa" rows="3" maxlength="2000" placeholder="Explique a necessidade da compra"></textarea></div>
+          <div class="campo-largo"><label for="observacoesSolicitacao">Observações</label><textarea id="observacoesSolicitacao" rows="2" maxlength="2000"></textarea></div>
+        </div>
+        <h3 class="secao-titulo">Adicionar produtos</h3>
+        <label for="buscarProduto">Pesquisar produto ativo por código, nome ou descrição</label>
+        <div class="linha-pesquisa"><div><input id="buscarProduto" type="search" placeholder="Digite para pesquisar" autocomplete="off" /></div><button id="btnBuscarProduto" class="sec" type="button">Pesquisar</button></div>
+        <dialog id="dialogProdutos" class="dialog-produtos"><div class="panel"><div class="linha-pesquisa"><h2>Selecionar produto ativo</h2><button id="btnFecharProdutos" class="sec" type="button">Fechar</button></div><p class="sub">Produtos cadastrados. Use a pesquisa para filtrar a lista.</p><div id="resultadosProdutos"></div></div></dialog>
+        <div class="grade-campos"><div><label for="quantidadeProduto">Quantidade *</label><input id="quantidadeProduto" type="number" min="0.000001" step="0.000001" /></div><div><label for="observacaoItem">Observação do item</label><input id="observacaoItem" maxlength="500" /></div></div>
+        <div id="produtoSelecionado" class="permissao-aviso">Selecione um produto nos resultados.</div>
+        <div class="linha-acoes"><button id="btnAdicionarItem" type="button" disabled>Adicionar ao carrinho</button></div>
+        <div id="statusSolicitacao" class="status-compras" role="status"></div>
+      </section>
+      <section class="panel"><h2>Carrinho</h2><p class="sub">Confira os produtos e quantidades antes de finalizar.</p>
+        <div class="table-wrap"><table><thead><tr><th>Código</th><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Observações</th><th>Ação</th></tr></thead><tbody id="itensCarrinho"><tr><td colspan="6" class="cart-empty">Nenhum produto adicionado.</td></tr></tbody></table></div>
+        <div class="linha-acoes"><button id="btnFinalizarSolicitacao" type="button">Finalizar solicitação</button></div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script><script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/compras/solicitacao/solicitacao.js"></script>
+</body></html>

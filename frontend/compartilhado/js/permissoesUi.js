@@ -20,6 +20,11 @@
     if (String(usuario.perfil) === 'PROPRIETARIO' || String(usuario.perfil) === 'ADMIN') return true;
     return Number((usuario.flags && usuario.flags[flag])) === 1;
   }
+  function temPermissao(usuario, permissao) {
+    if (!usuario) return false;
+    if (String(usuario.perfil) === 'PROPRIETARIO') return true;
+    return usuario.flags?.[permissao] === true || Number(usuario.flags?.[permissao]) === 1;
+  }
 
   function mostrarUsuarioLogado(usuario) {
     if (!usuario) return;
@@ -98,11 +103,6 @@
       { sel: 'a[href="/index.html"]', flag: 'flag_extrato' },
       { sel: 'a[href="/extrato.html"]', flag: 'flag_extrato' },
       { sel: 'a[href="/recebimento-pix.html"]', flag: 'flag_recebimento' },
-      { sel: 'a[href="/cadastro.html"]', flag: 'flag_cadastros' },
-      { sel: 'a[href="/grupos-caixa.html"]', flag: 'flag_cadastros' },
-      { sel: 'a[href="/fornecedores.html"]', flag: 'flag_cadastros' },
-      { sel: 'a[href="/produtos.html"]', flag: 'flag_cadastros' },
-      { sel: 'a[href="/categorias-produtos.html"]', flag: 'flag_cadastros' },
       { sel: 'a[href="/opcoes.html"]', flag: 'flag_opcoes' },
       { sel: 'a[href="/conciliacao.html"]', flag: 'flag_conciliacao' },
       { sel: 'a[href="/validacao-pix.html"]', flag: 'flag_validacao_pix' },
@@ -110,18 +110,22 @@
     mapaNav.forEach(({ sel, flag }) => {
       if (!temFlag(usuario, flag)) document.querySelectorAll(sel).forEach(ocultar);
     });
+    const permissoesCadastroNav = [
+      {sel:'a[href="/cadastro.html"]',permissao:'cadastros.contas.acessar'},
+      {sel:'a[href="/grupos-caixa.html"]',permissao:'cadastros.grupos_caixa.acessar'},
+      {sel:'a[href="/fornecedores.html"]',permissao:'cadastros.fornecedores.acessar'},
+      {sel:'a[href="/produtos.html"]',permissao:'cadastros.produtos.acessar'},
+      {sel:'a[href="/categorias-produtos.html"]',permissao:'cadastros.categorias_produtos.acessar'},
+    ];
+    permissoesCadastroNav.forEach(({sel,permissao})=>{if(!temPermissao(usuario,permissao))document.querySelectorAll(sel).forEach(ocultar);});
+    document.querySelectorAll('[data-permissao]').forEach((el)=>{const p=el.dataset.permissao;if(p&&!temPermissao(usuario,p))ocultar(el);});
+    document.querySelectorAll('[data-any-permissao]').forEach((el)=>{const ps=String(el.dataset.anyPermissao||'').split(',').map((p)=>p.trim()).filter(Boolean);if(ps.length&&!ps.some((p)=>temPermissao(usuario,p)))ocultar(el);});
 
     const pagina = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
     const paginaFlag = {
       'index.html': 'flag_extrato',
       'extrato.html': 'flag_extrato',
       'recebimento-pix.html': 'flag_recebimento',
-      'cadastro.html': 'flag_cadastros',
-      'grupos-caixa.html': 'flag_cadastros',
-      'fornecedores.html': 'flag_cadastros',
-      'produtos.html': 'flag_cadastros',
-      'categorias-produtos.html': 'flag_cadastros',
-      'menu-cadastros.html': 'flag_cadastros',
       'opcoes.html': 'flag_opcoes',
       'conciliacao.html': 'flag_conciliacao',
       'validacao-pix.html': 'flag_validacao_pix',
@@ -130,15 +134,17 @@
       mostrarAvisoNegadoERedirecionar();
       return;
     }
-
+    const permissaoPagina=String(document.body?.dataset.permission||'').trim();
+    const permissoesPagina=String(document.body?.dataset.anyPermission||'').split(',').map((p)=>p.trim()).filter(Boolean);
+    const flagsPagina=String(document.body?.dataset.anyFlag||'').split(',').map((p)=>p.trim()).filter(Boolean);
+    if((permissaoPagina&&!temPermissao(usuario,permissaoPagina))||((permissoesPagina.length||flagsPagina.length)&&!permissoesPagina.some((p)=>temPermissao(usuario,p))&&!flagsPagina.some((p)=>temFlag(usuario,p)))){
+      mostrarAvisoNegadoERedirecionar('Acesso negado para esta tela de cadastro.');return;
+    }
     if (!temFlag(usuario, 'flag_extrato')) {
       ['botaoSincronizarBanco','botaoConsultarExtrato','botaoLimparFiltros'].forEach(id => ocultar(document.getElementById(id)));
     }
     if (!temFlag(usuario, 'flag_recebimento')) {
       ['botaoCriarCobrancaPix','botaoFecharQr','botaoRegistrarRecebedorPix','botaoAlternarHistorico','filtroHistoricoTodos','filtroHistoricoNaoConcluidos','filtroHistoricoFinalizados','btnBaixarQrWhats','btnCopiarQrWhats','btnCopiarMensagemWhats','btnEnviarWhats','btnCopiarCopiaColaUltimo','btnCopiarLinkUltimo'].forEach(id => ocultar(document.getElementById(id)));
-    }
-    if (!temFlag(usuario, 'flag_cadastros')) {
-      ['btnSalvarChavePix','btnCancelarEdicaoChave','btnSalvarBanco','btnCancelarEdicaoBanco','btnRemoverLogoBanco'].forEach(id => ocultar(document.getElementById(id)));
     }
     if (!temFlag(usuario, 'flag_conciliacao')) {
       ['btnConciliar','btnAtualizarConciliacao','btnDesfazerConciliacao'].forEach(id => ocultar(document.getElementById(id)));
