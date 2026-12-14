@@ -291,6 +291,26 @@ export async function initDb() {
     }
   }
 
+  await run(`
+    CREATE TABLE IF NOT EXISTS grupos_caixa (
+      id TEXT PRIMARY KEY,
+      nome TEXT NOT NULL,
+      tipo TEXT NOT NULL,
+      criado_em TEXT NOT NULL,
+      atualizado_em TEXT NOT NULL
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_grupos_caixa_tipo ON grupos_caixa(tipo)');
+
+  const colunasTransacoes = await all("PRAGMA table_info(transacoes)");
+  const nomesColunasTransacoes = new Set(colunasTransacoes.map((c) => c.name));
+  if (!nomesColunasTransacoes.has('grupo_caixa_id')) {
+    await run('ALTER TABLE transacoes ADD COLUMN grupo_caixa_id TEXT');
+  }
+  if (!nomesColunasTransacoes.has('grupo_caixa_texto')) {
+    await run('ALTER TABLE transacoes ADD COLUMN grupo_caixa_texto TEXT');
+  }
+
   // Índices deixam as consultas por filtro mais rápidas.
   await run('CREATE INDEX IF NOT EXISTS idx_transacoes_account_id ON transacoes(account_id)');
   await run('CREATE INDEX IF NOT EXISTS idx_transacoes_data ON transacoes(data)');

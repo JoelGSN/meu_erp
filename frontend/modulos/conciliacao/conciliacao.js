@@ -1,5 +1,7 @@
 const CHAVE_SESSAO = 'api_banco_sessao_token';
+const estadoGruposCaixaConciliacao = [];
 function el(id){ return document.getElementById(id); }
+function escAttr(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 function token(){ return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
 function limparSessao(){ try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (_) {} try { localStorage.removeItem(CHAVE_SESSAO); } catch (_) {} }
 function setStatus(msg, erro){ const n=el('statusConciliacao'); if(!n) return; n.textContent=msg||''; n.style.color=erro ? 'var(--bad)' : 'var(--muted)'; }
@@ -54,22 +56,43 @@ function atualizarSomatoriosSelecionados(){
   }
 }
 
+function formatarRotuloGrupoCaixa(g){
+  const tipoTxt = String(g?.tipo || '').toUpperCase() === 'DEBITO' ? 'Débito' : 'Crédito';
+  return String(g?.nome || '') + ' (' + tipoTxt + ')';
+}
+
+function opcoesSelectGrupoCaixa(idSelecionado){
+  const opts = ['<option value="">Selecionar grupo...</option>'];
+  estadoGruposCaixaConciliacao.forEach(g => {
+    const sel = String(idSelecionado || '') === String(g.id) ? ' selected' : '';
+    const tipoTxt = String(g.tipo || '').toUpperCase() === 'DEBITO' ? 'Débito' : 'Crédito';
+    opts.push('<option value="' + escAttr(g.id) + '" data-texto="' + escAttr(formatarRotuloGrupoCaixa(g)) + '"' + sel + '>[' + tipoTxt + '] ' + escAttr(g.nome) + '</option>');
+  });
+  return opts.join('');
+}
+
 function renderExtrato(lista){
   const tbody = el('tbodyExtrato');
   if(!tbody) return;
-  if(!lista.length){ tbody.innerHTML='<tr><td colspan="6" style="color:var(--muted)">Sem lançamentos.</td></tr>'; atualizarSomatoriosSelecionados(); return; }
+  if(!lista.length){ tbody.innerHTML='<tr><td colspan="7" style="color:var(--muted)">Sem lançamentos.</td></tr>'; atualizarSomatoriosSelecionados(); return; }
   tbody.innerHTML = lista.map(t=>{
     const marcado = (t.conciliacoes||[]).length>0;
-    const desc = String(t.descricao||'-').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    const desc = escAttr(t.descricao||'-');
     const bancoNome = String(t.bancoNome || t.conta || '').trim();
-    const banco = (bancoNome ? bancoNome : 'Sem banco').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    const banco = escAttr(bancoNome ? bancoNome : 'Sem banco');
     const valorNum = Number(t.valor || 0);
-    return '<tr class="' + (marcado ? 'linha-conciliada' : '') + '">' +
-      '<td><input type="checkbox" class="ck-extrato" value="' + String(t.id) + '" data-valor="' + String(Number.isFinite(valorNum) ? valorNum : 0) + '"></td>' +
+    const idTrans = escAttr(t.id);
+    const grupoTexto = escAttr(t.grupoCaixaTexto || '');
+    return '<tr class="' + (marcado ? 'linha-conciliada' : '') + '" data-transacao-id="' + idTrans + '">' +
+      '<td><input type="checkbox" class="ck-extrato" value="' + idTrans + '" data-valor="' + String(Number.isFinite(valorNum) ? valorNum : 0) + '"></td>' +
       '<td>' + (gruposLabel(t.conciliacoes) || '-') + '</td>' +
       '<td style="font-size:11px">' + fmtData(t.data) + '</td>' +
       '<td>' + banco + '</td>' +
       '<td title="' + desc + '">' + desc + '</td>' +
+      '<td><div class="conc-grupo-caixa-wrap">' +
+        '<select class="sel-grupo-caixa" data-id="' + idTrans + '">' + opcoesSelectGrupoCaixa(t.grupoCaixaId) + '</select>' +
+        '<input type="text" class="inp-grupo-caixa" data-id="' + idTrans + '" data-grupo-id="' + escAttr(t.grupoCaixaId || '') + '" value="' + grupoTexto + '" placeholder="Grupo de caixa..." />' +
+      '</div></td>' +
       '<td>' + fmtMoeda(t.valor) + '</td>' +
     '</tr>';
   }).join('');
@@ -191,6 +214,39 @@ async function carregar(){
   setStatus('Conciliação atualizada.');
 }
 
+async function carregarGruposCaixaConciliacao(){
+  try {
+    const r = await api('/api/cadastros/grupos-caixa');
+    estadoGruposCaixaConciliacao.length = 0;
+    (Array.isArray(r.grupos) ? r.grupos : []).forEach(g => estadoGruposCaixaConciliacao.push(g));
+  } catch {
+    estadoGruposCaixaConciliacao.length = 0;
+  }
+}
+
+async function salvarGruposCaixa(){
+  const linhas = Array.from(document.querySelectorAll('#tbodyExtrato tr[data-transacao-id]'));
+  if (!linhas.length) return setStatus('Não há linhas no extrato para salvar.', true);
+  const itens = linhas.map(tr => {
+    const transacaoId = tr.getAttribute('data-transacao-id') || '';
+    const sel = tr.querySelector('.sel-grupo-caixa');
+    const inp = tr.querySelector('.inp-grupo-caixa');
+    const grupoCaixaId = (sel && sel.value) ? sel.value : (inp ? (inp.getAttribute('data-grupo-id') || '') : '');
+    const grupoCaixaTexto = inp ? inp.value.trim() : '';
+    return { transacaoId, grupoCaixaId: grupoCaixaId || null, grupoCaixaTexto };
+  });
+  setStatus('Salvando grupos de caixa...');
+  try {
+    const r = await api('/api/conciliacao/grupos-caixa', {
+      method: 'POST',
+      body: JSON.stringify({ itens }),
+    });
+    setStatus('Grupos de caixa salvos (' + Number(r.atualizados || 0) + ' linha(s) atualizada(s)).');
+  } catch (e) {
+    setStatus(e.message, true);
+  }
+}
+
 async function conciliar(){
   const grupoNumero = Number(el('grupoNumero').value || 0);
   const extratoIds = coletarSelecionados('.ck-extrato');
@@ -241,6 +297,7 @@ async function hardRefresh(ev){
   if(!token()){ window.location.replace('/login.html'); return; }
   try { await api('/api/auth/status'); } catch { limparSessao(); window.location.replace('/login.html'); return; }
   const btnConciliar = el('btnConciliar'); if (btnConciliar) btnConciliar.addEventListener('click', conciliar);
+  const btnSalvarGrupos = el('btnSalvarGruposCaixa'); if (btnSalvarGrupos) btnSalvarGrupos.addEventListener('click', salvarGruposCaixa);
   const btnAtualizar = el('btnAtualizarConciliacao'); if (btnAtualizar) btnAtualizar.addEventListener('click', carregar);
   const btnDesfazer = el('btnDesfazerConciliacao'); if (btnDesfazer) btnDesfazer.addEventListener('click', desfazer);
   const btnAplicar = el('btnAplicarFiltroConciliacao'); if (btnAplicar) btnAplicar.addEventListener('click', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
@@ -258,8 +315,22 @@ async function hardRefresh(ev){
   const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
   const btnHard = el('botaoHardRefresh'); if (btnHard && !btnHard.__hardRefreshBound) { btnHard.__hardRefreshBound = true; btnHard.addEventListener('click', hardRefresh); }
   const selBanco = el('filtroBancoConciliacao'); if (selBanco) selBanco.addEventListener('change', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
-  const tbodyExt = el('tbodyExtrato'); if (tbodyExt) tbodyExt.addEventListener('change', function(ev){ if (ev.target && ev.target.classList.contains('ck-extrato')) atualizarSomatoriosSelecionados(); });
+  const tbodyExt = el('tbodyExtrato'); if (tbodyExt) tbodyExt.addEventListener('change', function(ev){
+    if (!ev.target) return;
+    if (ev.target.classList.contains('ck-extrato')) { atualizarSomatoriosSelecionados(); return; }
+    if (ev.target.classList.contains('sel-grupo-caixa')) {
+      const tr = ev.target.closest('tr');
+      const inp = tr ? tr.querySelector('.inp-grupo-caixa') : null;
+      const opt = ev.target.options[ev.target.selectedIndex];
+      const texto = opt ? (opt.getAttribute('data-texto') || '') : '';
+      if (inp) {
+        inp.value = texto;
+        inp.setAttribute('data-grupo-id', ev.target.value || '');
+      }
+    }
+  });
   const tbodyPix = el('tbodyPix'); if (tbodyPix) tbodyPix.addEventListener('change', function(ev){ if (ev.target && ev.target.classList.contains('ck-pix')) atualizarSomatoriosSelecionados(); });
   await carregarBancosConciliacao();
+  await carregarGruposCaixaConciliacao();
   try{ await carregar(); }catch(e){ setStatus(e.message,true); }
 })();

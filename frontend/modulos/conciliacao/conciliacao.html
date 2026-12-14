@@ -27,6 +27,8 @@
     .conc-total-card.conc-dif-ok .v { color:#6ee7a0; }
     .conc-total-card.conc-dif-alerta { border-color:rgba(231,76,60,.5); background:rgba(231,76,60,.12); }
     .conc-total-card.conc-dif-alerta .v { color:#ff8a8a; }
+    .conc-grupo-caixa-wrap { display:flex; flex-direction:column; gap:4px; min-width:170px; }
+    .conc-grupo-caixa-wrap select, .conc-grupo-caixa-wrap input { margin-top:0; padding:4px 6px; font-size:12px; width:100%; }
     @media (max-width: 1100px){ .conc-grid,.painel-resumo,.conc-cabecalho-grid { grid-template-columns:1fr; } }
     @media (max-width: 640px){ .conc-totais-selecao { grid-template-columns:1fr; } }
   </style>
@@ -80,6 +82,7 @@
             <label for="grupoNumero" style="margin:0">Grupo</label>
             <input id="grupoNumero" type="number" min="1" step="1" value="1" />
             <button id="btnConciliar" type="button">Conciliar selecionados</button>
+            <button id="btnSalvarGruposCaixa" class="sec" type="button">Salvar grupos</button>
             <button id="btnAtualizarConciliacao" class="sec" type="button">Atualizar</button>
             <input id="grupoDesfazer" type="number" min="1" step="1" placeholder="Grupo para desfazer" />
             <button id="btnDesfazerConciliacao" class="sec" type="button">Desfazer grupo</button>
@@ -108,8 +111,8 @@
         <h3 style="margin:0 0 8px">Extrato</h3>
         <div class="table-wrap" style="max-height:420px">
           <table>
-            <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Banco</th><th>Descrição</th><th>Valor</th></tr></thead>
-            <tbody id="tbodyExtrato"><tr><td colspan="6" style="color:var(--muted)">Carregando...</td></tr></tbody>
+            <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Banco</th><th>Descrição</th><th>Grupo de caixa</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyExtrato"><tr><td colspan="7" style="color:var(--muted)">Carregando...</td></tr></tbody>
           </table>
         </div>
       </div>

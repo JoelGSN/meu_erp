@@ -84,6 +84,8 @@ export const BANCO_INTER_CONFIG = {
     cadastrosChavesPixItem: '/api/cadastros/chaves-pix/:id',
     cadastrosBancos: '/api/cadastros/bancos',
     cadastrosBancosItem: '/api/cadastros/bancos/:id',
+    cadastrosGruposCaixa: '/api/cadastros/grupos-caixa',
+    cadastrosGruposCaixaItem: '/api/cadastros/grupos-caixa/:id',
     opcoesUsuarios: '/api/opcoes/usuarios',
     opcoesUsuarioItem: '/api/opcoes/usuarios/:id',
     opcoesAuditoria: '/api/opcoes/auditoria',
@@ -93,6 +95,7 @@ export const BANCO_INTER_CONFIG = {
     conciliacaoLancamentos: '/api/conciliacao/lancamentos',
     conciliacaoConciliar: '/api/conciliacao/conciliar',
     conciliacaoDesfazer: '/api/conciliacao/desfazer/:id',
+    conciliacaoGruposCaixa: '/api/conciliacao/grupos-caixa',
   },
 
   // Dados da integração Pluggy lidos do .env.

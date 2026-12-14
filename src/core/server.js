@@ -63,7 +63,7 @@ import {
   encerrarTodasSessoes,
 } from '../auth/auth.js';
 import { get, run } from './db.js';
-import { listarConciliacao, obterResumoConciliacao, conciliarGrupo, desfazerConciliacaoGrupo } from '../conciliacao/conciliacao.js';
+import { listarConciliacao, obterResumoConciliacao, conciliarGrupo, desfazerConciliacaoGrupo, salvarGruposCaixaExtrato } from '../conciliacao/conciliacao.js';
 import {
   obterOuCriarRecebedorPixBancoInter,
   atualizarStatusCobrancaRecebimentoPixBancoInter,
@@ -79,6 +79,9 @@ import {
   listarChavesPix, criarChavePix, atualizarChavePix, removerChavePix,
   listarBancosCadastrados, criarBancoCadastrado, atualizarBancoCadastrado, removerBancoCadastrado, obterBancoCadastradoPorId,
 } from '../pix/cadastrosPixBancos.js';
+import {
+  listarGruposCaixa, criarGrupoCaixa, atualizarGrupoCaixa, removerGrupoCaixa,
+} from '../cadastros/gruposCaixa.js';
 
 // Descobre diretório atual deste arquivo (src/)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -216,6 +219,7 @@ const paginasHtml = {
   '/extrato.html': 'modulos/extrato/extrato.html',
   '/recebimento-pix.html': 'modulos/recebimento-pix/recebimento-pix.html',
   '/cadastro.html': 'modulos/cadastro/cadastro.html',
+  '/grupos-caixa.html': 'modulos/grupos-caixa/grupos-caixa.html',
   '/conciliacao.html': 'modulos/conciliacao/conciliacao.html',
   '/validacao-pix.html': 'modulos/validacao-pix/validacao-pix.html',
   '/opcoes.html': 'modulos/opcoes/opcoes.html',
@@ -305,6 +309,7 @@ app.use('/api', (req, res, next) => {
     (p.startsWith('/pix/cobrancas/validacao') || p.includes('desfazer-inutilizacao') || p.includes('/inutilizar')) ? !!f.flag_validacao_pix :
     (p.startsWith('/pix')) ? !!f.flag_recebimento :
     (req.method === 'GET' && p === '/cadastros/bancos') ? (!!f.flag_cadastros || !!f.flag_conciliacao || !!f.flag_recebimento || !!f.flag_extrato) :
+    (req.method === 'GET' && p === '/cadastros/grupos-caixa') ? (!!f.flag_cadastros || !!f.flag_conciliacao) :
     (p.startsWith('/cadastros')) ? !!f.flag_cadastros :
     (p.startsWith('/opcoes')) ? !!f.flag_opcoes :
     (p.startsWith('/conciliacao')) ? !!f.flag_conciliacao : true;
@@ -570,6 +575,29 @@ app.delete(BANCO_INTER_CONFIG.rotas.cadastrosBancosItem, async (req, res, next) 
   } catch (e) { next(e); }
 });
 
+/* ===== Grupos de Fluxo de Caixa ===== */
+app.get(BANCO_INTER_CONFIG.rotas.cadastrosGruposCaixa, async (_req, res, next) => {
+  try { res.json({ ok: true, grupos: await listarGruposCaixa() }); } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.cadastrosGruposCaixa, async (req, res, next) => {
+  try {
+    const grupo = await criarGrupoCaixa(req.body || {});
+    res.status(201).json({ ok: true, grupo });
+  } catch (e) { next(e); }
+});
+app.put(BANCO_INTER_CONFIG.rotas.cadastrosGruposCaixaItem, async (req, res, next) => {
+  try {
+    const grupo = await atualizarGrupoCaixa(req.params.id, req.body || {});
+    res.json({ ok: true, grupo });
+  } catch (e) { next(e); }
+});
+app.delete(BANCO_INTER_CONFIG.rotas.cadastrosGruposCaixaItem, async (req, res, next) => {
+  try {
+    await removerGrupoCaixa(req.params.id);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
 /*
   ROTA: POST /api/pix/cobrancas
   - Exige bancoId + chavePixId cadastrados (selecionados na UI).
@@ -773,6 +801,14 @@ app.post(BANCO_INTER_CONFIG.rotas.conciliacaoDesfazer, exigirFlag('flag_concilia
   try {
     const r = await desfazerConciliacaoGrupo(req.params.id);
     await registrarAuditoria({ usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username, acao: 'CONCILIACAO_DESFEITA', detalhe: `Grupo ${req.params.id} desfeito`, ip: ipDoReq(req) });
+    res.json({ ok: true, ...r });
+  } catch (e) { next(e); }
+});
+
+app.post(BANCO_INTER_CONFIG.rotas.conciliacaoGruposCaixa, exigirFlag('flag_conciliacao'), async (req, res, next) => {
+  try {
+    const itens = Array.isArray(req.body?.itens) ? req.body.itens : [];
+    const r = await salvarGruposCaixaExtrato(itens);
     res.json({ ok: true, ...r });
   } catch (e) { next(e); }
 });

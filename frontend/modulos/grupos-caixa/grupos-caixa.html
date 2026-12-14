@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Cadastro de Grupos de Caixa</title>
+  <link rel="stylesheet" href="/modulos/grupos-caixa/grupos-caixa.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Cadastro de Grupos de Caixa</h1>
+        <p class="sub">Cadastre os itens de fluxo de caixa (Crédito e Débito) para classificar as linhas do extrato na conciliação.</p>
+      </div>
+      <div class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo" href="/menu-financeiro.html">Financeiro</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="grupos-layout">
+      <div class="panel">
+        <h3 id="tituloFormGrupo" style="margin:0 0 10px">Novo grupo de caixa</h3>
+        <input id="grupoCaixaIdEdicao" type="hidden" />
+        <label for="grupoCaixaNome">Nome do item</label>
+        <input id="grupoCaixaNome" type="text" maxlength="120" placeholder="Ex.: Venda de Mercadoria, Tarifa Bancária..." />
+        <label for="grupoCaixaTipo">Tipo (Fluxo de Caixa)</label>
+        <select id="grupoCaixaTipo">
+          <option value="CREDITO">Crédito (Entrada)</option>
+          <option value="DEBITO">Débito (Saída)</option>
+        </select>
+        <div class="row" style="margin-top:12px">
+          <button id="btnSalvarGrupoCaixa" type="button">Salvar</button>
+          <button id="btnCancelarGrupoCaixa" class="sec" type="button" style="display:none">Cancelar edição</button>
+        </div>
+        <div id="statusGrupoCaixa" class="status"></div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 10px">Grupos cadastrados</h3>
+        <div class="table-wrap" style="max-height:460px">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Tipo</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyGruposCaixa">
+              <tr><td colspan="3" style="color:var(--muted)">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/modulos/grupos-caixa/grupos-caixa.js"></script>
+</body>
+</html>

@@ -51,6 +51,7 @@ export async function listarConciliacao({
 
   const transacoes = await all(`
     SELECT t.id, t.account_id, t.tipo_conta, t.data, t.descricao, t.valor, t.categoria, t.metodo_pagamento,
+           t.grupo_caixa_id, t.grupo_caixa_texto,
            c.nome as conta_nome, c.item_id as conta_item_id,
            b.nome_banco as banco_cadastrado_nome
     FROM transacoes t
@@ -105,6 +106,8 @@ export async function listarConciliacao({
     categoria: t.categoria,
     metodo: t.metodo_pagamento,
     valor: Number(t.valor || 0),
+    grupoCaixaId: t.grupo_caixa_id || null,
+    grupoCaixaTexto: t.grupo_caixa_texto || '',
     conciliacoes: mapaTrans.get(t.id) || [],
   }));
 
@@ -243,4 +246,28 @@ export async function desfazerConciliacaoGrupo(grupoNumero) {
     await run('DELETE FROM conciliacoes WHERE id = ?', [r.id]);
   }
   return { ok: true, removidos: rows.length };
+}
+
+export async function salvarGruposCaixaExtrato(itens = []) {
+  const lista = Array.isArray(itens) ? itens : [];
+  let atualizados = 0;
+  await run('BEGIN IMMEDIATE');
+  try {
+    for (const item of lista) {
+      const id = String(item?.transacaoId || '').trim();
+      if (!id) continue;
+      const grupoId = String(item?.grupoCaixaId || '').trim() || null;
+      const grupoTexto = String(item?.grupoCaixaTexto || '').trim().slice(0, 160) || null;
+      const r = await run(
+        'UPDATE transacoes SET grupo_caixa_id = ?, grupo_caixa_texto = ? WHERE id = ?',
+        [grupoId, grupoTexto, id]
+      );
+      atualizados += Number(r?.changes || 0);
+    }
+    await run('COMMIT');
+  } catch (e) {
+    try { await run('ROLLBACK'); } catch {}
+    throw e;
+  }
+  return { atualizados };
 }

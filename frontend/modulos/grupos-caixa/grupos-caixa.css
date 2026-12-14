@@ -1,0 +1,31 @@
+@import url('/compartilhado/css/base.css');
+
+.grupos-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.3fr);
+  gap: 16px;
+  align-items: start;
+}
+.tag-tipo-credito {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(46, 204, 113, 0.14);
+  color: #6ee7a0;
+  border: 1px solid rgba(46, 204, 113, 0.35);
+}
+.tag-tipo-debito {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(231, 76, 60, 0.14);
+  color: #ff8a8a;
+  border: 1px solid rgba(231, 76, 60, 0.35);
+}
+@media (max-width: 960px) {
+  .grupos-layout { grid-template-columns: 1fr; }
+}
