@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>Recebimento Pix</title>
-  <link rel="stylesheet" href="/compartilhado/css/base.css" />
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/recebimento-pix/recebimento-pix.css" />
 </head>
 <body>
   <div class="wrap">
@@ -55,7 +55,7 @@
         <h3 style="margin:0 0 8px">Último QR Code gerado</h3>
         <p class="sub" style="margin:0 0 12px">A área principal exibe somente a última cobrança gerada. Ao fechar, tudo é limpo.</p>
 
-        <div id="areaUltimoQrPix" class="card" style="display:none">
+        <div id="areaUltimoQrPix" class="card" hidden>
           <div class="name">Último QR Code gerado</div>
           <div id="ultimoQrMetaPix" class="meta"></div>
           <div id="ultimoQrUsoCadastro" class="meta" style="margin-top:6px"></div>
@@ -95,7 +95,7 @@
         <h3 style="margin:0">Histórico (relatório)</h3>
         <button id="botaoAlternarHistorico" class="sec" type="button" style="width:auto;margin-top:0">Histórico</button>
       </div>
-      <div id="painelHistoricoPix" style="display:none;margin-top:10px">
+      <div id="painelHistoricoPix" class="painel-historico" hidden>
         <div class="row" style="margin-bottom:10px">
           <button id="filtroHistoricoTodos" class="sec" type="button">Todos</button>
           <button id="filtroHistoricoNaoConcluidos" class="sec" type="button">Não concluídos</button>
@@ -119,6 +119,28 @@
       </div>
     </div>
   </div>
+  <template id="templateStatusPix"><div class="status"></div></template>
+  <template id="templateImagemQr"><div class="qr-fundo"><img class="qr-imagem" alt="QR Code Pix" /></div></template>
+  <template id="templateMetaQr"><div class="meta">
+    <strong>ID:</strong> <span data-field="id"></span> | <strong>Valor:</strong> <span data-field="valor"></span> | <strong>Status:</strong> <span data-field="status"></span><br />
+    <strong>Descrição:</strong> <span data-field="descricao"></span>
+  </div></template>
+  <template id="templateUsoQr"><div class="meta uso-cadastro-qr">
+    <div><strong>Banco:</strong> <span data-field="banco"></span></div>
+    <div><strong>Chave Pix:</strong> <span data-field="chave"></span></div>
+  </div></template>
+  <template id="templateInfoLinkQr"><div class="meta info-link-qr">
+    <a data-field="link" target="_blank" rel="noopener noreferrer" hidden>Abrir link oficial de pagamento</a>
+    <div data-field="aviso" hidden></div>
+    <span data-field="vazio" hidden></span>
+  </div></template>
+  <template id="templateOpcaoPix"><option></option></template>
+  <template id="templateLinhaHistoricoPix"><tr>
+    <td class="historico-id" data-field="id"></td><td data-field="cobrarDe"></td>
+    <td data-field="criadoEm"></td><td data-field="status"></td>
+    <td data-field="valor"></td><td data-field="concluidoEm"></td>
+  </tr></template>
+  <template id="templateLinhaVaziaPix"><tr><td class="texto-vazio"></td></tr></template>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/vendor/qrcode-generator.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>

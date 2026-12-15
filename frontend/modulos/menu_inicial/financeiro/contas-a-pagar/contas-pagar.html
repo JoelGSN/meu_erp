@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex,nofollow,noarchive"/><title>Contas a Pagar</title><link rel="stylesheet" href="/modulos/menu_inicial/compras/compras.css"/></head>
+<html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex,nofollow,noarchive"/><title>Contas a Pagar</title><link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-pagar/contas-pagar.css"/></head>
 <body data-any-permission="financeiro.contas_pagar.visualizar,financeiro.contas_pagar.criar">
 <div class="wrap">
   <header class="topbar compras-topo"><div><h1>Contas a Pagar</h1><p class="sub">Obrigações reconhecidas, vencimentos, parcelas e pagamentos.</p></div><nav class="topbar-acoes"><a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a><a class="link-botao sec btn-topo nav-contexto" href="/menu-financeiro.html">Financeiro</a><button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button><button id="botaoSair" class="sec btn-topo" type="button">Sair</button></nav></header>
@@ -19,5 +19,55 @@
   <details id="cadastrosFinanceiros" class="panel" style="margin-top:16px"><summary>Cadastros auxiliares de Contas a Pagar (administrador)</summary><p>Centros de custo são cadastrados na área de Cadastros. <a href="/centros-custo.html">Abrir cadastro de centros de custo</a></p><div class="grade-campos"><div><label for="novaCategoriaDespesa">Nova categoria de despesa</label><input id="novaCategoriaDespesa" maxlength="120"/></div></div><div class="linha-acoes"><button id="btnCriarCategoria" class="sec" type="button">Criar categoria financeira</button></div></details>
 </div>
 <dialog id="dialogPagamento"><form method="dialog" id="formPagamento"><h2>Registrar pagamento</h2><input id="pagamentoContaId" type="hidden"/><input id="pagamentoParcelaId" type="hidden"/><label for="valorPagamento">Valor pago *</label><input id="valorPagamento" type="number" min="0.01" step="0.01" required/><label for="dataPagamento">Data</label><input id="dataPagamento" type="date" required/><label for="formaPagamento">Forma de pagamento</label><select id="formaPagamento"><option value="PIX">PIX</option><option value="TRANSFERENCIA">Transferência</option><option value="BOLETO">Boleto</option><option value="CARTAO">Cartão</option><option value="DINHEIRO">Dinheiro</option><option value="DEBITO_AUTOMATICO">Débito automático</option><option value="OUTRO">Outro</option></select><label for="contaBancariaPagamento">Conta bancária de origem (opcional)</label><select id="contaBancariaPagamento"><option value="">Não vinculada</option></select><label for="documentoPagamento">Documento/comprovante</label><input id="documentoPagamento" maxlength="120"/><label for="observacoesPagamento">Observações</label><textarea id="observacoesPagamento" rows="2"></textarea><div class="linha-acoes"><button id="btnConfirmarPagamento" type="button" data-permissao="financeiro.contas_pagar.pagar">Confirmar pagamento</button><button class="sec" type="submit">Fechar</button></div><p id="statusPagamento" class="status-compras"></p></form></dialog>
+<template id="templateOpcaoFinanceira"><option></option></template>
+<template id="templateLinhaVaziaFinanceira"><tr><td class="empty"></td></tr></template>
+<template id="templateLinhaContaPagar"><tr>
+  <td><button type="button" class="sec btn-detalhe-conta"></button><br><span data-field="descricao"></span></td>
+  <td data-field="documento"></td><td data-field="centro"></td><td data-field="origem"></td>
+  <td data-field="emissao"></td><td data-field="vencimento"></td><td data-field="parcela"></td>
+  <td data-field="original"></td><td data-field="pago"></td><td data-field="saldo"></td>
+  <td><span class="tag" data-field="situacao"></span></td><td><div class="acoes-tabela"><button class="sec btn-pagar-conta" type="button" hidden>Pagar</button></div></td>
+</tr></template>
+<template id="templateParcelaForm"><tr>
+  <td data-field="numero"></td><td><input data-vencimento type="date" required /></td>
+  <td><input data-valor-parcela type="number" min="0" step="0.01" required /></td>
+  <td><button class="sec btn-remover-parcela" data-remover-parcela type="button">Remover</button></td>
+</tr></template>
+<template id="templateDetalheConta"><div>
+  <div class="indicadores-fin">
+    <div class="card">Valor original<strong data-field="valorOriginal"></strong></div>
+    <div class="card">Reconhecido<strong data-field="valorReconhecido"></strong></div>
+    <div class="card">Saldo aberto<strong data-field="saldo"></strong></div>
+    <div class="card">Documento<strong data-field="documento"></strong></div>
+    <div class="card">Centro de custo<strong data-field="centro"></strong></div>
+    <div class="card">Ordem<strong data-field="ordem"></strong></div>
+  </div>
+  <h3>Parcelas</h3><div class="table-wrap"><table>
+    <thead><tr><th>Parcela</th><th>Vencimento</th><th>Original</th><th>Pago</th><th>Saldo</th><th>Situação</th><th>Ação</th></tr></thead>
+    <tbody data-list="parcelas"></tbody>
+  </table></div>
+  <h3>Pagamentos e estornos</h3><div class="table-wrap"><table>
+    <thead><tr><th>Data</th><th>Tipo</th><th>Valor</th><th>Forma</th><th>Documento</th><th>Responsável</th><th>Ação</th></tr></thead>
+    <tbody data-list="pagamentos"></tbody>
+  </table></div>
+  <h3>Histórico</h3><div class="table-wrap"><table>
+    <thead><tr><th>Data</th><th>Evento</th><th>Usuário</th><th>Justificativa</th><th>Dados</th></tr></thead>
+    <tbody data-list="historico"></tbody>
+  </table></div>
+</div></template>
+<template id="templateParcelaDetalhe"><tr>
+  <td data-field="parcela"></td><td data-field="vencimento"></td><td data-field="original"></td>
+  <td data-field="pago"></td><td data-field="saldo"></td><td data-field="situacao"></td>
+  <td><button class="sec btn-pagar-detalhe" type="button" hidden>Pagar</button></td>
+</tr></template>
+<template id="templatePagamentoDetalhe"><tr>
+  <td data-field="data"></td><td data-field="tipo"></td><td data-field="valor"></td>
+  <td data-field="forma"></td><td data-field="documento"></td><td data-field="usuario"></td>
+  <td><button class="sec btn-estornar-detalhe" type="button" hidden>Estornar</button></td>
+</tr></template>
+<template id="templateHistoricoDetalhe"><tr>
+  <td data-field="data"></td><td data-field="evento"></td><td data-field="usuario"></td>
+  <td data-field="justificativa"></td><td><details><summary>Ver</summary><pre data-field="dados"></pre></details></td>
+</tr></template>
 <script src="/compartilhado/js/permissoesUi.js"></script><script src="/compartilhado/js/menuNavegacao.js"></script><script src="/modulos/menu_inicial/financeiro/contas-a-pagar/contas-pagar.js"></script>
 </body></html>

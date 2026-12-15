@@ -10,12 +10,12 @@ function setStatus(id, msg, erro) {
   const n = el(id);
   if (!n) return;
   n.textContent = msg || '';
-  n.style.color = erro ? 'var(--bad)' : 'var(--muted)';
+  n.classList.toggle('erro', Boolean(erro));
 }
 
 function setPainelCadastroVisivel(visivel) {
   const painel = el('painelCadastro');
-  if (painel) painel.style.display = visivel ? 'block' : 'none';
+  if (painel) painel.hidden = !visivel;
 }
 
 async function api(path, options = {}) {

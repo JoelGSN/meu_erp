@@ -11,15 +11,11 @@ function setStatus(msg, erro) {
   const n = el('statusGrupoCaixa');
   if (!n) return;
   n.textContent = msg || '';
-  n.style.color = erro ? 'var(--bad)' : 'var(--muted)';
+  n.classList.toggle('erro', Boolean(erro));
 }
 
-function escHtml(texto) {
-  return String(texto || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function clonarTemplate(id) {
+  return el(id).content.cloneNode(true);
 }
 
 async function api(path, options = {}) {
@@ -48,7 +44,7 @@ function limparFormulario() {
   if (el('grupoCaixaNome')) el('grupoCaixaNome').value = '';
   if (el('grupoCaixaTipo')) el('grupoCaixaTipo').value = 'CREDITO';
   if (el('tituloFormGrupo')) el('tituloFormGrupo').textContent = 'Novo grupo de caixa';
-  if (el('btnCancelarGrupoCaixa')) el('btnCancelarGrupoCaixa').style.display = 'none';
+  if (el('btnCancelarGrupoCaixa')) el('btnCancelarGrupoCaixa').hidden = true;
 }
 
 function preencherEdicao(id) {
@@ -58,7 +54,7 @@ function preencherEdicao(id) {
   el('grupoCaixaNome').value = item.nome;
   el('grupoCaixaTipo').value = item.tipo === 'DEBITO' ? 'DEBITO' : 'CREDITO';
   el('tituloFormGrupo').textContent = 'Editar grupo de caixa';
-  el('btnCancelarGrupoCaixa').style.display = 'inline-block';
+  el('btnCancelarGrupoCaixa').hidden = false;
   el('grupoCaixaNome').focus();
 }
 
@@ -67,23 +63,23 @@ function renderGrupos(lista) {
   const tbody = el('tbodyGruposCaixa');
   if (!tbody) return;
   if (!estadoGrupos.lista.length) {
-    tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted)">Nenhum grupo de caixa cadastrado.</td></tr>';
+    const row = clonarTemplate('templateLinhaVaziaGrupo');
+    row.querySelector('td').textContent = 'Nenhum grupo de caixa cadastrado.';
+    tbody.replaceChildren(row);
     return;
   }
-  tbody.innerHTML = estadoGrupos.lista.map((g) => {
+  const rows = estadoGrupos.lista.map((g) => {
     const isDebito = String(g.tipo).toUpperCase() === 'DEBITO';
-    const badge = isDebito
-      ? '<span class="tag-tipo-debito">Débito</span>'
-      : '<span class="tag-tipo-credito">Crédito</span>';
-    return '<tr>' +
-      '<td>' + escHtml(g.nome) + '</td>' +
-      '<td>' + badge + '</td>' +
-      '<td style="white-space:nowrap">' +
-        '<button type="button" class="sec btn-editar-grupo" data-id="' + escHtml(g.id) + '" style="width:auto;margin:0 6px 0 0;padding:6px 10px">Editar</button>' +
-        '<button type="button" class="sec btn-excluir-grupo" data-id="' + escHtml(g.id) + '" style="width:auto;margin:0;padding:6px 10px">Excluir</button>' +
-      '</td>' +
-    '</tr>';
-  }).join('');
+    const row = clonarTemplate('templateGrupo');
+    row.querySelector('[data-field="nome"]').textContent = g.nome;
+    const badge = row.querySelector('[data-field="tipo"]');
+    badge.textContent = isDebito ? 'Débito' : 'Crédito';
+    badge.classList.add(isDebito ? 'tag-tipo-debito' : 'tag-tipo-credito');
+    row.querySelector('[data-action="editar"]').dataset.id = g.id;
+    row.querySelector('[data-action="excluir"]').dataset.id = g.id;
+    return row;
+  });
+  tbody.replaceChildren(...rows);
 }
 
 async function carregarGrupos() {

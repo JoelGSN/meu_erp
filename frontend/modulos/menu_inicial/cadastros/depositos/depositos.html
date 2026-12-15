@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Cadastro de Depósitos</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/depositos/depositos.css" />
+</head>
+<body data-permission="cadastros.depositos.acessar">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Cadastro de Depósitos</h1>
+        <p class="sub">Administre depósitos, almoxarifados e locais de armazenamento.</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-cadastros.html">Cadastros</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2 id="tituloForm">Novo depósito</h2>
+        <form id="formDeposito" class="form-grid">
+          <input id="depositoId" type="hidden" />
+          <div><label for="depositoCodigo">Código</label><input id="depositoCodigo" readonly placeholder="Automático" /></div>
+          <div><label for="depositoNome">Nome do depósito *</label><input id="depositoNome" maxlength="120" required /></div>
+          <div><label for="depositoStatus">Situação</label><select id="depositoStatus"><option value="ATIVO">Ativo</option><option value="INATIVO">Inativo</option></select></div>
+          <div><label for="depositoResponsavel">Responsável</label><input id="depositoResponsavel" maxlength="120" /></div>
+          <div class="span-2"><label for="depositoDescricao">Descrição</label><input id="depositoDescricao" maxlength="500" /></div>
+          <div class="span-2"><label for="depositoObservacoes">Observações</label><input id="depositoObservacoes" maxlength="1000" /></div>
+          <div class="acoes-form">
+            <button id="btnSalvar" type="submit">Salvar</button>
+            <button id="btnCancelar" class="sec" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+        <div id="statusForm" class="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Depósitos cadastrados</h2>
+        <div class="filtros">
+          <div><label for="filtroBusca">Pesquisar</label><input id="filtroBusca" placeholder="Código, nome, descrição ou responsável" /></div>
+          <div><label for="filtroAtivos">Situação</label><select id="filtroAtivos"><option value="TODOS">Todos</option><option value="ATIVOS">Somente ativos</option></select></div>
+          <button id="btnFiltrar" class="sec" type="button">Filtrar</button>
+        </div>
+        <div id="statusLista" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Nome</th><th>Descrição</th><th>Responsável</th><th>Situação</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tbodyDepositos"><tr><td colspan="6" class="muted">Carregando depósitos...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/depositos/depositos.js"></script>
+</body>
+</html>

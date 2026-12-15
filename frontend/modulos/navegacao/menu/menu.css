@@ -7,3 +7,5 @@
 }
 .menu-card p { flex: 1; }
 .menu-card .link-botao { width:228px; min-width:0; max-width:100%; min-height:40px; }
+.bloco-cadastro { margin-bottom:16px; }
+.bloco-cadastro h2 { margin:0 0 12px; font-size:17px; }

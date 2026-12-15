@@ -7,7 +7,7 @@
   <title>Cadastros</title>
   <link rel="stylesheet" href="/modulos/navegacao/menu/menu.css" />
 </head>
-<body data-any-permission="cadastros.grupos_caixa.acessar,cadastros.contas.acessar,cadastros.fornecedores.acessar,cadastros.produtos.acessar,cadastros.categorias_produtos.acessar,cadastros.centros_custo.acessar,cadastros.condicoes_pagamento.acessar" data-any-flag="flag_opcoes">
+<body data-any-permission="cadastros.grupos_caixa.acessar,cadastros.contas.acessar,cadastros.fornecedores.acessar,cadastros.produtos.acessar,cadastros.categorias_produtos.acessar,cadastros.centros_custo.acessar,cadastros.condicoes_pagamento.acessar,cadastros.depositos.acessar,cadastros.motivos_estoque.acessar,cadastros.parametros_estoque.acessar" data-any-flag="flag_opcoes">
   <div class="wrap">
     <div class="topbar">
       <div>
@@ -15,34 +15,44 @@
         <p class="sub">Selecione uma tela.</p>
       </div>
       <div class="topbar-acoes">
-        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
-        <a class="link-botao sec btn-topo nav-contexto" href="/menu-financeiro.html">Financeiro</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu.html">Menu Iniciar</a>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
         <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
       </div>
     </div>
 
-    <div class="panel">
+    <section class="panel bloco-cadastro" data-any-permissao="cadastros.produtos.acessar,cadastros.categorias_produtos.acessar,cadastros.depositos.acessar,cadastros.motivos_estoque.acessar,cadastros.parametros_estoque.acessar">
+      <h2>Estoque e Produtos</h2>
       <div class="menu-grid">
-        <div class="menu-card" data-menu-card="grupos-caixa">
-          <p>Cadastro de itens de fluxo de caixa (Crédito e Débito).</p>
-          <a class="link-botao" href="/grupos-caixa.html" data-permissao="cadastros.grupos_caixa.acessar">Cadastro de Grupos de Caixa</a>
-        </div>
-        <div class="menu-card" data-menu-card="cadastro-contas">
-          <p>Chaves Pix e bancos/contas.</p>
-          <a class="link-botao" href="/cadastro.html" data-permissao="cadastros.contas.acessar">Cadastro de contas</a>
-        </div>
-        <div class="menu-card" data-menu-card="fornecedores">
-          <p>Cadastro e consulta de fornecedores para uso nos módulos do sistema.</p>
-          <a class="link-botao" href="/fornecedores.html" data-permissao="cadastros.fornecedores.acessar">Fornecedores</a>
-        </div>
         <div class="menu-card" data-menu-card="produtos">
-          <p>Produtos, categorias e controle de estoque.</p>
+          <p>Cadastro e consulta de produtos.</p>
           <a class="link-botao" href="/produtos.html" data-permissao="cadastros.produtos.acessar">Produtos</a>
         </div>
         <div class="menu-card" data-menu-card="categorias-produtos">
           <p>Cadastre e organize as categorias usadas pelos produtos.</p>
           <a class="link-botao" href="/categorias-produtos.html" data-permissao="cadastros.categorias_produtos.acessar">Cadastro de categorias</a>
+        </div>
+        <div class="menu-card" data-menu-card="depositos">
+          <p>Cadastro, edição e inativação de depósitos e almoxarifados.</p>
+          <a class="link-botao" href="/cadastros-depositos.html" data-permissao="cadastros.depositos.acessar">Depósitos</a>
+        </div>
+        <div class="menu-card" data-menu-card="motivos-estoque">
+          <p>Motivos padronizados para entradas, saídas e ajustes de estoque.</p>
+          <a class="link-botao" href="/cadastros-motivos-estoque.html" data-permissao="cadastros.motivos_estoque.acessar">Motivos de Movimentação</a>
+        </div>
+        <div class="menu-card" data-menu-card="parametros-estoque">
+          <p>Estoque mínimo, ponto de reposição e máximo por produto e depósito.</p>
+          <a class="link-botao" href="/cadastros-parametros-estoque.html" data-permissao="cadastros.parametros_estoque.acessar">Parâmetros de Estoque</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel bloco-cadastro" data-any-permissao="cadastros.fornecedores.acessar,cadastros.centros_custo.acessar,cadastros.condicoes_pagamento.acessar">
+      <h2>Compras e Suprimentos</h2>
+      <div class="menu-grid">
+        <div class="menu-card" data-menu-card="fornecedores">
+          <p>Cadastro e consulta de fornecedores para uso nos módulos do sistema.</p>
+          <a class="link-botao" href="/fornecedores.html" data-permissao="cadastros.fornecedores.acessar">Fornecedores</a>
         </div>
         <div class="menu-card" data-menu-card="centros-custo">
           <p>Organize despesas e compras por setor ou atividade.</p>
@@ -52,12 +62,32 @@
           <p>Cadastre condições e prazos de pagamento para uso nos lançamentos.</p>
           <a class="link-botao" href="/condicoes-pagamento.html" data-permissao="cadastros.condicoes_pagamento.acessar">Condições de pagamento</a>
         </div>
+      </div>
+    </section>
+
+    <section class="panel bloco-cadastro" data-any-permissao="cadastros.contas.acessar,cadastros.grupos_caixa.acessar">
+      <h2>Financeiro e Contas a Receber</h2>
+      <div class="menu-grid">
+        <div class="menu-card" data-menu-card="cadastro-contas">
+          <p>Chaves Pix e bancos/contas.</p>
+          <a class="link-botao" href="/cadastro.html" data-permissao="cadastros.contas.acessar">Cadastro de contas</a>
+        </div>
+        <div class="menu-card" data-menu-card="grupos-caixa">
+          <p>Cadastro de itens de fluxo de caixa (Crédito e Débito).</p>
+          <a class="link-botao" href="/grupos-caixa.html" data-permissao="cadastros.grupos_caixa.acessar">Cadastro de Grupos de Caixa</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel bloco-cadastro" data-flag="flag_opcoes">
+      <h2>Sistema e Usuários</h2>
+      <div class="menu-grid">
         <div class="menu-card" data-menu-card="usuarios-preferencias">
           <p>Gerencie os usuários, suas permissões e as preferências do sistema.</p>
           <a class="link-botao" href="/opcoes.html" data-flag="flag_opcoes">Cadastro de usuários e preferências</a>
         </div>
       </div>
-    </div>
+    </section>
   </div>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/menuNavegacao.js"></script>

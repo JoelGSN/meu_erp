@@ -25,7 +25,7 @@
 
     <div class="grupos-layout">
       <div class="panel">
-        <h3 id="tituloFormGrupo" style="margin:0 0 10px">Novo grupo de caixa</h3>
+        <h3 id="tituloFormGrupo" class="grupo-title">Novo grupo de caixa</h3>
         <input id="grupoCaixaIdEdicao" type="hidden" />
         <label for="grupoCaixaNome">Nome do item</label>
         <input id="grupoCaixaNome" type="text" maxlength="120" placeholder="Ex.: Venda de Mercadoria, Tarifa Bancária..." />
@@ -34,16 +34,16 @@
           <option value="CREDITO">Crédito (Entrada)</option>
           <option value="DEBITO">Débito (Saída)</option>
         </select>
-        <div class="row" style="margin-top:12px">
+        <div class="row grupo-actions">
           <button id="btnSalvarGrupoCaixa" type="button">Salvar</button>
-          <button id="btnCancelarGrupoCaixa" class="sec" type="button" style="display:none">Cancelar edição</button>
+          <button id="btnCancelarGrupoCaixa" class="sec" type="button" hidden>Cancelar edição</button>
         </div>
         <div id="statusGrupoCaixa" class="status"></div>
       </div>
 
       <div class="panel">
-        <h3 style="margin:0 0 10px">Grupos cadastrados</h3>
-        <div class="table-wrap" style="max-height:460px">
+        <h3 class="grupo-title">Grupos cadastrados</h3>
+        <div class="table-wrap grupo-table">
           <table>
             <thead>
               <tr>
@@ -53,10 +53,15 @@
               </tr>
             </thead>
             <tbody id="tbodyGruposCaixa">
-              <tr><td colspan="3" style="color:var(--muted)">Carregando...</td></tr>
+              <tr><td colspan="3" class="muted">Carregando...</td></tr>
             </tbody>
           </table>
         </div>
+        <template id="templateLinhaVaziaGrupo"><tr><td class="muted" colspan="3"></td></tr></template>
+        <template id="templateGrupo"><tr>
+          <td data-field="nome"></td><td><span data-field="tipo"></span></td>
+          <td><div class="acoes-grupo"><button type="button" class="sec btn-editar-grupo" data-action="editar">Editar</button><button type="button" class="sec btn-excluir-grupo" data-action="excluir">Excluir</button></div></td>
+        </tr></template>
       </div>
     </div>
   </div>

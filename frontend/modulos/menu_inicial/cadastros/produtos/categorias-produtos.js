@@ -3,8 +3,9 @@ const estadoCategorias={lista:[]};
 function el(id){return document.getElementById(id);}
 function token(){return sessionStorage.getItem(CATEGORIAS_SESSAO_KEY)||'';}
 function limparSessao(){try{sessionStorage.removeItem(CATEGORIAS_SESSAO_KEY);}catch(_){}try{localStorage.removeItem(CATEGORIAS_SESSAO_KEY);}catch(_){}}
-function escapar(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-function setStatus(msg,erro){const n=el('statusCategoria');if(!n)return;n.textContent=msg||'';n.style.color=erro?'var(--bad)':'var(--muted)';}
+function clonarTemplate(id){return el(id).content.cloneNode(true);}
+function preencherTexto(root,campo,valor){root.querySelector(`[data-field="${campo}"]`).textContent=valor??'';}
+function setStatus(msg,erro){const n=el('statusCategoria');if(!n)return;n.textContent=msg||'';n.classList.toggle('erro',Boolean(erro));}
 
 async function api(caminho,opcoes={}){
   const headers={'Content-Type':'application/json',...(opcoes.headers||{})};const t=token();if(t)headers['x-session-token']=t;
@@ -16,8 +17,19 @@ async function api(caminho,opcoes={}){
 function limparFormulario(){el('formCategoria').reset();el('categoriaId').value='';el('categoriaCodigo').value='Gerado automaticamente ao salvar';el('categoriaStatus').value='ATIVA';el('tituloCategoria').textContent='Nova categoria';el('btnSalvarCategoria').textContent='Salvar categoria';el('btnCancelarCategoria').hidden=true;}
 function renderCategorias(lista){
   estadoCategorias.lista=Array.isArray(lista)?lista:[];const tbody=el('tbodyCategorias');if(!tbody)return;
-  if(!estadoCategorias.lista.length){tbody.innerHTML='<tr><td colspan="5" class="muted">Nenhuma categoria encontrada.</td></tr>';return;}
-  tbody.innerHTML=estadoCategorias.lista.map(c=>'<tr><td>'+escapar(c.codigo)+'</td><td>'+escapar(c.nome)+'</td><td>'+escapar(c.descricao||'-')+'</td><td><span class="tag-status '+(c.status==='ATIVA'?'tag-ativo':'tag-inativo')+'">'+(c.status==='ATIVA'?'Ativa':'Inativa')+'</span></td><td><div class="acoes-categoria"><button class="sec" data-editar-categoria="'+escapar(c.id)+'" type="button">Editar</button></div></td></tr>').join('');
+  if(!estadoCategorias.lista.length){const row=clonarTemplate('templateLinhaVaziaCategoria');row.querySelector('td').textContent='Nenhuma categoria encontrada.';tbody.replaceChildren(row);return;}
+  const rows=estadoCategorias.lista.map(c=>{
+    const row=clonarTemplate('templateCategoria');
+    preencherTexto(row,'codigo',c.codigo);
+    preencherTexto(row,'nome',c.nome);
+    preencherTexto(row,'descricao',c.descricao||'-');
+    const status=row.querySelector('[data-field="status"]');
+    status.textContent=c.status==='ATIVA'?'Ativa':'Inativa';
+    status.classList.add(c.status==='ATIVA'?'tag-ativo':'tag-inativo');
+    row.querySelector('[data-action="editar"]').dataset.editarCategoria=c.id;
+    return row;
+  });
+  tbody.replaceChildren(...rows);
 }
 async function carregarCategorias(){const q=(el('buscaCategoria').value||'').trim();const params=new URLSearchParams();if(q)params.set('q',q);const r=await api('/api/cadastros/categorias-produtos?'+params.toString());renderCategorias(r.categorias||[]);}
 function editarCategoria(id){const c=estadoCategorias.lista.find(x=>x.id===id);if(!c)return;el('categoriaId').value=c.id;el('categoriaCodigo').value=c.codigo;el('categoriaNome').value=c.nome;el('categoriaDescricao').value=c.descricao||'';el('categoriaStatus').value=c.status;el('tituloCategoria').textContent='Editar categoria';el('btnSalvarCategoria').textContent='Salvar alterações';el('btnCancelarCategoria').hidden=false;el('categoriaNome').focus();window.scrollTo({top:0,behavior:'smooth'});}

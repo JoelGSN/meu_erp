@@ -1,16 +1,336 @@
-(function(){
-  const KEY='api_banco_sessao_token';const state={produto:null,itens:[],op:crypto.randomUUID()};const $=(id)=>document.getElementById(id);
-  const escape=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const token=()=>sessionStorage.getItem(KEY)||'';
-  async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json','x-session-token':token(),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Falha na solicitação.');return d;}
-  function status(msg,bad=false){$('statusSolicitacao').textContent=msg;$('statusSolicitacao').style.color=bad?'var(--bad)':'var(--muted)';}
-  function unidade(u){return ({UN:'UN',KG:'KG',G:'G',LT:'L',ML:'mL',MT:'m',M2:'m²',M3:'m³',CX:'CX',PCT:'PCT',FD:'FD',PAR:'PAR',RL:'RL',SC:'SC'})[u]||u;}
-  async function carregarCentros(){const r=await api('/api/compras/centros-custo');$('centroCusto').innerHTML='<option value="">Selecione</option>'+r.centros.map(c=>`<option value="${escape(c.id)}">${escape(c.codigo)} — ${escape(c.nome)}</option>`).join('');}
-  async function buscarProdutos(){const q=$('buscarProduto').value.trim();try{const r=await api('/api/compras/produtos?q='+encodeURIComponent(q));$('resultadosProdutos').innerHTML=r.produtos.length?r.produtos.map(p=>`<div class="produto-encontrado"><span><strong>${escape(p.codigo)} — ${escape(p.nome)}</strong><br><small>${escape(p.descricao||'')} · ${escape(unidade(p.unidade_medida))}</small></span><button class="sec" type="button" data-produto="${escape(p.id)}">Selecionar</button></div>`).join(''):'<p class="permissao-aviso">Nenhum produto ativo encontrado.</p>';const map=new Map(r.produtos.map(p=>[p.id,p]));$('resultadosProdutos').querySelectorAll('[data-produto]').forEach(b=>b.addEventListener('click',()=>{$('dialogProdutos').close();selecionar(map.get(b.dataset.produto));}));$('dialogProdutos').showModal();}catch(e){status(e.message,true);}}
-  function selecionar(p){state.produto=p;$('produtoSelecionado').textContent=`${p.codigo} — ${p.nome} (${unidade(p.unidade_medida)})`;$('btnAdicionarItem').disabled=false;$('quantidadeProduto').focus();}
-  function renderCarrinho(){const tb=$('itensCarrinho');if(!state.itens.length){tb.innerHTML='<tr><td colspan="6" class="cart-empty">Nenhum produto adicionado.</td></tr>';return;}tb.innerHTML=state.itens.map((x,i)=>`<tr><td>${escape(x.codigo)}</td><td>${escape(x.nome)}</td><td>${escape(unidade(x.unidade))}</td><td>${escape(x.quantidade)}</td><td>${escape(x.observacoes||'—')}</td><td><div class="acoes-tabela"><button class="sec" data-remover="${i}" type="button">Remover</button></div></td></tr>`).join('');tb.querySelectorAll('[data-remover]').forEach(b=>b.addEventListener('click',()=>{state.itens.splice(Number(b.dataset.remover),1);renderCarrinho();}));}
-  function adicionar(){if(!state.produto)return;const quantidade=$('quantidadeProduto').value;if(!quantidade||Number(quantidade)<=0){status('Informe uma quantidade maior que zero.',true);return;}state.itens.push({produtoId:state.produto.id,codigo:state.produto.codigo,nome:state.produto.nome,unidade:state.produto.unidade_medida,quantidade,observacoes:$('observacaoItem').value.trim()});state.produto=null;$('produtoSelecionado').textContent='Selecione um produto nos resultados.';$('btnAdicionarItem').disabled=true;$('quantidadeProduto').value='';$('observacaoItem').value='';$('resultadosProdutos').innerHTML='';$('buscarProduto').value='';renderCarrinho();status('Produto adicionado ao carrinho.');}
-  async function finalizar(){if(!$('centroCusto').value)return status('Selecione o centro de custo.',true);if(!$('justificativa').value.trim())return status('Informe a justificativa da compra.',true);if(!state.itens.length)return status('Adicione ao menos um produto.',true);const botao=$('btnFinalizarSolicitacao');botao.disabled=true;try{const r=await api('/api/compras/solicitacoes',{method:'POST',body:JSON.stringify({operacaoId:state.op,centroCustoId:$('centroCusto').value,justificativa:$('justificativa').value,prioridade:$('prioridade').value,observacoes:$('observacoesSolicitacao').value,itens:state.itens.map(({produtoId,quantidade,observacoes})=>({produtoId,quantidade,observacoes}))})});status(`Solicitação ${r.solicitacao.numero} finalizada e enviada à fila de Compras.`);state.itens=[];state.op=crypto.randomUUID();renderCarrinho();$('justificativa').value='';$('observacoesSolicitacao').value='';}catch(e){status(e.message,true);}finally{botao.disabled=false;}}
-  $('btnBuscarProduto').addEventListener('click',buscarProdutos);$('buscarProduto').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();buscarProdutos();}});$('btnFecharProdutos').addEventListener('click',()=>$('dialogProdutos').close());$('btnAdicionarItem').addEventListener('click',adicionar);$('btnFinalizarSolicitacao').addEventListener('click',finalizar);
-  if(!token()){location.replace('/login.html');return;}carregarCentros().catch(e=>status(e.message,true));
+(function () {
+  const TOKEN_KEY = 'api_banco_sessao_token';
+  const $ = (id) => document.getElementById(id);
+  const token = () => sessionStorage.getItem(TOKEN_KEY) || '';
+
+  function novoUuid() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    const bytes = new Uint8Array(16);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  const state = { produto: null, itens: [], operacaoId: novoUuid() };
+
+  function cloneTemplate(id) {
+    return $(id).content.cloneNode(true);
+  }
+
+  function setText(root, field, value) {
+    root.querySelector(`[data-field="${field}"]`).textContent = value ?? '';
+  }
+
+  function setStatus(message, isError = false) {
+    $('statusSolicitacao').textContent = message || '';
+    $('statusSolicitacao').classList.toggle('erro', isError);
+  }
+
+  function parseQuantidade(valor) {
+    const num = Number(String(valor ?? '').trim().replace(',', '.'));
+    return Number.isFinite(num) ? num : NaN;
+  }
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-token': token(),
+        ...(options.headers || {}),
+      },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(data.error || 'Falha na solicitação.');
+    return data;
+  }
+
+  function formatUnit(unit) {
+    const units = {
+      UN: 'UN', KG: 'KG', G: 'G', LT: 'L', ML: 'mL', MT: 'm',
+      M2: 'm²', M3: 'm³', CX: 'CX', PCT: 'PCT', FD: 'FD',
+      PAR: 'PAR', RL: 'RL', SC: 'SC',
+    };
+    return units[unit] || unit;
+  }
+
+  async function loadCenters() {
+    const response = await api('/api/compras/centros-custo');
+    const options = [cloneTemplate('templateOpcaoCentro')];
+    options[0].querySelector('option').value = '';
+    options[0].querySelector('option').textContent = 'Selecione';
+
+    for (const center of response.centros) {
+      const option = cloneTemplate('templateOpcaoCentro');
+      const element = option.querySelector('option');
+      element.value = center.id;
+      element.textContent = `${center.codigo} — ${center.nome}`;
+      options.push(option);
+    }
+    $('centroCusto').replaceChildren(...options);
+  }
+
+  function createProductResult(product) {
+    const result = cloneTemplate('templateProduto');
+    const detalhes = [
+      product.marca || '',
+      product.modelo || '',
+      product.descricao || '',
+      formatUnit(product.unidade_medida),
+      `Estoque: ${Number(product.estoque_atual || 0).toLocaleString('pt-BR', { maximumFractionDigits: 6 })}`,
+    ].filter(Boolean).join(' · ');
+    setText(result, 'nome', `${product.codigo} — ${product.nome}`);
+    setText(result, 'descricao', detalhes);
+    result.querySelector('[data-action="selecionar"]').addEventListener('click', () => {
+      $('dialogProdutos').close();
+      selectProduct(product);
+    });
+    return result;
+  }
+
+  async function searchProducts() {
+    const query = $('buscarProduto').value.trim();
+    try {
+      const response = await api(`/api/compras/produtos?q=${encodeURIComponent(query)}`);
+      const results = $('resultadosProdutos');
+      if (response.produtos.length) {
+        results.replaceChildren(...response.produtos.map(createProductResult));
+      } else {
+        results.replaceChildren(cloneTemplate('templateProdutosVazios'));
+      }
+      $('dialogProdutos').showModal();
+    } catch (error) {
+      setStatus(error.message, true);
+    }
+  }
+
+  function selectProduct(product) {
+    state.produto = product;
+    const estoqueTxt = Number(product.estoque_atual || 0).toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+    $('produtoSelecionado').textContent =
+      `${product.codigo} — ${product.nome} (${formatUnit(product.unidade_medida)}) · Estoque atual: ${estoqueTxt}`;
+    if (!$('quantidadeProduto').value || Number($('quantidadeProduto').value) <= 0) {
+      $('quantidadeProduto').value = '1';
+    }
+    $('quantidadeProduto').focus();
+    $('quantidadeProduto').select();
+    setStatus('');
+  }
+
+  function createCartRow(item, index) {
+    const row = cloneTemplate('templateItemCarrinho');
+    setText(row, 'codigo', item.codigo);
+    setText(row, 'nome', item.nome);
+    setText(row, 'unidade', formatUnit(item.unidade));
+
+    const inputQtd = row.querySelector('.qtd-carrinho');
+    inputQtd.value = item.quantidade;
+    inputQtd.addEventListener('change', () => {
+      const val = parseQuantidade(inputQtd.value);
+      if (!val || val <= 0) {
+        inputQtd.value = item.quantidade;
+        setStatus('A quantidade no carrinho deve ser maior que zero.', true);
+        return;
+      }
+      state.itens[index].quantidade = String(val);
+      setStatus('');
+    });
+
+    const inputObs = row.querySelector('.obs-carrinho');
+    inputObs.value = item.observacoes || '';
+    inputObs.addEventListener('change', () => {
+      state.itens[index].observacoes = inputObs.value.trim();
+    });
+
+    row.querySelector('[data-action="remover"]').addEventListener('click', () => {
+      state.itens.splice(index, 1);
+      renderCart();
+    });
+    return row;
+  }
+
+  function renderCart() {
+    const tableBody = $('itensCarrinho');
+    const resumo = $('resumoCarrinho');
+    const btnLimpar = $('btnLimparCarrinho');
+    if (resumo) {
+      resumo.textContent = state.itens.length ? `(${state.itens.length} ${state.itens.length === 1 ? 'item' : 'itens'})` : '';
+    }
+    if (btnLimpar) btnLimpar.hidden = !state.itens.length;
+
+    if (!state.itens.length) {
+      tableBody.replaceChildren(cloneTemplate('templateCarrinhoVazio'));
+      return;
+    }
+    tableBody.replaceChildren(...state.itens.map(createCartRow));
+  }
+
+  function addItem() {
+    if (!state.produto) {
+      setStatus('Pesquise e selecione um produto antes de adicionar ao carrinho.', true);
+      $('buscarProduto').focus();
+      return;
+    }
+    const qtdNum = parseQuantidade($('quantidadeProduto').value);
+    if (!qtdNum || qtdNum <= 0) {
+      setStatus('Informe uma quantidade maior que zero.', true);
+      $('quantidadeProduto').focus();
+      return;
+    }
+
+    const obs = $('observacaoItem').value.trim();
+    const existente = state.itens.find((it) => it.produtoId === state.produto.id);
+    if (existente) {
+      const novaQtd = Number(existente.quantidade) + qtdNum;
+      existente.quantidade = String(Number(novaQtd.toFixed(6)));
+      if (obs) existente.observacoes = existente.observacoes ? `${existente.observacoes}; ${obs}` : obs;
+      setStatus(`Quantidade de "${state.produto.nome}" somada no carrinho (${existente.quantidade}).`);
+    } else {
+      state.itens.push({
+        produtoId: state.produto.id,
+        codigo: state.produto.codigo,
+        nome: state.produto.nome,
+        unidade: state.produto.unidade_medida,
+        quantidade: String(qtdNum),
+        observacoes: obs,
+      });
+      setStatus(`"${state.produto.nome}" adicionado ao carrinho.`);
+    }
+
+    state.produto = null;
+    $('produtoSelecionado').textContent = 'Selecione um produto nos resultados.';
+    $('quantidadeProduto').value = '1';
+    $('observacaoItem').value = '';
+    $('resultadosProdutos').replaceChildren();
+    $('buscarProduto').value = '';
+    renderCart();
+    $('buscarProduto').focus();
+  }
+
+  async function submitRequest() {
+    if (!$('centroCusto').value) {
+      setStatus('Selecione o centro de custo.', true);
+      $('centroCusto').focus();
+      return;
+    }
+    if (!$('justificativa').value.trim()) {
+      setStatus('Informe a justificativa da compra.', true);
+      $('justificativa').focus();
+      return;
+    }
+    if (!state.itens.length) {
+      setStatus('Adicione ao menos um produto ao carrinho.', true);
+      $('buscarProduto').focus();
+      return;
+    }
+
+    const button = $('btnFinalizarSolicitacao');
+    button.disabled = true;
+    try {
+      const response = await api('/api/compras/solicitacoes', {
+        method: 'POST',
+        body: JSON.stringify({
+          operacaoId: state.operacaoId,
+          centroCustoId: $('centroCusto').value,
+          justificativa: $('justificativa').value,
+          prioridade: $('prioridade').value,
+          observacoes: $('observacoesSolicitacao').value,
+          itens: state.itens.map(({ produtoId, quantidade, observacoes }) => ({
+            produtoId,
+            quantidade,
+            observacoes,
+          })),
+        }),
+      });
+
+      setStatus(`Solicitação ${response.solicitacao.numero} finalizada e enviada à fila de Compras.`);
+      state.itens = [];
+      state.operacaoId = novoUuid();
+      renderCart();
+      $('justificativa').value = '';
+      $('observacoesSolicitacao').value = '';
+    } catch (error) {
+      setStatus(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  $('btnBuscarProduto').addEventListener('click', searchProducts);
+  $('buscarProduto').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      searchProducts();
+    }
+  });
+  $('quantidadeProduto').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addItem();
+    }
+  });
+  $('observacaoItem').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addItem();
+    }
+  });
+  $('btnFecharProdutos').addEventListener('click', () => $('dialogProdutos').close());
+  $('btnAdicionarItem').addEventListener('click', addItem);
+  $('btnLimparCarrinho').addEventListener('click', () => {
+    if (!state.itens.length || !window.confirm('Deseja limpar todos os itens do carrinho?')) return;
+    state.itens = [];
+    renderCart();
+    setStatus('Carrinho limpo.');
+  });
+  $('btnFinalizarSolicitacao').addEventListener('click', submitRequest);
+
+  async function loadLowStockProducts() {
+    const painel = $('painelReposicao');
+    const tbody = $('tbodyReposicao');
+    if (!painel || !tbody) return;
+    try {
+      const resp = await api('/api/compras/produtos-reposicao');
+      const lista = resp.produtos || [];
+      if (!lista.length) {
+        painel.hidden = true;
+        return;
+      }
+      const fmt = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+      tbody.replaceChildren(...lista.map((p) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td><button type="button" class="sec">Selecionar</button></td>';
+        tr.children[0].textContent = `${p.codigo} — ${p.nome}`;
+        tr.children[1].textContent = p.deposito;
+        tr.children[2].textContent = `${fmt(p.estoque_atual)} ${formatUnit(p.unidade_medida)}`;
+        tr.children[3].textContent = `${fmt(p.estoque_minimo)} / ${fmt(p.ponto_reposicao)}`;
+        const sit = p.situacao === 'ABAIXO_MINIMO' ? 'Abaixo do mínimo' : 'Ponto de reposição';
+        tr.children[4].textContent = sit;
+        tr.children[4].className = p.situacao === 'ABAIXO_MINIMO' ? 'sit-baixo' : 'sit-ponto';
+        tr.querySelector('button').addEventListener('click', () => {
+          selectProduct(p);
+          if (p.sugestao_compra > 0) $('quantidadeProduto').value = String(p.sugestao_compra);
+          $('quantidadeProduto').focus();
+        });
+        return tr;
+      }));
+      painel.hidden = false;
+    } catch (_) {
+      painel.hidden = true;
+    }
+  }
+
+  if (!token()) {
+    location.replace('/login.html');
+    return;
+  }
+  Promise.all([loadCenters(), loadLowStockProducts()]).catch((error) => setStatus(error.message, true));
 })();

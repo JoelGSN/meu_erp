@@ -7,7 +7,16 @@ const el = (id) => document.getElementById(id);
 
 function getSessaoToken() { return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
 function limparSessaoLocal() { try { sessionStorage.removeItem(CHAVE_SESSAO); } catch(_){} try { localStorage.removeItem(CHAVE_SESSAO); } catch(_){} }
-function setStatus(id, msg, erro) { const n = el(id); if (!n) return; n.textContent = msg || ''; n.style.color = erro ? 'var(--bad)' : 'var(--muted)'; }
+function setStatus(id, msg, erro) { const n = el(id); if (!n) return; n.textContent = msg || ''; n.classList.toggle('erro', Boolean(erro)); }
+function clonarTemplate(id) { return el(id).content.cloneNode(true); }
+function definirTexto(raiz, campo, valor) { raiz.querySelector(`[data-field="${campo}"]`).textContent = valor ?? ''; }
+function mostrarLinhaVazia(tbody, colunas, mensagem) {
+  const linha = clonarTemplate('templateLinhaVaziaCadastro');
+  const celula = linha.querySelector('td');
+  celula.colSpan = colunas;
+  celula.textContent = mensagem;
+  tbody.replaceChildren(linha);
+}
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -35,10 +44,10 @@ async function garantirAutenticacao() {
 }
 
 const AJUDA_CHAVE = {
-  EMAIL: 'Formato E-mail: <code>nome@dominio.com</code> (sem espaços).',
-  TELEFONE: 'Formato Telefone (E.164): <code>+55</code> + DDD + número (ex.: <code>+5521968775665</code>), sem espaços ou traços.',
-  CPF: 'Formato CPF: 11 dígitos numéricos (ex.: <code>11663056781</code>), sem pontos ou traços.',
-  ALEATORIA: 'Formato Aleatória: UUID <code>xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx</code>.',
+  EMAIL: 'Formato E-mail: nome@dominio.com (sem espaços).',
+  TELEFONE: 'Formato Telefone (E.164): +55 + DDD + número (ex.: +5521968775665), sem espaços ou traços.',
+  CPF: 'Formato CPF: 11 dígitos numéricos (ex.: 11663056781), sem pontos ou traços.',
+  ALEATORIA: 'Formato Aleatória: UUID xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx.',
 };
 const PLACEHOLDER_CHAVE = {
   EMAIL: 'nome@dominio.com',
@@ -49,7 +58,7 @@ const PLACEHOLDER_CHAVE = {
 
 function atualizarAjudaChave() {
   const tipo = (el('pixTipo').value || 'EMAIL').toUpperCase();
-  el('pixAjudaFormato').innerHTML = AJUDA_CHAVE[tipo] || '';
+  el('pixAjudaFormato').textContent = AJUDA_CHAVE[tipo] || '';
   el('pixChave').placeholder = PLACEHOLDER_CHAVE[tipo] || '';
   if (tipo === 'CPF' && el('chavePixIdEdicao').value) {
     el('pixChave').placeholder = 'Deixe em branco para manter CPF atual';
@@ -75,10 +84,10 @@ function atualizarPreviewLogoBanco(src) {
   if (!wrap || !img) return;
   if (src) {
     img.src = src;
-    wrap.style.display = 'block';
+    wrap.hidden = false;
   } else {
     img.removeAttribute('src');
-    wrap.style.display = 'none';
+    wrap.hidden = true;
   }
 }
 
@@ -104,23 +113,21 @@ function limparFormBanco() {
 function renderChaves(chaves) {
   const tbody = el('tabelaChavesPix');
   if (!Array.isArray(chaves) || chaves.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">Nenhuma chave cadastrada.</td></tr>'; return;
+    mostrarLinhaVazia(tbody, 4, 'Nenhuma chave cadastrada.'); return;
   }
-  tbody.innerHTML = chaves.map(c => `
-    <tr>
-      <td>${c.apelido || '-'}</td>
-      <td>${c.tipo || '-'}</td>
-      <td style="word-break:break-all">${c.chaveMascarada || '-'}</td>
-      <td>
-        <div class="acoes-tabela">
-          <button class="sec" data-edit-chave="${c.id}" type="button">Editar</button>
-          <button class="sec" data-del-chave="${c.id}" type="button">Remover</button>
-        </div>
-      </td>
-    </tr>`).join('');
+  const linhas = chaves.map(chave => {
+    const linha = clonarTemplate('templateChavePix');
+    definirTexto(linha, 'apelido', chave.apelido || '-');
+    definirTexto(linha, 'tipo', chave.tipo || '-');
+    definirTexto(linha, 'chave', chave.chaveMascarada || '-');
+    linha.querySelector('[data-action="editar"]').dataset.id = chave.id;
+    linha.querySelector('[data-action="remover"]').dataset.id = chave.id;
+    return linha;
+  });
+  tbody.replaceChildren(...linhas);
 
-  tbody.querySelectorAll('[data-edit-chave]').forEach(btn => btn.addEventListener('click', () => {
-    const id = btn.getAttribute('data-edit-chave');
+  tbody.querySelectorAll('[data-action="editar"]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.id;
     const c = chaves.find(x => x.id === id); if (!c) return;
     el('chavePixIdEdicao').value = c.id;
     el('pixApelido').value = c.apelido || '';
@@ -131,8 +138,8 @@ function renderChaves(chaves) {
     atualizarAjudaChave();
     setStatus('statusChavePix', `Editando chave "${c.apelido}". CPF não é exibido completo por segurança.`);
   }));
-  tbody.querySelectorAll('[data-del-chave]').forEach(btn => btn.addEventListener('click', async () => {
-    const id = btn.getAttribute('data-del-chave');
+  tbody.querySelectorAll('[data-action="remover"]').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.dataset.id;
     const c = chaves.find(x => x.id === id);
     if (!c) return;
     const senha = await window.pedirSenhaModal({
@@ -152,29 +159,34 @@ function renderChaves(chaves) {
 function renderBancos(bancos) {
   const tbody = el('tabelaBancos');
   if (!Array.isArray(bancos) || bancos.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Nenhum banco cadastrado.</td></tr>'; return;
+    mostrarLinhaVazia(tbody, 5, 'Nenhum banco cadastrado.'); return;
   }
-  tbody.innerHTML = bancos.map(b => `
-    <tr>
-      <td>
-        <div style="display:flex;gap:8px;align-items:center">
-          ${b.logoUrl ? `<img src="${b.logoUrl}" alt="Logo ${b.nomeBanco || 'banco'}" style="width:28px;height:28px;object-fit:contain;border-radius:6px;background:var(--cor-branco);padding:2px">` : `<span style="width:28px;height:28px;border-radius:6px;background:var(--cor-fundo-botao-secundario);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--cor-texto-secundario)">—</span>`}
-          <div>${b.nomeBanco || '-'}<div style="color:var(--muted);font-size:11px">${b.instituicaoNomePluggy || ''}</div></div>
-        </div>
-      </td>
-      <td>Ag ${b.agencia || '-'} / C ${b.conta || '-'}</td>
-      <td>${b.nomeTitular || '-'}<div style="color:var(--muted);font-size:11px">${b.documentoMascarado || '***'}</div></td>
-      <td>ISPB ${b.ispb || '-'}<div style="color:var(--muted);font-size:11px;word-break:break-all">Item: ${b.itemId || '-'}</div></td>
-      <td>
-        <div class="acoes-tabela">
-          <button class="sec" data-edit-banco="${b.id}" type="button">Editar</button>
-          <button class="sec" data-del-banco="${b.id}" type="button">Remover</button>
-        </div>
-      </td>
-    </tr>`).join('');
+  const linhas = bancos.map(banco => {
+    const linha = clonarTemplate('templateBanco');
+    definirTexto(linha, 'nome', banco.nomeBanco || '-');
+    definirTexto(linha, 'instituicao', banco.instituicaoNomePluggy || '');
+    definirTexto(linha, 'agenciaConta', `Ag ${banco.agencia || '-'} / C ${banco.conta || '-'}`);
+    definirTexto(linha, 'titular', banco.nomeTitular || '-');
+    definirTexto(linha, 'documento', banco.documentoMascarado || '***');
+    definirTexto(linha, 'ispb', `ISPB ${banco.ispb || '-'}`);
+    definirTexto(linha, 'item', `Item: ${banco.itemId || '-'}`);
+    const logo = linha.querySelector('[data-field="logo"]');
+    const logoVazio = linha.querySelector('.banco-logo-vazio');
+    if (banco.logoUrl) {
+      logo.src = banco.logoUrl;
+      logo.alt = `Logo ${banco.nomeBanco || 'banco'}`;
+      logo.hidden = false;
+    } else {
+      logoVazio.hidden = false;
+    }
+    linha.querySelector('[data-action="editar"]').dataset.id = banco.id;
+    linha.querySelector('[data-action="remover"]').dataset.id = banco.id;
+    return linha;
+  });
+  tbody.replaceChildren(...linhas);
 
-  tbody.querySelectorAll('[data-edit-banco]').forEach(btn => btn.addEventListener('click', () => {
-    const id = btn.getAttribute('data-edit-banco');
+  tbody.querySelectorAll('[data-action="editar"]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.id;
     const b = bancos.find(x => x.id === id); if (!b) return;
     el('bancoIdEdicao').value = b.id;
     el('bancoNome').value = b.nomeBanco || '';
@@ -195,8 +207,8 @@ function renderBancos(bancos) {
     el('btnSalvarBanco').textContent = 'Salvar alterações do banco';
     setStatus('statusBanco', `Editando banco "${b.nomeBanco}". Documento atual protegido por máscara.`);
   }));
-  tbody.querySelectorAll('[data-del-banco]').forEach(btn => btn.addEventListener('click', async () => {
-    const id = btn.getAttribute('data-del-banco');
+  tbody.querySelectorAll('[data-action="remover"]').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.dataset.id;
     const b = bancos.find(x => x.id === id);
     if (!b) return;
     const senha = await window.pedirSenhaModal({

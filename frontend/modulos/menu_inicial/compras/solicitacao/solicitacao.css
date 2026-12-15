@@ -1,0 +1,38 @@
+@import url('/compartilhado/css/base.css');
+
+.compras-topo .btn-topo { width:auto; min-width:105px; min-height:36px; padding:7px 11px; font-size:13px; }
+.compras-layout { display:grid; grid-template-columns:minmax(290px,.7fr) minmax(0,1.3fr); gap:16px; align-items:start; }
+.compras-layout > .panel { min-width:0; }
+.linha-pesquisa,.linha-acoes,.acoes-tabela { display:flex; justify-content:center; align-items:end; gap:8px; flex-wrap:wrap; }
+.linha-pesquisa > div { flex:1 1 220px; }
+.linha-acoes button,.linha-pesquisa button,.acoes-tabela button { width:auto; min-width:92px; min-height:34px; margin:0; padding:7px 11px; font-size:12px; }
+.linha-acoes { margin-top:12px; }
+.linha-acoes button { min-width:140px; }
+.grade-campos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+.grade-campos .campo-largo { grid-column:1 / -1; }
+.status-compras { min-height:20px; margin-top:10px; color:var(--muted); font-size:13px; white-space:pre-wrap; }
+.table-wrap { max-height:58vh; overflow:auto; border:1px solid var(--cor-borda); border-radius:10px; }
+.table-wrap table { min-width:760px; }
+.acoes-tabela { justify-content:flex-start; flex-wrap:nowrap; }
+.acoes-tabela button { min-width:72px; padding:5px 8px; }
+.produto-encontrado { display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border-bottom:1px solid var(--cor-borda); }
+.produto-encontrado button { width:auto; min-width:76px; margin:0; padding:5px 9px; }
+.cart-empty { color:var(--muted); text-align:center; }
+.qtd-carrinho { width:95px; padding:4px 6px; font-size:12px; margin:0; }
+.obs-carrinho { width:160px; padding:4px 6px; font-size:12px; margin:0; }
+.painel-reposicao { grid-column:1 / -1; }
+.sit-baixo { color:#ef4444; font-weight:600; }
+.sit-ponto { color:#eab308; font-weight:600; }
+.permissao-aviso { margin:8px 0; color:var(--muted); font-size:12px; }
+.secao-titulo { margin:16px 0 8px; }
+.dialog-produtos { width:min(760px,94vw); max-height:82vh; padding:0; border:1px solid var(--cor-borda); border-radius:12px; background:var(--cor-fundo-janela-secundaria); color:var(--cor-texto-principal); }
+.dialog-produtos::backdrop { background:rgba(0,0,0,.58); }
+
+@media(max-width:950px) { .compras-layout { grid-template-columns:1fr; } .compras-topo { flex-direction:column; } }
+@media(max-width:620px) {
+  .grade-campos { grid-template-columns:1fr; }
+  .grade-campos .campo-largo { grid-column:auto; }
+  .compras-topo .topbar-acoes { width:100%; flex-wrap:wrap; }
+  .compras-topo .btn-topo { flex:1 1 110px; }
+  .linha-acoes button,.linha-pesquisa button { flex:1 1 130px; }
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>Categorias de produtos</title>
-  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/produtos/produtos.css" />
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/produtos/categorias-produtos.css" />
 </head>
 <body data-permission="cadastros.categorias_produtos.acessar">
   <div class="wrap">
@@ -47,6 +47,12 @@
       </section>
     </main>
   </div>
+  <template id="templateLinhaVaziaCategoria"><tr><td class="muted" colspan="5"></td></tr></template>
+  <template id="templateCategoria"><tr>
+    <td data-field="codigo"></td><td data-field="nome"></td><td data-field="descricao"></td>
+    <td><span class="tag-status" data-field="status"></span></td>
+    <td><div class="acoes-categoria"><button class="sec" data-action="editar" type="button">Editar</button></div></td>
+  </tr></template>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/modulos/menu_inicial/cadastros/produtos/categorias-produtos.js"></script>
 </body>

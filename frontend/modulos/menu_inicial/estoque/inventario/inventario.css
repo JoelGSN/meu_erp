@@ -1,0 +1,19 @@
+@import url('/modulos/menu_inicial/estoque/operacoes/estoque.css');
+
+.dif-falta { color: #ef4444; font-weight: 600; }
+.dif-sobra { color: #22c55e; font-weight: 600; }
+.linha-div-contagem { background: rgba(234, 179, 8, 0.12); }
+.tag-div-contagem { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; border: 1px solid #eab308; color: #eab308; }
+.resumo-inv { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.resumo-inv .card .bal { font-size: 20px; }
+.acoes-inv { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.acoes-inv button { width: auto; margin: 0; }
+.input-c3 { width: 95px; padding: 5px 6px; font-size: 12px; margin: 0; }
+.dialog-confirmar { width: min(440px, 94vw); padding: 0; border: 1px solid var(--cor-borda); border-radius: 12px; background: var(--cor-fundo-janela-secundaria); color: var(--cor-texto-principal); }
+.dialog-confirmar::backdrop { background: rgba(0, 0, 0, .58); }
+@media print {
+  .topbar, #secLista, .filtros, .acoes-inv, .status { display: none !important; }
+  .table-wrap { max-height: none !important; overflow: visible !important; border: 0 !important; }
+  #secContagem:not([hidden]), #secResultado:not([hidden]) { display: block !important; border: 0 !important; box-shadow: none !important; }
+  .input-c3 { border: 1px solid #888 !important; background: #fff !important; color: #111 !important; height: 22px; }
+}

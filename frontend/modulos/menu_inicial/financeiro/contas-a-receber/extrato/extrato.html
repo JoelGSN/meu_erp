@@ -28,12 +28,12 @@
 
     <div class="grid">
       <div class="panel">
-        <h3 style="margin:0 0 8px">Consultar extrato</h3>
-        <p class="sub" style="margin:0 0 8px">O saldo fica oculto. Ao consultar, um pop-up pedirá sua senha para confirmar a ação.</p>
+        <h3 class="titulo-painel">Consultar extrato</h3>
+        <p class="sub aviso-senha">O saldo fica oculto. Ao consultar, um pop-up pedirá sua senha para confirmar a ação.</p>
 
         <label for="filtroBanco">Banco</label>
         <select id="filtroBanco"><option value="">Selecione um banco...</option></select>
-        <div id="statusBancosCadastro" class="sub" style="margin:4px 0 8px;font-size:12px"></div>
+        <div id="statusBancosCadastro" class="sub status-bancos"></div>
 
         <label for="filtroConta">Conta</label>
         <select id="filtroConta"><option value="">Todas</option></select>
@@ -66,7 +66,7 @@
       </div>
 
       <div class="panel">
-        <h3 style="margin:0 0 8px">Contas e saldo</h3>
+        <h3 class="titulo-painel">Contas e saldo</h3>
         <div id="contasBancoInter" class="cards">
           <div class="status">Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".</div>
         </div>
@@ -93,6 +93,23 @@
       </div>
     </div>
   </div>
+
+  <template id="templateMensagemExtrato"><div class="status"></div></template>
+  <template id="templateOpcaoBanco"><option></option></template>
+  <template id="templateOpcaoConta"><option></option></template>
+  <template id="templateCartaoConta"><div class="card">
+    <div class="name" data-field="nome"></div>
+    <div class="meta"><span class="pill" data-field="tipo"></span><span data-field="detalhe"></span></div>
+    <div class="bal" data-field="saldo"></div>
+    <div class="meta">Limite disp.: <span data-field="limiteDisponivel"></span> · Total: <span data-field="limiteTotal"></span></div>
+  </div></template>
+  <template id="templateTransacao"><tr>
+    <td data-field="data"></td>
+    <td><span data-field="conta"></span><div class="tipo-conta" data-field="tipoConta"></div></td>
+    <td data-field="descricao"></td><td data-field="categoria"></td>
+    <td data-field="metodo"></td><td class="valor-transacao" data-field="valor"></td>
+  </tr></template>
+  <template id="templateLinhaVaziaExtrato"><tr><td class="texto-vazio"></td></tr></template>
 
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>

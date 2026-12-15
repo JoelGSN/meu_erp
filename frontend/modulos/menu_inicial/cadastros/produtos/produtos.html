@@ -94,35 +94,17 @@
         <div class="paginacao"><button id="btnPaginaAnterior" class="sec" type="button">Anterior</button><span id="textoPaginacao">Página 1</span><button id="btnProximaPagina" class="sec" type="button">Próxima</button></div>
       </section>
     </main>
-
-    <section id="painelEstoque" class="panel painel-detalhe" hidden>
-      <div class="titulo-lista"><div><h2 id="tituloEstoque">Movimentar estoque</h2><p id="saldoAtualEstoque" class="sub compacto"></p></div><button class="sec fechar-painel" data-fechar="painelEstoque" type="button">Fechar</button></div>
-      <form id="formMovimentacao" class="form-movimentacao">
-        <input id="movimentoProdutoId" type="hidden" />
-        <div><label for="movimentoTipo">Tipo</label><select id="movimentoTipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE">Ajuste por saldo desejado</option></select></div>
-        <div id="campoQuantidadeMovimento"><label for="movimentoQuantidade">Quantidade *</label><input id="movimentoQuantidade" type="number" min="0.000001" step="0.000001" /></div>
-        <div id="campoSaldoDesejado" hidden><label for="movimentoSaldoDesejado">Novo saldo desejado *</label><input id="movimentoSaldoDesejado" type="number" min="0" step="0.000001" /></div>
-        <div><label for="movimentoMotivo">Motivo *</label><input id="movimentoMotivo" maxlength="500" required /></div>
-        <div><label for="movimentoReferencia">Referência / documento</label><input id="movimentoReferencia" maxlength="120" /></div>
-        <button id="btnRegistrarMovimentacao" type="submit">Registrar movimentação</button>
-      </form>
-      <div id="statusEstoque" class="status"></div>
-    </section>
-
-    <section id="painelHistorico" class="panel painel-detalhe" hidden>
-      <div class="titulo-lista"><div><h2 id="tituloHistorico">Histórico de estoque</h2><p class="sub compacto">O histórico é preservado; correções são registradas como ajustes.</p></div><button class="sec fechar-painel" data-fechar="painelHistorico" type="button">Fechar</button></div>
-      <div class="filtros-historico">
-        <div><label for="historicoDataInicial">Data inicial</label><input id="historicoDataInicial" type="date" /></div>
-        <div><label for="historicoDataFinal">Data final</label><input id="historicoDataFinal" type="date" /></div>
-        <div><label for="historicoTipo">Tipo</label><select id="historicoTipo"><option value="TODOS">Todos</option><option value="SALDO_INICIAL">Saldo inicial</option><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE">Ajuste</option><option value="ALTERACAO_UNIDADE">Alteração de unidade</option></select></div>
-        <button id="btnFiltrarHistorico" class="sec" type="button">Aplicar filtros</button>
-      </div>
-      <div class="table-wrap">
-        <table><thead><tr><th>Data</th><th>Tipo</th><th>Quantidade</th><th>Unidade</th><th>Saldo resultante</th><th>Motivo</th><th>Referência</th><th>Responsável</th></tr></thead><tbody id="tbodyHistorico"><tr><td colspan="8" class="muted">Selecione um produto.</td></tr></tbody></table>
-      </div>
-      <div class="paginacao"><button id="btnHistoricoAnterior" class="sec" type="button">Anterior</button><span id="textoPaginacaoHistorico">Página 1</span><button id="btnHistoricoProxima" class="sec" type="button">Próxima</button></div>
-    </section>
   </div>
+  <template id="templateOpcaoCategoria"><option></option></template>
+  <template id="templateLinhaVaziaProduto"><tr><td class="muted" colspan="8"></td></tr></template>
+  <template id="templateProduto"><tr>
+    <td data-field="codigo"></td><td><strong data-field="nome"></strong><div class="muted" data-field="barras"></div></td>
+    <td data-field="categoria"></td><td data-field="unidade"></td><td data-field="marca"></td><td data-field="estoque"></td>
+    <td><span class="tag-status" data-field="status"></span></td>
+    <td><div class="acoes-produto">
+      <button class="sec" data-produto-acao="editar" type="button">Editar</button>
+    </div></td>
+  </tr></template>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>
   <script src="/modulos/menu_inicial/cadastros/produtos/produtos.js"></script>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Estoque</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/estoque/operacoes/estoque.css" />
+</head>
+<body data-any-permission="estoque.posicao.visualizar,estoque.movimentacao.registrar,estoque.movimentacao.consultar,estoque.entrada.registrar,estoque.saida.registrar,estoque.ajuste.registrar,estoque.transferencia.registrar,estoque.inventario.gerenciar">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Estoque</h1>
+        <p class="sub">Posição por depósito, movimentações, transferências, ajustes, inventário e histórico.</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-estoque.html">Estoque</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <section class="indicadores" aria-label="Indicadores do estoque" data-any-permissao="estoque.posicao.visualizar,estoque.movimentacao.registrar">
+      <div class="card"><div class="meta">Produtos ativos</div><div class="bal" id="indAtivos">0</div></div>
+      <div class="card" id="cardSemSaldo"><div class="meta">Sem saldo</div><div class="bal" id="indSemSaldo">0</div></div>
+      <div class="card" id="cardAbaixoMinimo"><div class="meta">Abaixo do mínimo</div><div class="bal" id="indAbaixoMinimo">0</div></div>
+      <div class="card" id="cardPontoReposicao"><div class="meta">Ponto de reposição</div><div class="bal" id="indPontoReposicao">0</div></div>
+      <div class="card" id="cardAcimaMaximo"><div class="meta">Acima do máximo</div><div class="bal" id="indAcimaMaximo">0</div></div>
+      <div class="card" id="cardSemDeposito"><div class="meta">Em Sem depósito</div><div class="bal" id="indSemDeposito">0</div></div>
+      <div class="card"><div class="meta">Movimentações (7d)</div><div class="bal" id="indRecentes">0</div></div>
+    </section>
+
+    <nav class="tabs-estoque" aria-label="Navegação do módulo Estoque">
+      <button type="button" class="tab-btn ativo" data-tab="posicao" data-any-permissao="estoque.posicao.visualizar,estoque.movimentacao.registrar,estoque.entrada.registrar,estoque.saida.registrar,estoque.ajuste.registrar,estoque.transferencia.registrar">Posição de Estoque</button>
+      <button type="button" class="tab-btn" data-tab="entradas" data-any-permissao="estoque.entrada.registrar,estoque.movimentacao.registrar">Entradas</button>
+      <button type="button" class="tab-btn" data-tab="saidas" data-any-permissao="estoque.saida.registrar,estoque.movimentacao.registrar">Saídas</button>
+      <button type="button" class="tab-btn" data-tab="transferencias" data-any-permissao="estoque.transferencia.registrar,estoque.movimentacao.registrar">Transferências</button>
+      <button type="button" class="tab-btn" data-tab="ajustes" data-any-permissao="estoque.ajuste.registrar,estoque.movimentacao.registrar">Ajustes</button>
+      <button type="button" class="tab-btn" data-tab="historico" data-permissao="estoque.movimentacao.consultar">Histórico</button>
+    </nav>
+
+    <main>
+      <!-- POSIÇÃO -->
+      <section class="panel tab-painel" id="tab-posicao">
+        <div class="titulo-lista">
+          <div>
+            <h2>Posição do estoque</h2>
+            <p class="sub compacto">Recebimentos de Ordens de Compra entram automaticamente no estoque.</p>
+          </div>
+        </div>
+        <div class="filtros">
+          <div class="busca"><label for="filtroBusca">Código ou descrição</label><input id="filtroBusca" placeholder="Nome, código, código de barras" /></div>
+          <div><label for="filtroMarca">Marca</label><input id="filtroMarca" placeholder="Filtrar marca" /></div>
+          <div><label for="filtroModelo">Modelo</label><input id="filtroModelo" placeholder="Filtrar modelo" /></div>
+          <div><label for="filtroDeposito">Depósito</label><select id="filtroDeposito"><option value="">Todos os depósitos</option><option value="SEM_DEPOSITO">Sem depósito</option></select></div>
+          <div><label for="filtroSituacao">Situação</label><select id="filtroSituacao"><option value="TODAS">Todas</option><option value="NORMAL">Normal</option><option value="ABAIXO_MINIMO">Abaixo do mínimo</option><option value="PONTO_REPOSICAO">Ponto de reposição</option><option value="ACIMA_MAXIMO">Acima do máximo</option><option value="SEM_SALDO">Sem saldo</option></select></div>
+          <div><label for="filtroSaldo">Saldo</label><select id="filtroSaldo"><option value="TODOS">Todos</option><option value="POSITIVO">Saldo positivo</option><option value="ZERADO">Sem saldo</option><option value="SEM_DEPOSITO">Com saldo em Sem depósito</option></select></div>
+          <div><label for="filtroStatus">Status</label><select id="filtroStatus"><option value="ATIVO">Ativos</option><option value="TODOS">Todos</option><option value="INATIVO">Inativos</option></select></div>
+          <button id="btnFiltrar" class="sec" type="button">Filtrar</button>
+        </div>
+        <div id="statusPosicao" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Descrição</th><th>Marca</th><th>Modelo</th><th>Unidade</th><th>Saldo filtro</th><th>Saldo total</th><th>Mín / Máx</th><th>Situação</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tbodyPosicao"><tr><td colspan="10" class="muted">Carregando posição...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="paginacao"><button id="btnAnterior" class="sec" type="button">Anterior</button><span id="textoPagina">Página 1</span><button id="btnProxima" class="sec" type="button">Próxima</button></div>
+      </section>
+
+      <!-- ENTRADAS -->
+      <section class="panel tab-painel" id="tab-entradas" hidden>
+        <h2>Registrar entrada manual</h2>
+        <p class="sub compacto">Entradas de compras devem ser registradas pelo recebimento da Ordem de Compra.</p>
+        <form id="formEntrada" class="form-grid">
+          <div><label for="entProduto">Produto *</label><select id="entProduto" required><option value="">Selecione</option></select></div>
+          <div><label for="entDeposito">Depósito de destino</label><select id="entDeposito"><option value="">Sem depósito</option></select></div>
+          <div><label for="entQuantidade">Quantidade *</label><input id="entQuantidade" type="number" min="0.000001" step="0.000001" required /></div>
+          <div><label for="entData">Data da movimentação</label><input id="entData" type="date" /></div>
+          <div><label for="entMotivo">Motivo da entrada *</label><select id="entMotivo" required><option value="">Selecione</option></select></div>
+          <div><label for="entReferencia">Documento de referência</label><input id="entReferencia" maxlength="120" /></div>
+          <div class="span-2"><label for="entObservacoes">Observações</label><input id="entObservacoes" maxlength="1000" /></div>
+          <button type="submit">Registrar entrada</button>
+        </form>
+        <div id="statusEntrada" class="status" role="status"></div>
+      </section>
+
+      <!-- SAÍDAS -->
+      <section class="panel tab-painel" id="tab-saidas" hidden>
+        <h2>Registrar saída manual</h2>
+        <p class="sub compacto">O sistema valida o saldo disponível no depósito selecionado antes de efetivar a saída.</p>
+        <form id="formSaida" class="form-grid">
+          <div><label for="saiProduto">Produto *</label><select id="saiProduto" required><option value="">Selecione</option></select></div>
+          <div><label for="saiDeposito">Depósito de origem</label><select id="saiDeposito"><option value="">Sem depósito</option></select></div>
+          <div><label for="saiQuantidade">Quantidade *</label><input id="saiQuantidade" type="number" min="0.000001" step="0.000001" required /></div>
+          <div><label for="saiData">Data da movimentação</label><input id="saiData" type="date" /></div>
+          <div><label for="saiMotivo">Motivo da saída *</label><select id="saiMotivo" required><option value="">Selecione</option></select></div>
+          <div><label for="saiReferencia">Documento de referência</label><input id="saiReferencia" maxlength="120" /></div>
+          <div class="span-2"><label for="saiObservacoes">Observações</label><input id="saiObservacoes" maxlength="1000" /></div>
+          <button type="submit">Registrar saída</button>
+        </form>
+        <div id="saldoSaidaInfo" class="sub compacto"></div>
+        <div id="statusSaida" class="status" role="status"></div>
+      </section>
+
+      <!-- TRANSFERÊNCIAS -->
+      <section class="panel tab-painel" id="tab-transferencias" hidden>
+        <h2>Transferência entre depósitos</h2>
+        <p class="sub compacto">Transfere saldo entre depósitos ou de Sem depósito para um depósito ativo.</p>
+        <form id="formTransferencia" class="form-grid">
+          <div><label for="trfProduto">Produto *</label><select id="trfProduto" required><option value="">Selecione</option></select></div>
+          <div><label for="trfOrigem">Depósito de origem</label><select id="trfOrigem"><option value="SEM_DEPOSITO">Sem depósito</option></select></div>
+          <div><label for="trfDestino">Depósito de destino *</label><select id="trfDestino" required><option value="">Selecione</option></select></div>
+          <div><label for="trfQuantidade">Quantidade *</label><input id="trfQuantidade" type="number" min="0.000001" step="0.000001" required /></div>
+          <div><label for="trfData">Data</label><input id="trfData" type="date" /></div>
+          <div><label for="trfMotivo">Motivo *</label><input id="trfMotivo" maxlength="500" value="Transferência entre depósitos" required /></div>
+          <div><label for="trfReferencia">Referência</label><input id="trfReferencia" maxlength="120" /></div>
+          <div><label for="trfObservacoes">Observações</label><input id="trfObservacoes" maxlength="1000" /></div>
+          <button type="submit">Transferir estoque</button>
+        </form>
+        <div id="saldoTrfInfo" class="sub compacto"></div>
+        <div id="statusTransferencia" class="status" role="status"></div>
+      </section>
+
+      <!-- AJUSTES -->
+      <section class="panel tab-painel" id="tab-ajustes" hidden>
+        <h2>Ajuste de estoque</h2>
+        <p class="sub compacto">O ajuste calcula automaticamente a entrada ou saída necessária sem alterar o histórico anterior.</p>
+        <form id="formAjuste" class="form-grid">
+          <div><label for="ajuProduto">Produto *</label><select id="ajuProduto" required><option value="">Selecione</option></select></div>
+          <div><label for="ajuDeposito">Depósito</label><select id="ajuDeposito"><option value="">Sem depósito</option></select></div>
+          <div><label for="ajuSaldoDesejado">Novo saldo desejado *</label><input id="ajuSaldoDesejado" type="number" min="0" step="0.000001" required /></div>
+          <div><label for="ajuMotivo">Motivo do ajuste *</label><select id="ajuMotivo" required><option value="">Selecione</option></select></div>
+          <div class="span-2"><label for="ajuObservacoes">Observações</label><input id="ajuObservacoes" maxlength="1000" /></div>
+          <button type="submit">Confirmar ajuste</button>
+        </form>
+        <div class="resumo-ajuste">
+          <span>Saldo atual no local: <strong id="ajuSaldoAtual">—</strong></span>
+          <span>Diferença calculada: <strong id="ajuDiferenca">—</strong></span>
+        </div>
+        <div id="statusAjuste" class="status" role="status"></div>
+      </section>
+
+      <!-- HISTÓRICO -->
+      <section class="panel tab-painel" id="tab-historico" hidden>
+        <div class="titulo-lista">
+          <div>
+            <h2>Histórico de movimentações</h2>
+            <p class="sub compacto">Registro imutável de entradas, saídas, ajustes, saldos iniciais e transferências.</p>
+          </div>
+        </div>
+        <div class="filtros">
+          <div><label for="histDataIni">Data inicial</label><input id="histDataIni" type="date" /></div>
+          <div><label for="histDataFim">Data final</label><input id="histDataFim" type="date" /></div>
+          <div><label for="histProduto">Produto</label><select id="histProduto"><option value="">Todos</option></select></div>
+          <div><label for="histTipo">Tipo</label><select id="histTipo"><option value="TODOS">Todos</option><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE">Ajuste</option><option value="SALDO_INICIAL">Saldo inicial</option><option value="TRANSFERENCIA">Transferência</option></select></div>
+          <div><label for="histDeposito">Depósito</label><select id="histDeposito"><option value="">Todos</option><option value="SEM_DEPOSITO">Sem depósito</option></select></div>
+          <div><label for="histMotivo">Motivo</label><input id="histMotivo" placeholder="Filtrar motivo" /></div>
+          <button id="btnFiltrarHistorico" class="sec" type="button">Filtrar</button>
+        </div>
+        <div id="statusHistorico" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Data/Hora</th><th>Produto</th><th>Tipo</th><th>Origem</th><th>Quantidade</th><th>Saldo resultante</th><th>Depósito / trajeto</th><th>Motivo</th><th>Referência</th><th>Responsável</th></tr>
+            </thead>
+            <tbody id="tbodyHistorico"><tr><td colspan="10" class="muted">Carregando histórico...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="paginacao"><button id="btnHistAnterior" class="sec" type="button">Anterior</button><span id="textoHistPagina">Página 1</span><button id="btnHistProxima" class="sec" type="button">Próxima</button></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/estoque/operacoes/estoque.js"></script>
+</body>
+</html>

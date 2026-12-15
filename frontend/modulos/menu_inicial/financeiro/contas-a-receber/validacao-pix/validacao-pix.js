@@ -2,10 +2,11 @@ const CHAVE_SESSAO = 'api_banco_sessao_token';
 function el(id){ return document.getElementById(id); }
 function token(){ return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
 function limparSessao(){ try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (_) {} try { localStorage.removeItem(CHAVE_SESSAO); } catch (_) {} }
-function setStatus(msg, erro){ const n=el('statusValidacao'); if(!n) return; n.textContent=msg||''; n.style.color=erro ? 'var(--bad)' : 'var(--muted)'; }
+function setStatus(msg, erro){ const n=el('statusValidacao'); if(!n) return; n.textContent=msg||''; n.classList.toggle('erro',Boolean(erro)); }
 function fmtMoeda(v){ return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(v||0)); }
 function fmtData(iso){ if(!iso) return '-'; const d=new Date(iso); return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('pt-BR'); }
-function esc(v){ const t = (v === null || v === undefined) ? '' : String(v); return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function clonarTemplate(id){ return el(id).content.cloneNode(true); }
+function preencherTexto(root,campo,valor){ root.querySelector(`[data-field="${campo}"]`).textContent=valor??''; }
 
 const estadoValidacao = { itens: [], selecionados: new Set() };
 
@@ -22,13 +23,16 @@ async function api(path, options={}){
   return data;
 }
 
-function tagConciliacao(item){
-  if (item.inutilizada) return '<span class="tag tag-inutil">Inutilizada</span>';
-  if (item.conciliada) {
-    const grupos = (item.gruposConciliacao || []).map(n=>'<span class="tag-grupo">'+n+'</span>').join('');
-    return '<span class="tag tag-ok">Conciliada</span> ' + (grupos || '');
+function criarTagConciliacao(item){
+  if(item.inutilizada) return clonarTemplate('templatePixInutilizado');
+  if(!item.conciliada) return clonarTemplate('templatePixPendente');
+  const fragment=clonarTemplate('templatePixConciliado');
+  for(const grupo of item.gruposConciliacao||[]){
+    const tag=clonarTemplate('templateGrupoConciliacao');
+    tag.querySelector('.tag-grupo').textContent=grupo;
+    fragment.append(tag);
   }
-  return '<span class="tag tag-pendente">Não conciliada</span>';
+  return fragment;
 }
 
 async function pedirSenhaAcao(titulo, descricao, textoConfirmar){
@@ -69,34 +73,36 @@ function renderLista(lista){
   estadoValidacao.itens = Array.isArray(lista) ? lista.slice() : [];
   sincronizarSelecaoComItensVisiveis();
   if(!estadoValidacao.itens.length){
-    tbody.innerHTML = '<tr><td colspan="7" class="muted">Nenhuma cobrança Pix encontrada para o filtro.</td></tr>';
+    const row=clonarTemplate('templateLinhaVaziaPix');
+    row.querySelector('td').textContent='Nenhuma cobrança Pix encontrada para o filtro.';
+    tbody.replaceChildren(row);
     atualizarContadorSelecionados();
     return;
   }
-  tbody.innerHTML = estadoValidacao.itens.map(item => {
+  const rows=estadoValidacao.itens.map(item => {
     const id = String(item.id || '');
-    const checked = estadoValidacao.selecionados.has(id) ? ' checked' : '';
+    const row=clonarTemplate('templateCobrancaPix');
+    const checkbox=row.querySelector('[data-action="selecionar"]');
+    checkbox.dataset.id=id;
+    checkbox.checked=estadoValidacao.selecionados.has(id);
     const statusTxt = item.inutilizada ? 'Inutilizada' : (item.status || '-');
-    return '<tr>' +
-      '<td class="col-selecao"><input class="check-linha sel-validacao" type="checkbox" data-id="' + esc(id) + '"' + checked + '></td>' +
-      '<td style="font-size:12px">' + esc(fmtData(item.criadoEm)) + '</td>' +
-      '<td>' + esc(item.cobrarDe || '-') + '</td>' +
-      '<td title="' + esc(item.descricao || '-') + '">' + esc(item.descricao || '-') + '</td>' +
-      '<td>' + fmtMoeda(item.valor) + '</td>' +
-      '<td>' + esc(statusTxt) + '</td>' +
-      '<td>' + tagConciliacao(item) + '</td>' +
-    '</tr>';
-  }).join('');
-
-  tbody.querySelectorAll('.sel-validacao').forEach((input) => {
-    input.addEventListener('change', function(){
-      const id = String(input.getAttribute('data-id') || '');
-      if (!id) return;
-      if (input.checked) estadoValidacao.selecionados.add(id);
-      else estadoValidacao.selecionados.delete(id);
+    preencherTexto(row,'criada',fmtData(item.criadoEm));
+    preencherTexto(row,'cobrar',item.cobrarDe||'-');
+    preencherTexto(row,'descricao',item.descricao||'-');
+    preencherTexto(row,'valor',fmtMoeda(item.valor));
+    preencherTexto(row,'status',statusTxt);
+    row.querySelector('[data-field="descricao"]').title=item.descricao||'-';
+    row.querySelector('[data-section="conciliacao"]').replaceChildren(criarTagConciliacao(item));
+    checkbox.addEventListener('change',function(){
+      const selectedId=String(checkbox.dataset.id||'');
+      if (!selectedId) return;
+      if (checkbox.checked) estadoValidacao.selecionados.add(selectedId);
+      else estadoValidacao.selecionados.delete(selectedId);
       atualizarContadorSelecionados();
     });
+    return row;
   });
+  tbody.replaceChildren(...rows);
   atualizarContadorSelecionados();
 }
 

@@ -1,1 +1,8 @@
 @import url('/compartilhado/css/base.css');
+.titulo-painel { margin: 0 0 8px; }
+.aviso-senha { margin: 0 0 8px; }
+.status-bancos { margin: 4px 0 8px; font-size: 12px; }
+.tipo-conta { color: var(--muted); font-size: 11px; }
+.valor-transacao { font-weight: 700; white-space: nowrap; }
+.texto-vazio { color: var(--muted); }
+.erro { color: var(--bad); }

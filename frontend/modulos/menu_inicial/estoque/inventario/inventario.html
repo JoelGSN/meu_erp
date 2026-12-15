@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Inventário Físico</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/estoque/inventario/inventario.css" />
+</head>
+<body data-any-permission="estoque.inventario.visualizar,estoque.inventario.realizar,estoque.inventario.gerenciar">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Inventário Físico</h1>
+        <p class="sub">Conferência física com três contagens independentes e relatório definitivo.</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-estoque.html">Estoque</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- TELA INICIAL: HISTÓRICO DE INVENTÁRIOS -->
+      <section id="secLista" class="panel">
+        <div class="titulo-lista">
+          <div>
+            <h2>Inventários realizados</h2>
+            <p class="sub compacto">Consulte os resultados definitivos salvos ou inicie um novo inventário.</p>
+          </div>
+          <button id="btnNovoInventario" type="button" data-any-permissao="estoque.inventario.realizar,estoque.inventario.gerenciar" style="width:auto;margin:0;">NOVO INVENTÁRIO</button>
+        </div>
+        <div class="filtros">
+          <div><label for="filtroDataIni">Data inicial</label><input id="filtroDataIni" type="date" /></div>
+          <div><label for="filtroDataFim">Data final</label><input id="filtroDataFim" type="date" /></div>
+          <div><label for="filtroUsuario">Usuário responsável</label><input id="filtroUsuario" placeholder="Filtrar por usuário" /></div>
+          <button id="btnFiltrar" class="sec" type="button">Filtrar</button>
+        </div>
+        <div id="statusLista" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Data do inventário</th><th>Data/hora salvamento</th><th>Usuário responsável</th><th>Produtos</th><th>Divergências</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tbodyInventarios"><tr><td colspan="7" class="muted">Carregando inventários...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TELA DE CONTAGEM (3 CONTAGENS INDEPENDENTES, SEM SALDO DO SISTEMA) -->
+      <section id="secContagem" class="panel" hidden>
+        <div class="titulo-lista">
+          <div>
+            <h2>Novo Inventário — Contagem Física</h2>
+            <p class="sub compacto">Preencha as três contagens independentes para todos os produtos ativos (informe 0 se não houver unidades).</p>
+          </div>
+          <div class="acoes-inv">
+            <button id="btnImprimirContagem" class="sec" type="button">Imprimir / PDF</button>
+            <button id="btnExportarContagemCsv" class="sec" type="button">Exportar Planilha (CSV)</button>
+            <button id="btnCancelarContagem" class="sec nav-contexto" type="button">Voltar</button>
+            <button id="btnAbrirModalSalvar" type="button">SALVAR INVENTÁRIO</button>
+          </div>
+        </div>
+        <div class="filtros">
+          <div class="busca"><label for="buscaContagem">Pesquisar produto</label><input id="buscaContagem" placeholder="Código ou descrição" /></div>
+        </div>
+        <div id="statusContagem" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Descrição</th><th>Marca</th><th>Unidade</th><th>Contagem 1 *</th><th>Contagem 2 *</th><th>Contagem 3 *</th></tr>
+            </thead>
+            <tbody id="tbodyContagem"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TELA DE RESULTADO DEFINITIVO -->
+      <section id="secResultado" class="panel" hidden>
+        <div class="titulo-lista">
+          <div>
+            <h2 id="tituloResultado">Resultado do Inventário</h2>
+            <p id="subResultado" class="sub compacto"></p>
+          </div>
+          <div class="acoes-inv">
+            <button id="btnImprimir" class="sec" type="button">Imprimir</button>
+            <button id="btnExportarCsv" class="sec" type="button">Exportar CSV (Excel)</button>
+            <button id="btnExcluirResultado" class="sec" type="button" data-any-permissao="estoque.inventario.excluir,estoque.inventario.gerenciar">Excluir</button>
+            <button id="btnVoltarLista" class="sec nav-contexto" type="button">Voltar</button>
+          </div>
+        </div>
+
+        <div class="resumo-inv">
+          <div class="card"><div class="meta">Inventariados</div><div class="bal" id="resTotal">0</div></div>
+          <div class="card"><div class="meta">Sem divergência</div><div class="bal" id="resSemDiv">0</div></div>
+          <div class="card"><div class="meta">Com falta</div><div class="bal" id="resFalta">0</div></div>
+          <div class="card"><div class="meta">Com sobra</div><div class="bal" id="resSobra">0</div></div>
+          <div class="card"><div class="meta">Total divergências</div><div class="bal" id="resTotalDiv">0</div></div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Descrição</th><th>Unidade</th><th>Cont. 1</th><th>Cont. 2</th><th>Cont. 3</th><th>Inventariado</th><th>Sistema (na data)</th><th>Diferença</th><th>Situação</th></tr>
+            </thead>
+            <tbody id="tbodyResultado"></tbody>
+          </table>
+        </div>
+        <div id="statusResultado" class="status" role="status"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="dialogSalvar" class="dialog-confirmar">
+    <form id="formConfirmarSalvar" class="panel" style="margin:0;border:0;">
+      <h2 style="margin-top:0;">Confirmar Salvamento do Inventário</h2>
+      <p class="sub compacto">Após salvar, o inventário torna-se definitivo e não poderá ser alterado.</p>
+      <label for="dataInventarioConfirm">Data do inventário *</label>
+      <input id="dataInventarioConfirm" type="date" required />
+      <label for="obsInventarioConfirm">Observação (opcional)</label>
+      <input id="obsInventarioConfirm" maxlength="1000" />
+      <div class="acoes-inv" style="margin-top:14px;justify-content:flex-end;">
+        <button id="btnFecharDialog" class="sec" type="button">Cancelar</button>
+        <button id="btnConfirmarSalvar" type="submit">Confirmar e Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/estoque/inventario/inventario.js"></script>
+</body>
+</html>

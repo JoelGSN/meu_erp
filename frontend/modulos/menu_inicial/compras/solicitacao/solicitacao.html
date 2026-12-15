@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" /><title>Solicitação de Compras</title>
-  <link rel="stylesheet" href="/modulos/menu_inicial/compras/compras.css" />
+  <link rel="stylesheet" href="/modulos/menu_inicial/compras/solicitacao/solicitacao.css" />
 </head>
 <body data-permission="compras.solicitacao.criar">
   <div class="wrap">
@@ -21,17 +21,35 @@
         <label for="buscarProduto">Pesquisar produto ativo por código, nome ou descrição</label>
         <div class="linha-pesquisa"><div><input id="buscarProduto" type="search" placeholder="Digite para pesquisar" autocomplete="off" /></div><button id="btnBuscarProduto" class="sec" type="button">Pesquisar</button></div>
         <dialog id="dialogProdutos" class="dialog-produtos"><div class="panel"><div class="linha-pesquisa"><h2>Selecionar produto ativo</h2><button id="btnFecharProdutos" class="sec" type="button">Fechar</button></div><p class="sub">Produtos cadastrados. Use a pesquisa para filtrar a lista.</p><div id="resultadosProdutos"></div></div></dialog>
-        <div class="grade-campos"><div><label for="quantidadeProduto">Quantidade *</label><input id="quantidadeProduto" type="number" min="0.000001" step="0.000001" /></div><div><label for="observacaoItem">Observação do item</label><input id="observacaoItem" maxlength="500" /></div></div>
+        <div class="grade-campos"><div><label for="quantidadeProduto">Quantidade *</label><input id="quantidadeProduto" type="number" min="0.000001" step="0.000001" value="1" /></div><div><label for="observacaoItem">Observação do item</label><input id="observacaoItem" maxlength="500" /></div></div>
         <div id="produtoSelecionado" class="permissao-aviso">Selecione um produto nos resultados.</div>
-        <div class="linha-acoes"><button id="btnAdicionarItem" type="button" disabled>Adicionar ao carrinho</button></div>
+        <div class="linha-acoes"><button id="btnAdicionarItem" type="button">Adicionar ao carrinho</button></div>
         <div id="statusSolicitacao" class="status-compras" role="status"></div>
       </section>
-      <section class="panel"><h2>Carrinho</h2><p class="sub">Confira os produtos e quantidades antes de finalizar.</p>
+      <section class="panel"><h2>Carrinho <small id="resumoCarrinho" class="sub" style="font-weight:normal;"></small></h2><p class="sub">Confira ou ajuste os produtos e quantidades antes de finalizar.</p>
         <div class="table-wrap"><table><thead><tr><th>Código</th><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Observações</th><th>Ação</th></tr></thead><tbody id="itensCarrinho"><tr><td colspan="6" class="cart-empty">Nenhum produto adicionado.</td></tr></tbody></table></div>
-        <div class="linha-acoes"><button id="btnFinalizarSolicitacao" type="button">Finalizar solicitação</button></div>
+        <div class="linha-acoes"><button id="btnLimparCarrinho" class="sec" type="button" hidden>Limpar carrinho</button><button id="btnFinalizarSolicitacao" type="button">Finalizar solicitação</button></div>
+      </section>
+      <section class="panel painel-reposicao" id="painelReposicao" hidden>
+        <h2>Produtos abaixo do estoque mínimo / ponto de reposição</h2>
+        <p class="sub">Itens com saldo abaixo dos parâmetros cadastrados. Clique em Selecionar para preencher a quantidade sugerida.</p>
+        <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Depósito</th><th>Saldo atual</th><th>Mínimo / Reposição</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="tbodyReposicao"></tbody></table></div>
       </section>
     </main>
   </div>
+  <template id="templateOpcaoCentro"><option></option></template>
+  <template id="templateProduto"><div class="produto-encontrado">
+    <span><strong data-field="nome"></strong><br/><small data-field="descricao"></small></span>
+    <button class="sec" type="button" data-action="selecionar">Selecionar</button>
+  </div></template>
+  <template id="templateProdutosVazios"><p class="permissao-aviso">Nenhum produto ativo encontrado.</p></template>
+  <template id="templateItemCarrinho"><tr>
+    <td data-field="codigo"></td><td data-field="nome"></td><td data-field="unidade"></td>
+    <td><input class="qtd-carrinho" type="number" min="0.000001" step="0.000001" /></td>
+    <td><input class="obs-carrinho" type="text" maxlength="500" placeholder="—" /></td>
+    <td><div class="acoes-tabela"><button class="sec" type="button" data-action="remover">Remover</button></div></td>
+  </tr></template>
+  <template id="templateCarrinhoVazio"><tr><td class="cart-empty" colspan="6">Nenhum produto adicionado.</td></tr></template>
   <script src="/compartilhado/js/permissoesUi.js"></script><script src="/compartilhado/js/menuNavegacao.js"></script>
   <script src="/modulos/menu_inicial/compras/solicitacao/solicitacao.js"></script>
 </body></html>

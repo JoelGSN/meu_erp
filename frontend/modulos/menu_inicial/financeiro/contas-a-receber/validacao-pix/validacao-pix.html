@@ -5,26 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>Validação de Pix</title>
-  <link rel="stylesheet" href="/compartilhado/css/base.css" />
-  <style>
-    .filtros { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-bottom:12px; }
-    .filtros > div { min-width: 170px; }
-    .filtros input, .filtros select { margin-top:6px; }
-    .filtros #btnAplicarFiltroValidacao,
-    .filtros #btnLimparFiltroValidacao,
-    .filtros #btnAtualizarValidacao { width:132px; min-height:40px; margin-top:0; }
-    .tag { display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600; border:1px solid rgba(255,255,255,.08); }
-    .tag-ok { background:#14301f; color:#8be3a0; border-color:#225f39; }
-    .tag-pendente { background:#2e2412; color:#f3d08a; border-color:#6a5322; }
-    .tag-inutil { background:#3a1a1a; color:#f1a7a7; border-color:#7a3333; }
-    .tag-grupo { display:inline-block; min-width:20px; padding:1px 6px; margin:0 2px; border-radius:999px; background:#1f3a66; border:1px solid #3e6db3; font-size:11px; font-weight:700; color:#d8e8ff; }
-    .acao-topo { width:auto; margin-top:0; padding:8px 12px; font-size:12px; }
-    .barra-acoes-massa { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin: 10px 0 6px; }
-    .contador-selecionados { color: var(--muted); font-size: 13px; margin-left:auto; }
-    .col-selecao { width: 42px; text-align:center; }
-    .check-linha { width:16px; height:16px; cursor:pointer; }
-    .muted { color: var(--muted); }
-  </style>
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/validacao-pix/validacao-pix.css" />
 </head>
 <body>
   <div class="wrap">
@@ -100,6 +81,17 @@
       </table>
     </div>
   </div>
+  <template id="templateLinhaVaziaPix"><tr><td class="muted" colspan="7"></td></tr></template>
+  <template id="templateCobrancaPix"><tr>
+    <td class="col-selecao"><input class="check-linha sel-validacao" type="checkbox" data-action="selecionar"/></td>
+    <td class="data-cobranca" data-field="criada"></td><td data-field="cobrar"></td>
+    <td data-field="descricao"></td><td data-field="valor"></td><td data-field="status"></td>
+    <td data-section="conciliacao"></td>
+  </tr></template>
+  <template id="templatePixInutilizado"><span class="tag tag-inutil">Inutilizada</span></template>
+  <template id="templatePixConciliado"><span class="tag tag-ok">Conciliada</span></template>
+  <template id="templatePixPendente"><span class="tag tag-pendente">Não conciliada</span></template>
+  <template id="templateGrupoConciliacao"><span class="tag-grupo"></span></template>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>
   <script src="/modulos/menu_inicial/financeiro/contas-a-receber/validacao-pix/validacao-pix.js"></script>

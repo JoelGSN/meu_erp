@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex,nofollow,noarchive"/><title>Ordens de Compra</title><link rel="stylesheet" href="/modulos/menu_inicial/compras/compras.css"/></head>
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex,nofollow,noarchive"/><title>Ordens de Compra</title><link rel="stylesheet" href="/modulos/menu_inicial/compras/ordens/ordens.css"/></head>
 <body data-permission="compras.ordem.criar">
 <div class="wrap">
   <header class="topbar compras-topo"><div><h1>Ordens de Compra</h1><p class="sub">Distribua solicitações por fornecedor, confirme Ordens e registre recebimentos.</p></div><nav class="topbar-acoes"><a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a><a class="link-botao sec btn-topo nav-contexto" href="/menu-compras.html">Compras</a><button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button><button id="botaoSair" class="sec btn-topo" type="button">Sair</button></nav></header>
@@ -8,16 +8,77 @@
     <div class="linha-pesquisa">
       <div><label for="filtroOrdem">Pesquisar número, solicitante ou fornecedor</label><input id="filtroOrdem" type="search"/></div>
       <div><label for="filtroOrigem">Origem</label><select id="filtroOrigem"><option value="">Todas</option><option value="SOLICITACAO">Solicitação</option><option value="DIRETA">Direta</option></select></div>
-      <div><label for="filtroStatusOrdem">Status</label><select id="filtroStatusOrdem"><option value="">Todos</option><option value="RASCUNHO">Rascunho</option><option value="CONFIRMADA">Confirmada</option><option value="PARCIALMENTE_RECEBIDA">Parcialmente recebida</option><option value="RECEBIDA">Recebida</option><option value="CANCELADA">Cancelada</option></select></div>
+      <div>
+        <label for="filtroStatusBtn">Status</label>
+        <details id="filtroStatusDropdown" class="filtro-status-dropdown">
+          <summary id="filtroStatusBtn" class="filtro-status-summary">Todos exceto Cancelada</summary>
+          <div id="filtroStatusOrdem" class="filtro-status-menu">
+            <label><input type="checkbox" value="RASCUNHO" checked /> Rascunho</label>
+            <label><input type="checkbox" value="CONFIRMADA" checked /> Confirmada</label>
+            <label><input type="checkbox" value="PARCIALMENTE_RECEBIDA" checked /> Parcialmente recebida</label>
+            <label><input type="checkbox" value="RECEBIDA" checked /> Recebida</label>
+            <label><input type="checkbox" value="CANCELADA" /> Cancelada</label>
+            <div class="filtro-status-acoes">
+              <button type="button" class="sec" data-status-preset="ATIVOS">Sem cancelada</button>
+              <button type="button" class="sec" data-status-preset="TODOS">Todos</button>
+            </div>
+          </div>
+        </details>
+      </div>
       <div><label for="dataEmissaoInicial">Emissão a partir de</label><input id="dataEmissaoInicial" type="date"/></div>
       <div><label for="dataEmissaoFinal">Emissão até</label><input id="dataEmissaoFinal" type="date"/></div>
       <button id="btnAtualizarOrdens" class="sec" type="button">Atualizar</button>
       <button id="btnNovaOrdemDireta" data-permissao="compras.ordem.criar_sem_solicitacao" type="button">Nova Ordem de Compra Direta</button>
     </div>
-    <h2 class="secao-titulo">Ordens de Compra</h2><div class="table-wrap"><table><thead><tr><th>Número</th><th>Origem</th><th>Solicitação</th><th>Fornecedor</th><th>Centro de custo</th><th>Emissão</th><th>Total</th><th>Status</th><th>Ações</th></tr></thead><tbody id="tbodyOrdens"><tr><td colspan="9" class="empty">Carregando...</td></tr></tbody></table></div></section>
-  <section class="panel" style="margin-top:16px"><h2>Solicitações disponíveis para compra</h2><div class="linha-pesquisa"><div><label for="filtroSolicitacao">Número ou solicitante</label><input id="filtroSolicitacao" type="search"/></div><div><label for="filtroCentro">Centro de custo</label><select id="filtroCentro"><option value="">Todos</option></select></div><div><label for="filtroPrioridade">Prioridade</label><select id="filtroPrioridade"><option value="">Todas</option><option value="URGENTE">Urgente</option><option value="ALTA">Alta</option><option value="NORMAL">Normal</option></select></div><button id="btnAtualizarSolicitacoes" class="sec" type="button">Pesquisar</button></div><div class="table-wrap"><table><thead><tr><th>Número</th><th>Data</th><th>Solicitante</th><th>Centro de custo</th><th>Prioridade</th><th>Itens</th><th>Saldo pendente</th><th>Ação</th></tr></thead><tbody id="tbodySolicitacoes"><tr><td colspan="8" class="empty">Carregando...</td></tr></tbody></table></div></section>
+    <h2 class="secao-titulo">Ordens de Compra</h2><div class="table-wrap"><table><thead><tr><th>Número</th><th>Origem</th><th>Solicitação</th><th>Fornecedor</th><th>Produtos / Qtd.</th><th>Centro de custo</th><th>Emissão</th><th>Total</th><th>Status</th><th>Ações</th></tr></thead><tbody id="tbodyOrdens"><tr><td colspan="10" class="empty">Carregando...</td></tr></tbody></table></div></section>
+  <section class="panel painel-solicitacoes">
+    <h2>Solicitações disponíveis para compra</h2>
+    <div class="linha-pesquisa">
+      <div>
+        <label for="filtroSolicitacao">Número ou solicitante</label>
+        <input id="filtroSolicitacao" type="search"/>
+      </div>
+      <div>
+        <label for="filtroCentro">Centro de custo</label>
+        <select id="filtroCentro">
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <div>
+        <label for="filtroPrioridade">Prioridade</label>
+        <select id="filtroPrioridade">
+          <option value="">Todas</option>
+          <option value="URGENTE">Urgente</option>
+          <option value="ALTA">Alta</option>
+          <option value="NORMAL">Normal</option>
+        </select>
+      </div>
+      <button id="btnAtualizarSolicitacoes" class="sec" type="button">Pesquisar</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Número</th>
+            <th>Data</th>
+            <th>Solicitante</th>
+            <th>Centro de custo</th>
+            <th>Prioridade</th>
+            <th>Itens</th>
+            <th>Saldo pendente</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodySolicitacoes">
+          <tr>
+            <td colspan="8" class="empty">Carregando...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
   <section id="painelElaboracao" class="panel painel-detalhe" hidden>
-    <div class="linha-pesquisa" style="justify-content:space-between"><div><h2 id="tituloElaboracao">Elaborar Ordem de Compra</h2><p id="infoSolicitacao" class="sub"></p></div><button id="btnFecharElaboracao" class="sec" type="button">Fechar</button></div>
+    <div class="linha-pesquisa cabecalho-painel"><div><h2 id="tituloElaboracao">Elaborar Ordem de Compra</h2><p id="infoSolicitacao" class="sub"></p></div><button id="btnFecharElaboracao" class="sec" type="button">Fechar</button></div>
     <div id="camposOrdemComum" class="grade-campos"><div><label for="centroDireta">Centro de custo *</label><select id="centroDireta"><option value="">Selecione</option></select></div><div><label for="condicaoPagamento">Condição de pagamento</label><select id="condicaoPagamento"><option value="">Selecione uma condição cadastrada</option></select></div><div><label for="previsaoEntrega">Previsão de entrega</label><input id="previsaoEntrega" type="date"/></div><div><label for="frete">Frete total</label><input id="frete" type="number" min="0" step="0.01" value="0"/></div><div><label for="outrasDespesas">Outras despesas</label><input id="outrasDespesas" type="number" min="0" step="0.01" value="0"/></div><div class="campo-largo"><label for="observacoesOrdem">Observações gerais</label><textarea id="observacoesOrdem" rows="2" maxlength="2000"></textarea></div></div>
     <div id="diretaAdicionar" hidden><h3 class="secao-titulo">Adicionar itens à Ordem direta</h3><div class="linha-pesquisa"><div><label for="buscaProdutoDireta">Pesquisar produto ativo (opcional)</label><input id="buscaProdutoDireta" type="search" placeholder="Deixe em branco para ver todos"/></div><button id="btnBuscarProdutoDireta" class="sec" type="button">Selecionar produto</button></div><div class="grade-campos"><div><label for="quantidadeDireta">Quantidade</label><input id="quantidadeDireta" type="number" min="0.000001" step="0.000001"/></div><div><label for="fornecedorDireto">Fornecedor ativo</label><select id="fornecedorDireto"><option value="">Selecione</option></select></div><div><label for="precoDireto">Valor unitário</label><input id="precoDireto" type="number" min="0" step="0.01"/></div><div><label for="descontoDireto">Desconto do item</label><input id="descontoDireto" type="number" min="0" step="0.01" value="0"/></div></div><div id="produtoDiretoSelecionado" class="permissao-aviso">Selecione um produto cadastrado.</div><div class="linha-acoes"><button id="btnAdicionarDireta" class="sec" type="button" disabled>Adicionar item</button></div></div>
     <h3 class="secao-titulo">Itens — fornecedor e preço por item</h3><p class="permissao-aviso">Linhas do mesmo produto podem ser divididas entre fornecedores. Frete e outras despesas serão rateados pelo subtotal dos itens.</p>
@@ -25,8 +86,101 @@
     <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Solicitado</th><th>Já comprado</th><th>Pendente</th><th>Fornecedor</th><th>Quantidade a comprar</th><th>Valor unitário</th><th>Desconto</th><th>Ação</th></tr></thead><tbody id="tbodyElaboracao"></tbody></table></div>
     <div id="statusOrdem" class="status-compras" role="status"></div><div class="linha-acoes"><button id="btnConfirmarOrdem" type="button">Revisar e confirmar Ordem</button></div>
   </section>
-  <section id="painelDetalheOrdem" class="panel painel-detalhe" hidden><div class="linha-pesquisa" style="justify-content:space-between"><div><h2 id="tituloDetalhe"></h2><p id="subDetalhe" class="sub"></p></div><div class="acoes-tabela"><button id="btnImprimirOrdem" class="sec" type="button">Imprimir / PDF</button><button id="btnEmailOrdem" class="sec" type="button">Preparar e-mail</button><button id="btnFecharDetalhe" class="sec" type="button">Fechar</button></div></div><div id="conteudoDetalheOrdem"></div><div id="painelReceber"><h3 class="secao-titulo">Registrar recebimento físico</h3><div class="grade-campos"><div><label for="documentoRecebimento">Documento de recebimento</label><input id="documentoRecebimento" maxlength="120"/></div><div><label for="tipoDocumentoRecebimento">Tipo</label><input id="tipoDocumentoRecebimento" maxlength="50" placeholder="NF-e, romaneio..."/></div><div><label for="dataEmissaoNF">Data de emissão da NF *</label><input id="dataEmissaoNF" type="date" required/></div></div><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Solicitado</th><th>Recebido</th><th>Restante</th><th>Quantidade recebida agora</th></tr></thead><tbody id="tbodyRecebimento"></tbody></table></div><div class="linha-acoes"><button id="btnRegistrarRecebimento" type="button">Registrar recebimento</button></div></div></section>
+  <section id="painelDetalheOrdem" class="panel painel-detalhe" hidden>
+    <div class="linha-pesquisa cabecalho-painel">
+      <div><h2 id="tituloDetalhe"></h2><p id="subDetalhe" class="sub"></p></div>
+      <div class="acoes-tabela">
+        <button id="btnImprimirOrdem" class="sec" type="button">Imprimir / PDF</button>
+        <button id="btnEmailOrdem" class="sec" type="button">Preparar e-mail</button>
+        <button id="btnFecharDetalhe" class="sec" type="button">Fechar</button>
+      </div>
+    </div>
+    <div class="tabs-detalhe" role="tablist">
+      <button type="button" class="tab-detalhe ativo" data-detalhe-tab="resumo">Resumo e Itens</button>
+      <button type="button" class="tab-detalhe" data-detalhe-tab="receber" id="tabBtnReceber">Registrar Recebimento</button>
+      <button type="button" class="tab-detalhe" data-detalhe-tab="historico">Histórico de Recebimentos</button>
+    </div>
+    <div id="conteudoDetalheOrdem"></div>
+    <div id="painelReceber" class="bloco-recebimento" hidden>
+      <div class="cabecalho-recebimento">
+        <div>
+          <h3 class="secao-titulo" style="margin:0;">Entrada física no estoque</h3>
+          <p class="permissao-aviso" style="margin:4px 0 0;">Ao confirmar o recebimento, os produtos entram automaticamente no estoque e geram o título em Contas a Pagar.</p>
+        </div>
+        <button id="btnPreencherRecebimentoTotal" class="sec" type="button">Preencher restante total</button>
+      </div>
+      <div class="grade-campos">
+        <div><label for="documentoRecebimento">Nº da NF / Documento</label><input id="documentoRecebimento" maxlength="120" placeholder="Ex.: NF 12345"/></div>
+        <div><label for="tipoDocumentoRecebimento">Tipo de documento</label><input id="tipoDocumentoRecebimento" maxlength="50" placeholder="NF-e, romaneio..."/></div>
+        <div><label for="dataEmissaoNF">Data de emissão da NF *</label><input id="dataEmissaoNF" type="date" required/></div>
+        <div>
+          <label for="depositoRecebimento">Depósito onde o estoque vai entrar</label>
+          <select id="depositoRecebimento"><option value="">Sem depósito definido (padrão)</option></select>
+          <small class="permissao-aviso" style="display:block;margin-top:3px;">Opcional: escolha em qual depósito físico o saldo será guardado.</small>
+        </div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Solicitado</th><th>Já recebido</th><th>Restante</th><th>Receber agora</th></tr></thead><tbody id="tbodyRecebimento"></tbody></table></div>
+      <div class="linha-acoes"><button id="btnRegistrarRecebimento" type="button">Confirmar recebimento e atualizar estoque</button></div>
+    </div>
+  </section>
 </div>
 <dialog id="dialogProdutosDireta" class="dialog-produtos"><div class="panel"><div class="linha-pesquisa"><h2>Selecionar produto ativo</h2><button id="btnFecharProdutosDireta" class="sec" type="button">Fechar</button></div><p class="sub">Produtos cadastrados. Use a pesquisa para filtrar a lista.</p><div id="resultadosProdutoDireta"></div></div></dialog>
+<template id="templateOpcao"><option></option></template>
+<template id="templateLinhaVazia"><tr><td class="empty"></td></tr></template>
+<template id="templateOrdem"><tr>
+  <td data-field="numero"></td><td><span class="tag" data-field="origem"></span></td><td data-field="solicitacao"></td>
+  <td data-field="fornecedor"></td><td data-field="produtos" class="itens-recebimento"></td><td data-field="centro"></td><td data-field="emissao"></td><td data-field="total"></td>
+  <td data-field="status"></td><td><div class="acoes-tabela"><button class="sec" data-action="abrir" type="button">Detalhes</button><button class="sec" data-action="excluir" type="button" data-permissao="compras.ordem.criar">Excluir</button></div></td>
+</tr></template>
+<template id="templateSolicitacao"><tr>
+  <td data-field="numero"></td><td data-field="data"></td><td data-field="solicitante"></td><td data-field="centro"></td>
+  <td><span class="tag" data-field="prioridade"></span></td><td data-field="itens"></td><td data-field="pendente"></td>
+  <td><div class="acoes-tabela"><button class="sec" data-action="elaborar" type="button">Elaborar Ordem</button></div></td>
+</tr></template>
+<template id="templateLinhaElaboracao"><tr>
+  <td><strong data-field="produto"></strong><br/><small data-field="unidade"></small></td>
+  <td data-field="solicitado"></td><td data-field="comprado"></td><td data-field="pendente"></td>
+  <td><select class="fornecedor-linha"></select></td>
+  <td><input class="quantidade-linha" type="number" min="0" step="0.000001" placeholder="Quantidade"/></td>
+  <td><input class="preco-linha" type="number" min="0" step="0.01" placeholder="0,00"/></td>
+  <td><input class="desconto-linha" type="number" min="0" step="0.01"/></td>
+  <td><div class="acoes-tabela"><button class="sec" data-action="dividir" type="button">Dividir</button><button class="sec" data-action="remover" type="button">Remover</button></div></td>
+</tr></template>
+<template id="templateProdutoDireto"><div class="produto-encontrado"><span data-field="produto"></span><button class="sec" data-action="selecionar" type="button">Selecionar</button></div></template>
+<template id="templateProdutoVazio"><p class="permissao-aviso">Nenhum produto ativo encontrado.</p></template>
+<template id="templateDetalheOrdem">
+  <div class="detalhe-ordem">
+    <div id="detalheSecaoResumo">
+      <div class="indicadores-fin">
+        <div class="card">Fornecedor<strong data-field="fornecedor"></strong></div><div class="card">Centro de custo<strong data-field="centro"></strong></div>
+        <div class="card">Status<strong data-field="status"></strong></div><div class="card">Total<strong data-field="total"></strong></div>
+        <div class="card">Comprado por<strong data-field="comprado-por"></strong></div><div class="card">Solicitado por<strong data-field="solicitado-por"></strong></div>
+      </div>
+      <div class="bloco-info-ordem">
+        <span><strong>Condição de pagamento:</strong> <span data-field="condicao"></span></span>
+        <span><strong>Previsão de entrega:</strong> <span data-field="previsao"></span></span>
+        <span data-field="observacoes"></span>
+      </div>
+      <h3 class="secao-titulo">Itens da Ordem</h3>
+      <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Recebido</th><th>Valor unitário</th><th>Total</th></tr></thead><tbody data-section="itens"></tbody></table></div>
+    </div>
+    <div id="detalheSecaoHistorico" hidden>
+      <h3 class="secao-titulo">Histórico de recebimentos</h3>
+      <div class="table-wrap"><table><thead><tr><th>Data</th><th>Documento</th><th>Emissão NF</th><th>Itens</th><th>Contas a Pagar</th><th>Situação</th><th>Ação</th></tr></thead><tbody data-section="recebimentos"></tbody></table></div>
+    </div>
+  </div>
+</template>
+<template id="templateItemDetalhe"><tr>
+  <td data-field="produto"></td><td data-field="quantidade"></td><td data-field="recebido"></td><td data-field="preco"></td><td data-field="total"></td>
+</tr></template>
+<template id="templateRecebimentoHistorico"><tr>
+  <td data-field="data"></td><td data-field="documento"></td><td data-field="emissao"></td><td class="itens-recebimento" data-field="itens"></td>
+  <td data-field="conta"></td><td data-field="situacao"></td>
+  <td><button class="sec" data-action="estornar" type="button">Estornar recebimento</button></td>
+</tr></template>
+<template id="templateLinhaReceber"><tr>
+  <td data-field="produto"></td><td data-field="quantidade"></td><td data-field="recebido"></td><td data-field="restante"></td>
+  <td><input data-action="receber" type="number" min="0" step="0.000001" placeholder="0"/></td>
+</tr></template>
 <script src="/compartilhado/js/permissoesUi.js"></script><script src="/compartilhado/js/menuNavegacao.js"></script><script src="/modulos/menu_inicial/compras/ordens/ordens.js"></script>
 </body></html>

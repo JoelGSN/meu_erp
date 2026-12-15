@@ -420,6 +420,23 @@ export async function initDb() {
   `);
   await run('CREATE INDEX IF NOT EXISTS idx_movimentacoes_estoque_produto_data ON movimentacoes_estoque(produto_id, criado_em DESC)');
   await run('CREATE INDEX IF NOT EXISTS idx_movimentacoes_estoque_tipo_data ON movimentacoes_estoque(tipo, criado_em DESC)');
+  const colunasMovimentacoes = new Set((await all('PRAGMA table_info(movimentacoes_estoque)')).map((c) => c.name));
+  if (!colunasMovimentacoes.has('deposito_id')) {
+    await run('ALTER TABLE movimentacoes_estoque ADD COLUMN deposito_id TEXT');
+  }
+  if (!colunasMovimentacoes.has('data_movimentacao')) {
+    await run('ALTER TABLE movimentacoes_estoque ADD COLUMN data_movimentacao TEXT');
+  }
+  if (!colunasMovimentacoes.has('motivo_id')) {
+    await run('ALTER TABLE movimentacoes_estoque ADD COLUMN motivo_id TEXT');
+  }
+  if (!colunasMovimentacoes.has('observacoes')) {
+    await run('ALTER TABLE movimentacoes_estoque ADD COLUMN observacoes TEXT');
+  }
+  if (!colunasMovimentacoes.has('origem')) {
+    await run("ALTER TABLE movimentacoes_estoque ADD COLUMN origem TEXT DEFAULT 'MANUAL'");
+  }
+  await run('CREATE INDEX IF NOT EXISTS idx_movimentacoes_estoque_deposito ON movimentacoes_estoque(deposito_id, produto_id)');
   await run(`
     CREATE TABLE IF NOT EXISTS produtos_historico_unidade (
       id TEXT PRIMARY KEY,
@@ -444,6 +461,204 @@ export async function initDb() {
   await run(`CREATE TRIGGER IF NOT EXISTS trg_movimentacoes_estoque_bloquear_exclusao
     BEFORE DELETE ON movimentacoes_estoque BEGIN
       SELECT RAISE(ABORT, 'Movimentações de estoque não podem ser excluídas.');
+    END`);
+
+  await run(`CREATE TABLE IF NOT EXISTS depositos_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS depositos (
+    id TEXT PRIMARY KEY,
+    codigo INTEGER NOT NULL UNIQUE,
+    nome TEXT NOT NULL,
+    nome_normalizado TEXT NOT NULL UNIQUE,
+    descricao TEXT,
+    responsavel TEXT,
+    observacoes TEXT,
+    status TEXT NOT NULL DEFAULT 'ATIVO' CHECK (status IN ('ATIVO', 'INATIVO')),
+    criado_por TEXT,
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (codigo) REFERENCES depositos_codigos(codigo) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_depositos_status_nome ON depositos(status, nome COLLATE NOCASE)');
+  await run(`CREATE TABLE IF NOT EXISTS estoque_transferencias (
+    id TEXT PRIMARY KEY,
+    produto_id TEXT NOT NULL,
+    deposito_origem_id TEXT,
+    deposito_destino_id TEXT NOT NULL,
+    quantidade_micros INTEGER NOT NULL CHECK (quantidade_micros > 0),
+    unidade_medida TEXT NOT NULL,
+    motivo TEXT NOT NULL,
+    referencia TEXT,
+    usuario_id TEXT,
+    usuario_nome TEXT,
+    operacao_id TEXT NOT NULL UNIQUE,
+    payload_hash TEXT NOT NULL,
+    criado_em TEXT NOT NULL,
+    FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT,
+    FOREIGN KEY (deposito_origem_id) REFERENCES depositos(id) ON DELETE RESTRICT,
+    FOREIGN KEY (deposito_destino_id) REFERENCES depositos(id) ON DELETE RESTRICT,
+    CHECK (deposito_origem_id IS NULL OR deposito_origem_id <> deposito_destino_id)
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_estoque_transferencias_produto_data ON estoque_transferencias(produto_id, criado_em DESC)');
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_estoque_transferencias_bloquear_alteracao
+    BEFORE UPDATE ON estoque_transferencias BEGIN
+      SELECT RAISE(ABORT, 'Transferências de estoque são imutáveis.');
+    END`);
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_estoque_transferencias_bloquear_exclusao
+    BEFORE DELETE ON estoque_transferencias BEGIN
+      SELECT RAISE(ABORT, 'Transferências de estoque não podem ser excluídas.');
+    END`);
+  const colunasTransferencias = new Set((await all('PRAGMA table_info(estoque_transferencias)')).map((c) => c.name));
+  if (!colunasTransferencias.has('data_movimentacao')) {
+    await run('ALTER TABLE estoque_transferencias ADD COLUMN data_movimentacao TEXT');
+  }
+  if (!colunasTransferencias.has('observacoes')) {
+    await run('ALTER TABLE estoque_transferencias ADD COLUMN observacoes TEXT');
+  }
+
+  await run(`CREATE TABLE IF NOT EXISTS motivos_movimentacao_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS motivos_movimentacao (
+    id TEXT PRIMARY KEY,
+    codigo INTEGER NOT NULL UNIQUE,
+    descricao TEXT NOT NULL,
+    descricao_normalizada TEXT NOT NULL,
+    tipo TEXT NOT NULL CHECK (tipo IN ('ENTRADA', 'SAIDA', 'AJUSTE')),
+    status TEXT NOT NULL DEFAULT 'ATIVO' CHECK (status IN ('ATIVO', 'INATIVO')),
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (codigo) REFERENCES motivos_movimentacao_codigos(codigo) ON DELETE RESTRICT,
+    UNIQUE (tipo, descricao_normalizada)
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_motivos_movimentacao_tipo_status ON motivos_movimentacao(tipo, status, descricao COLLATE NOCASE)');
+  const qtdMotivos = await get('SELECT COUNT(*) AS total FROM motivos_movimentacao');
+  if (Number(qtdMotivos?.total || 0) === 0) {
+    const agoraMotivos = new Date().toISOString();
+    const motivosPadrao = [
+      ['ENTRADA', 'Entrada manual'],
+      ['ENTRADA', 'Devolução'],
+      ['ENTRADA', 'Bonificação'],
+      ['ENTRADA', 'Ajuste de entrada'],
+      ['ENTRADA', 'Outros'],
+      ['SAIDA', 'Consumo interno'],
+      ['SAIDA', 'Perda'],
+      ['SAIDA', 'Avaria'],
+      ['SAIDA', 'Devolução'],
+      ['SAIDA', 'Baixa manual'],
+      ['SAIDA', 'Outros'],
+      ['AJUSTE', 'Ajuste de inventário'],
+      ['AJUSTE', 'Correção de saldo'],
+      ['AJUSTE', 'Avaria / quebra identificada'],
+      ['AJUSTE', 'Outros'],
+    ];
+    for (const [tipoMotivo, descMotivo] of motivosPadrao) {
+      const codRes = await run('INSERT INTO motivos_movimentacao_codigos (reservado_em) VALUES (?)', [agoraMotivos]);
+      await run(
+        `INSERT INTO motivos_movimentacao (id, codigo, descricao, descricao_normalizada, tipo, status, criado_em, atualizado_em)
+         VALUES (?, ?, ?, ?, ?, 'ATIVO', ?, ?)`,
+        [crypto.randomUUID(), codRes.lastID, descMotivo, descMotivo.normalize('NFC').toLocaleLowerCase('pt-BR'), tipoMotivo, agoraMotivos, agoraMotivos]
+      );
+    }
+  }
+
+  await run(`CREATE TABLE IF NOT EXISTS estoque_parametros (
+    id TEXT PRIMARY KEY,
+    produto_id TEXT NOT NULL,
+    deposito_id TEXT NOT NULL,
+    estoque_minimo_micros INTEGER NOT NULL DEFAULT 0 CHECK (estoque_minimo_micros >= 0),
+    ponto_reposicao_micros INTEGER NOT NULL DEFAULT 0 CHECK (ponto_reposicao_micros >= 0),
+    estoque_maximo_micros INTEGER CHECK (estoque_maximo_micros IS NULL OR estoque_maximo_micros >= 0),
+    status TEXT NOT NULL DEFAULT 'ATIVO' CHECK (status IN ('ATIVO', 'INATIVO')),
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT,
+    FOREIGN KEY (deposito_id) REFERENCES depositos(id) ON DELETE RESTRICT,
+    UNIQUE (produto_id, deposito_id)
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_estoque_parametros_deposito ON estoque_parametros(deposito_id, status)');
+
+  await run(`CREATE TABLE IF NOT EXISTS estoque_inventarios_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS estoque_inventarios (
+    id TEXT PRIMARY KEY,
+    codigo INTEGER NOT NULL UNIQUE,
+    deposito_id TEXT,
+    status TEXT NOT NULL DEFAULT 'ABERTO' CHECK (status IN ('ABERTO', 'CONCLUIDO', 'CANCELADO')),
+    contagem_cega INTEGER NOT NULL DEFAULT 0 CHECK (contagem_cega IN (0, 1)),
+    observacoes TEXT,
+    motivo_ajuste TEXT,
+    usuario_abertura_id TEXT,
+    usuario_abertura_nome TEXT,
+    usuario_conclusao_id TEXT,
+    usuario_conclusao_nome TEXT,
+    operacao_conclusao_id TEXT UNIQUE,
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL,
+    concluido_em TEXT,
+    FOREIGN KEY (codigo) REFERENCES estoque_inventarios_codigos(codigo) ON DELETE RESTRICT,
+    FOREIGN KEY (deposito_id) REFERENCES depositos(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_estoque_inventarios_status_data ON estoque_inventarios(status, criado_em DESC)');
+  await run(`CREATE TABLE IF NOT EXISTS estoque_inventarios_itens (
+    id TEXT PRIMARY KEY,
+    inventario_id TEXT NOT NULL,
+    produto_id TEXT NOT NULL,
+    unidade_medida TEXT NOT NULL,
+    saldo_sistema_micros INTEGER NOT NULL DEFAULT 0,
+    quantidade_contada_micros INTEGER,
+    saldo_movimentado_durante_micros INTEGER NOT NULL DEFAULT 0,
+    diferenca_micros INTEGER NOT NULL DEFAULT 0,
+    movimentacao_id TEXT,
+    observacao TEXT,
+    atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (inventario_id) REFERENCES estoque_inventarios(id) ON DELETE RESTRICT,
+    FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT,
+    UNIQUE (inventario_id, produto_id)
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_estoque_inventarios_itens_inv ON estoque_inventarios_itens(inventario_id)');
+  const colsInv = new Set((await all('PRAGMA table_info(estoque_inventarios)')).map((c) => c.name));
+  if (!colsInv.has('data_abertura')) {
+    await run('ALTER TABLE estoque_inventarios ADD COLUMN data_abertura TEXT');
+  }
+  if (!colsInv.has('operacao_id')) {
+    await run('ALTER TABLE estoque_inventarios ADD COLUMN operacao_id TEXT');
+  }
+  await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_estoque_inventarios_operacao_id ON estoque_inventarios(operacao_id) WHERE operacao_id IS NOT NULL');
+  const colsInvItens = new Set((await all('PRAGMA table_info(estoque_inventarios_itens)')).map((c) => c.name));
+  if (!colsInvItens.has('contado_em')) {
+    await run('ALTER TABLE estoque_inventarios_itens ADD COLUMN contado_em TEXT');
+  }
+  if (!colsInvItens.has('nao_contado')) {
+    await run('ALTER TABLE estoque_inventarios_itens ADD COLUMN nao_contado INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!colsInvItens.has('contagem1_micros')) {
+    await run('ALTER TABLE estoque_inventarios_itens ADD COLUMN contagem1_micros REAL');
+  }
+  if (!colsInvItens.has('contagem2_micros')) {
+    await run('ALTER TABLE estoque_inventarios_itens ADD COLUMN contagem2_micros REAL');
+  }
+  if (!colsInvItens.has('contagem3_micros')) {
+    await run('ALTER TABLE estoque_inventarios_itens ADD COLUMN contagem3_micros REAL');
+  }
+  if (!colsInvItens.has('quantidade_inventariada_micros')) {
+    await run('ALTER TABLE estoque_inventarios_itens ADD COLUMN quantidade_inventariada_micros REAL');
+  }
+  if (!colsInvItens.has('tem_divergencia_contagens')) {
+    await run('ALTER TABLE estoque_inventarios_itens ADD COLUMN tem_divergencia_contagens INTEGER NOT NULL DEFAULT 0');
+  }
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_estoque_inventarios_bloquear_alteracao
+    BEFORE UPDATE ON estoque_inventarios BEGIN
+      SELECT RAISE(ABORT, 'Inventários salvos são imutáveis.');
+    END`);
+  await run(`CREATE TRIGGER IF NOT EXISTS trg_estoque_inventarios_itens_bloquear_alteracao
+    BEFORE UPDATE ON estoque_inventarios_itens BEGIN
+      SELECT RAISE(ABORT, 'Itens de inventários salvos são imutáveis.');
     END`);
 
   await run(`
@@ -614,6 +829,7 @@ export async function initDb() {
   if (!colunasRecebimentos.has('estornado_por')) await run('ALTER TABLE recebimentos_compra ADD COLUMN estornado_por TEXT');
   if (!colunasRecebimentos.has('estornado_por_nome')) await run('ALTER TABLE recebimentos_compra ADD COLUMN estornado_por_nome TEXT');
   if (!colunasRecebimentos.has('estorno_justificativa')) await run('ALTER TABLE recebimentos_compra ADD COLUMN estorno_justificativa TEXT');
+  if (!colunasRecebimentos.has('deposito_id')) await run('ALTER TABLE recebimentos_compra ADD COLUMN deposito_id TEXT');
   await run(`CREATE TABLE IF NOT EXISTS recebimentos_compra_itens (
     id TEXT PRIMARY KEY, recebimento_id TEXT NOT NULL, ordem_item_id TEXT NOT NULL,
     produto_id TEXT NOT NULL, quantidade_micros INTEGER NOT NULL CHECK (quantidade_micros > 0),
@@ -807,6 +1023,21 @@ export async function initDb() {
     cadastros_categorias_produtos_acessar: 'INTEGER NOT NULL DEFAULT 0',
     cadastros_centros_custo_acessar: 'INTEGER NOT NULL DEFAULT 0',
     cadastros_condicoes_pagamento_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_depositos_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_motivos_estoque_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_parametros_estoque_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_posicao_visualizar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_movimentacao_registrar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_movimentacao_consultar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_entrada_registrar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_saida_registrar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_ajuste_registrar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_transferencia_registrar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_inventario_gerenciar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_inventario_visualizar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_inventario_realizar: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_inventario_excluir: 'INTEGER NOT NULL DEFAULT 0',
+    estoque_relatorios_visualizar: 'INTEGER NOT NULL DEFAULT 0',
     financeiro_contas_pagar_visualizar: 'INTEGER NOT NULL DEFAULT 0',
     financeiro_contas_pagar_criar: 'INTEGER NOT NULL DEFAULT 0',
     financeiro_contas_pagar_editar: 'INTEGER NOT NULL DEFAULT 0',
@@ -830,6 +1061,21 @@ export async function initDb() {
       await run(`UPDATE usuarios SET ${coluna}=1 WHERE flag_cadastros=1`);
     }
     await run('UPDATE usuarios SET flag_cadastros=0 WHERE perfil NOT IN (\'ADMIN\',\'PROPRIETARIO\')');
+  }
+  if (!colunasUsuarios.some((c) => c.name === 'estoque_entrada_registrar')) {
+    await run(`UPDATE usuarios SET
+      estoque_entrada_registrar=1,
+      estoque_saida_registrar=1,
+      estoque_ajuste_registrar=1,
+      estoque_transferencia_registrar=1
+      WHERE estoque_movimentacao_registrar=1`);
+  }
+  if (!colunasUsuarios.some((c) => c.name === 'estoque_inventario_visualizar')) {
+    await run(`UPDATE usuarios SET
+      estoque_inventario_visualizar=1,
+      estoque_inventario_realizar=1,
+      estoque_inventario_excluir=1
+      WHERE estoque_inventario_gerenciar=1`);
   }
   await run("UPDATE usuarios SET flag_validacao_pix = 1 WHERE perfil = 'PROPRIETARIO' AND (flag_validacao_pix IS NULL OR flag_validacao_pix = 0)");
 

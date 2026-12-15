@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Relatórios de Estoque</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/estoque/relatorios/relatorios-estoque.css" />
+</head>
+<body data-permission="estoque.relatorios.visualizar">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Relatórios de Estoque</h1>
+        <p class="sub">Consultas gerenciais e exportação para Excel (CSV).</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-estoque.html">Estoque</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2 id="tituloRelatorio">Configuração do relatório</h2>
+        <div class="filtros">
+          <div>
+            <label for="relTipo">Relatório</label>
+            <select id="relTipo">
+              <option value="POSICAO_ATUAL">Posição atual de estoque</option>
+              <option value="ESTOQUE_POR_DEPOSITO">Estoque por depósito</option>
+              <option value="HISTORICO_MOVIMENTACOES">Histórico de movimentações</option>
+              <option value="ENTRADAS_PERIODO">Entradas por período</option>
+              <option value="SAIDAS_PERIODO">Saídas por período</option>
+              <option value="TRANSFERENCIAS_PERIODO">Transferências entre depósitos</option>
+              <option value="ABAIXO_MINIMO">Produtos abaixo do estoque mínimo</option>
+            </select>
+          </div>
+          <div><label for="relDataIni">Data inicial</label><input id="relDataIni" type="date" /></div>
+          <div><label for="relDataFim">Data final</label><input id="relDataFim" type="date" /></div>
+          <div><label for="relDeposito">Depósito</label><select id="relDeposito"><option value="">Todos</option><option value="SEM_DEPOSITO">Sem depósito</option></select></div>
+          <div><label for="relProduto">Produto</label><select id="relProduto"><option value="">Todos</option></select></div>
+          <button id="btnGerar" type="button">Gerar relatório</button>
+          <button id="btnExportar" class="sec" type="button">Exportar Excel (CSV)</button>
+        </div>
+        <div id="statusRelatorio" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead id="theadRelatorio"></thead>
+            <tbody id="tbodyRelatorio"><tr><td class="muted">Selecione os filtros e clique em Gerar relatório.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/estoque/relatorios/relatorios-estoque.js"></script>
+</body>
+</html>

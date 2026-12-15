@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Estoque</title>
+  <link rel="stylesheet" href="/modulos/navegacao/menu/menu.css" />
+</head>
+<body data-any-permission="estoque.posicao.visualizar,estoque.movimentacao.registrar,estoque.movimentacao.consultar,estoque.entrada.registrar,estoque.saida.registrar,estoque.ajuste.registrar,estoque.transferencia.registrar,estoque.inventario.gerenciar,estoque.inventario.visualizar,estoque.inventario.realizar,estoque.relatorios.visualizar">
+  <div class="wrap">
+    <header class="topbar">
+      <div><h1>Estoque</h1><p class="sub">Operações de estoque, inventário físico e relatórios gerenciais.</p></div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu.html">Menu Iniciar</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+    <section class="panel">
+      <div class="menu-grid">
+        <div class="menu-card" data-any-permissao="estoque.posicao.visualizar,estoque.movimentacao.registrar,estoque.movimentacao.consultar,estoque.entrada.registrar,estoque.saida.registrar,estoque.ajuste.registrar,estoque.transferencia.registrar">
+          <p>Posição por depósito, entradas, saídas, transferências, ajustes e histórico.</p>
+          <a class="link-botao" href="/estoque.html" data-any-permissao="estoque.posicao.visualizar,estoque.movimentacao.registrar,estoque.movimentacao.consultar,estoque.entrada.registrar,estoque.saida.registrar,estoque.ajuste.registrar,estoque.transferencia.registrar">Operações de Estoque</a>
+        </div>
+        <div class="menu-card" data-any-permissao="estoque.inventario.gerenciar,estoque.inventario.visualizar,estoque.inventario.realizar">
+          <p>Contagem física com três contagens, conferência de divergências e relatório definitivo.</p>
+          <a class="link-botao" href="/inventario.html" data-any-permissao="estoque.inventario.gerenciar,estoque.inventario.visualizar,estoque.inventario.realizar">Inventário Físico</a>
+        </div>
+        <div class="menu-card" data-permissao="estoque.relatorios.visualizar">
+          <p>Relatórios gerenciais de posição, movimentações, transferências, reposição e exportação.</p>
+          <a class="link-botao" href="/relatorios-estoque.html" data-permissao="estoque.relatorios.visualizar">Relatórios de Estoque</a>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+</body>
+</html>

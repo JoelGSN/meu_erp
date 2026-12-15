@@ -27,8 +27,6 @@ small { display:block; margin-top:4px; color:var(--muted); font-size:11px; line-
 .table-wrap th, .table-wrap td { font-size:12px; }
 .acoes-produto { display:flex; justify-content:center; gap:5px; white-space:nowrap; }
 .acoes-produto button { width:auto; margin:0; padding:6px 8px; font-size:11px; }
-.acoes-categoria { display:flex; justify-content:center; }
-.acoes-categoria button { width:auto; min-width:76px; min-height:32px; margin:0; padding:5px 10px; font-size:12px; }
 .tag-status { display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; }
 .tag-ativo { color:#8be3a0; background:#14301f; border:1px solid #225f39; }
 .tag-inativo { color:#f3d08a; background:#2e2412; border:1px solid #6a5322; }

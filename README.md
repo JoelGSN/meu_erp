@@ -1,5 +1,16 @@
 # API Banco Inter - Pluggy + SQLite
 
+## Módulo de estoque
+
+O módulo `/estoque.html` reúne posição por produto e depósito, entradas, saídas, ajustes, transferências e histórico. Ele reutiliza o cadastro de produtos e o razão imutável de movimentações; recebimentos registrados em Ordens de Compra já aparecem como entradas no histórico. Recebimentos sem depósito ficam identificados como **Sem depósito**.
+
+As permissões são atribuídas em Cadastro de usuários e preferências: `estoque.posicao.visualizar`, `estoque.movimentacao.registrar`, `estoque.movimentacao.consultar` e `cadastros.depositos.acessar`.
+
+- `GET /api/estoque/posicao` - posição pesquisável por produto, depósito e status.
+- `GET|POST /api/estoque/movimentacoes` - consulta o histórico ou registra entrada, saída e ajuste.
+- `GET|POST /api/estoque/depositos` e `PUT /api/estoque/depositos/:id` - consulta e administra depósitos.
+- `POST /api/estoque/transferencias` - transfere saldo entre depósitos ou do saldo sem depósito para um depósito.
+
 ## Cadastro de fornecedores
 
 O modulo de fornecedores usa as tabelas SQLite `fornecedores` e `fornecedores_codigos`, criadas de forma aditiva durante `initDb()`. A tela mostra um codigo numerico sequencial iniciado em 1; o UUID permanente continua sendo usado internamente. CPF e CNPJ sao normalizados sem mascara e possuem unicidade no banco. O campo CNPJ aceita os formatos numerico e alfanumerico de 14 posicoes; os digitos verificadores seguem o algoritmo modulo 11 da Receita Federal. As rotas exigem sessao e permissao `flag_cadastros`.

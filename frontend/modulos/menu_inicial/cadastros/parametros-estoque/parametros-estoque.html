@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Parâmetros de Estoque</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/parametros-estoque/parametros-estoque.css" />
+</head>
+<body data-permission="cadastros.parametros_estoque.acessar">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Parâmetros de Estoque (Produto × Depósito)</h1>
+        <p class="sub">Defina estoque mínimo, ponto de reposição e estoque máximo por produto e depósito.</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-cadastros.html">Cadastros</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2 id="tituloForm">Novo parâmetro</h2>
+        <form id="formParametro" class="form-grid">
+          <input id="parametroId" type="hidden" />
+          <div><label for="paramProduto">Produto *</label><select id="paramProduto" required><option value="">Selecione</option></select></div>
+          <div><label for="paramDeposito">Depósito *</label><select id="paramDeposito" required><option value="">Selecione</option></select></div>
+          <div><label for="paramStatus">Situação</label><select id="paramStatus"><option value="ATIVO">Ativo</option><option value="INATIVO">Inativo</option></select></div>
+          <div><label for="paramMinimo">Estoque mínimo *</label><input id="paramMinimo" type="number" min="0" step="0.000001" value="0" required /></div>
+          <div><label for="paramPonto">Ponto de reposição *</label><input id="paramPonto" type="number" min="0" step="0.000001" value="0" required /></div>
+          <div><label for="paramMaximo">Estoque máximo</label><input id="paramMaximo" type="number" min="0" step="0.000001" placeholder="Opcional" /></div>
+          <div class="acoes-form">
+            <button id="btnSalvar" type="submit">Salvar</button>
+            <button id="btnCancelar" class="sec" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+        <div id="statusForm" class="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Parâmetros cadastrados</h2>
+        <div class="filtros">
+          <div><label for="filtroBusca">Produto</label><input id="filtroBusca" placeholder="Código, nome, marca ou modelo" /></div>
+          <div><label for="filtroDeposito">Depósito</label><select id="filtroDeposito"><option value="">Todos</option></select></div>
+          <div><label for="filtroStatus">Situação</label><select id="filtroStatus"><option value="TODOS">Todos</option><option value="ATIVO">Ativos</option><option value="INATIVO">Inativos</option></select></div>
+          <button id="btnFiltrar" class="sec" type="button">Filtrar</button>
+        </div>
+        <div id="statusLista" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Produto</th><th>Depósito</th><th>Mínimo</th><th>Ponto Reposição</th><th>Máximo</th><th>Situação</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tbodyParametros"><tr><td colspan="7" class="muted">Carregando parâmetros...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/parametros-estoque/parametros-estoque.js"></script>
+</body>
+</html>

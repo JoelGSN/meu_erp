@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Motivos de Movimentação</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/motivos-estoque/motivos-estoque.css" />
+</head>
+<body data-permission="cadastros.motivos_estoque.acessar">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Motivos de Movimentação de Estoque</h1>
+        <p class="sub">Padronize motivos para entradas, saídas e ajustes de estoque.</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-cadastros.html">Cadastros</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2 id="tituloForm">Novo motivo</h2>
+        <form id="formMotivo" class="form-grid">
+          <input id="motivoId" type="hidden" />
+          <div><label for="motivoCodigo">Código</label><input id="motivoCodigo" readonly placeholder="Automático" /></div>
+          <div><label for="motivoTipo">Tipo *</label><select id="motivoTipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE">Ajuste</option></select></div>
+          <div><label for="motivoDescricao">Descrição *</label><input id="motivoDescricao" maxlength="160" required /></div>
+          <div><label for="motivoStatus">Situação</label><select id="motivoStatus"><option value="ATIVO">Ativo</option><option value="INATIVO">Inativo</option></select></div>
+          <div class="acoes-form">
+            <button id="btnSalvar" type="submit">Salvar</button>
+            <button id="btnCancelar" class="sec" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+        <div id="statusForm" class="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Motivos cadastrados</h2>
+        <div class="filtros">
+          <div><label for="filtroBusca">Pesquisar</label><input id="filtroBusca" placeholder="Código ou descrição" /></div>
+          <div><label for="filtroTipo">Tipo</label><select id="filtroTipo"><option value="TODOS">Todos</option><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE">Ajuste</option></select></div>
+          <div><label for="filtroAtivos">Situação</label><select id="filtroAtivos"><option value="TODOS">Todos</option><option value="ATIVOS">Somente ativos</option></select></div>
+          <button id="btnFiltrar" class="sec" type="button">Filtrar</button>
+        </div>
+        <div id="statusLista" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th>Situação</th><th>Ações</th></tr></thead>
+            <tbody id="tbodyMotivos"><tr><td colspan="5" class="muted">Carregando motivos...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/motivos-estoque/motivos-estoque.js"></script>
+</body>
+</html>

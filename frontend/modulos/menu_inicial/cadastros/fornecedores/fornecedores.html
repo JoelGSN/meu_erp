@@ -114,6 +114,31 @@
     </div>
   </div>
   <section id="fichaImpressao" class="ficha-impressao" aria-label="Ficha cadastral para impressão"></section>
+  <template id="templateFornecedor"><tr>
+    <td data-field="codigo"></td>
+    <td><span class="tipo-fornecedor" data-field="tipo"></span></td>
+    <td data-field="documento"></td><td data-field="nomeSistema"></td>
+    <td data-field="nomeLegal"></td><td data-field="situacao"></td>
+    <td><div class="acoes-fornecedor">
+      <button type="button" class="sec btn-editar-fornecedor">Editar</button>
+      <button type="button" class="sec btn-imprimir-fornecedor" title="Imprimir ou exportar ficha em PDF">PDF</button>
+    </div></td>
+  </tr></template>
+  <template id="templateEstadoFornecedor"><tr><td class="estado-vazio"></td></tr></template>
+  <template id="templateFichaFornecedor"><article class="ficha-cartao">
+    <header class="ficha-cabecalho">
+      <div><span class="ficha-marca">CADASTRO DE FORNECEDORES</span><h1>Ficha cadastral</h1></div>
+      <span class="ficha-tipo" data-field="tipo"></span>
+    </header>
+    <div class="ficha-identidade">
+      <span class="ficha-rotulo">NOME NO MEU SISTEMA</span>
+      <strong data-field="nomeSistema"></strong>
+      <span class="ficha-documento"><small data-field="tipoDocumento"></small><span data-field="documento"></span></span>
+    </div>
+    <div class="ficha-dados" data-field="campos"></div>
+    <footer>Documento interno para conferência e consulta. Não substitui comprovante oficial da Receita Federal nem documento de identidade.</footer>
+  </article></template>
+  <template id="templateCampoFicha"><div class="ficha-campo"><span data-field="rotulo"></span><strong data-field="valor"></strong></div></template>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/menuNavegacao.js"></script>
   <script src="/modulos/menu_inicial/cadastros/fornecedores/fornecedores.js"></script>

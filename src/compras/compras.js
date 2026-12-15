@@ -195,14 +195,64 @@ async function obterProdutosAtivos(ids) {
   return map;
 }
 
+export async function listarProdutosReposicaoCompras() {
+  const rows = await all(
+    `SELECT p.id AS produtoId, printf('PROD%06d', p.codigo) AS codigo, p.nome, p.marca, p.modelo,
+       p.unidade_medida AS unidadeMedida, printf('DEP%06d', d.codigo) AS depositoCodigo, d.nome AS depositoNome,
+       ep.estoque_minimo_micros AS minM, ep.ponto_reposicao_micros AS pontoM, ep.estoque_maximo_micros AS maxM,
+       (
+         COALESCE((SELECT SUM(m.quantidade_micros*m.efeito) FROM movimentacoes_estoque m WHERE m.produto_id=p.id AND m.unidade_medida=p.unidade_medida AND m.deposito_id=d.id),0)
+         + COALESCE((SELECT SUM(t.quantidade_micros) FROM estoque_transferencias t WHERE t.produto_id=p.id AND t.unidade_medida=p.unidade_medida AND t.deposito_destino_id=d.id),0)
+         - COALESCE((SELECT SUM(t.quantidade_micros) FROM estoque_transferencias t WHERE t.produto_id=p.id AND t.unidade_medida=p.unidade_medida AND t.deposito_origem_id=d.id),0)
+       ) AS saldoM
+     FROM estoque_parametros ep
+     JOIN produtos p ON p.id = ep.produto_id
+     JOIN depositos d ON d.id = ep.deposito_id
+     WHERE ep.status = 'ATIVO' AND p.status = 'ATIVO' AND d.status = 'ATIVO'
+     ORDER BY p.nome COLLATE NOCASE, d.nome COLLATE NOCASE`
+  );
+  return rows
+    .filter((r) => {
+      const saldo = Number(r.saldoM || 0);
+      const minM = Number(r.minM || 0);
+      const pontoM = Number(r.pontoM || 0);
+      return (minM > 0 && saldo < minM) || (pontoM > 0 && saldo <= pontoM);
+    })
+    .map((r) => {
+      const saldo = Number(r.saldoM || 0) / 1_000_000;
+      const minimo = Number(r.minM || 0) / 1_000_000;
+      const ponto = Number(r.pontoM || 0) / 1_000_000;
+      const maximo = r.maxM === null ? null : Number(r.maxM) / 1_000_000;
+      const alvo = maximo && maximo > 0 ? maximo : (ponto > 0 ? ponto : minimo);
+      return {
+        id: r.produtoId,
+        codigo: r.codigo,
+        nome: r.nome,
+        marca: r.marca || null,
+        modelo: r.modelo || null,
+        unidade_medida: r.unidadeMedida,
+        deposito: `${r.depositoCodigo} — ${r.depositoNome}`,
+        estoque_atual: saldo,
+        estoque_minimo: minimo,
+        ponto_reposicao: ponto,
+        estoque_maximo: maximo,
+        sugestao_compra: Math.max(0, Number((alvo - saldo).toFixed(6))),
+        situacao: Number(r.minM || 0) > 0 && Number(r.saldoM || 0) < Number(r.minM || 0) ? 'ABAIXO_MINIMO' : 'PONTO_REPOSICAO',
+      };
+    });
+}
+
 export async function buscarProdutosCompras({ q = '', categoriaId = '' } = {}) {
   const termo = `%${texto(q,120)}%`;
+  const params = [termo, termo, termo, termo];
   let categoria = '';
-  if (categoriaId) { categoria=' AND p.categoria_id=?'; params.push(categoriaId); }
+  if (categoriaId) { categoria = ' AND p.categoria_id=?'; params.push(categoriaId); }
   return all(`SELECT p.id,printf('PROD%06d',p.codigo) AS codigo,p.nome,p.descricao,p.unidade_medida,
-    cp.nome AS categoria FROM produtos p LEFT JOIN categorias_produtos cp ON cp.id=p.categoria_id
-    WHERE p.status='ATIVO' AND (?='%%' OR printf('PROD%06d',p.codigo) LIKE ? COLLATE NOCASE OR p.nome LIKE ? COLLATE NOCASE OR COALESCE(p.descricao,'') LIKE ? COLLATE NOCASE)${categoria}
-    ORDER BY p.nome COLLATE NOCASE`, [termo,termo,termo,termo,...(categoriaId?[categoriaId]:[])]);
+    p.marca, p.modelo, cp.nome AS categoria,
+    CAST(COALESCE((SELECT SUM(m.quantidade_micros*m.efeito) FROM movimentacoes_estoque m WHERE m.produto_id=p.id AND m.unidade_medida=p.unidade_medida),0) AS REAL)/1000000 AS estoque_atual
+    FROM produtos p LEFT JOIN categorias_produtos cp ON cp.id=p.categoria_id
+    WHERE p.status='ATIVO' AND (?='%%' OR printf('PROD%06d',p.codigo) LIKE ? COLLATE NOCASE OR p.nome LIKE ? COLLATE NOCASE OR COALESCE(p.descricao,'') LIKE ? COLLATE NOCASE OR COALESCE(p.marca,'') LIKE ? COLLATE NOCASE)${categoria}
+    ORDER BY p.nome COLLATE NOCASE`, [...params, termo]);
 }
 
 export async function listarFornecedoresCompras({ q = '' } = {}) {
@@ -359,9 +409,9 @@ export async function obterOrdemCompra(idOrdem) {
     LEFT JOIN solicitacoes_compra s ON s.id=o.solicitacao_id WHERE o.id=?`,[idOrdem]);
   if(!ordem) throw erro('Ordem de Compra não encontrada.',404);
   const itens=await all(`SELECT i.*,CAST(i.quantidade_micros AS REAL)/1000000 AS quantidade,CAST(i.quantidade_recebida_micros AS REAL)/1000000 AS quantidade_recebida,CAST(i.valor_unitario_centavos AS REAL)/100 AS valor_unitario,CAST(i.total_centavos AS REAL)/100 AS total FROM ordens_compra_itens i WHERE i.ordem_id=? ORDER BY i.criado_em`,[idOrdem]);
-  const recebimentos=await all(`SELECT r.id,r.documento_tipo,r.documento_numero,r.data_emissao_nf,r.observacoes,r.recebido_por_nome,r.recebido_em,r.estornado_em,r.estornado_por_nome,r.estorno_justificativa,printf('CP%06d',c.codigo) AS conta_pagar_numero,c.id AS conta_pagar_id,c.status AS conta_pagar_status,
+  const recebimentos=await all(`SELECT r.id,r.documento_tipo,r.documento_numero,r.data_emissao_nf,r.observacoes,r.deposito_id,d.nome AS deposito_nome,r.recebido_por_nome,r.recebido_em,r.estornado_em,r.estornado_por_nome,r.estorno_justificativa,printf('CP%06d',c.codigo) AS conta_pagar_numero,c.id AS conta_pagar_id,c.status AS conta_pagar_status,
     (SELECT json_group_array(json_object('produto',p.nome,'quantidade',CAST(ri.quantidade_micros AS REAL)/1000000,'unidade',ri.unidade_medida)) FROM recebimentos_compra_itens ri JOIN produtos p ON p.id=ri.produto_id WHERE ri.recebimento_id=r.id) AS itens_json
-    FROM recebimentos_compra r LEFT JOIN contas_pagar c ON c.recebimento_id=r.id WHERE r.ordem_id=? ORDER BY r.recebido_em DESC`,[idOrdem]);
+    FROM recebimentos_compra r LEFT JOIN depositos d ON d.id=r.deposito_id LEFT JOIN contas_pagar c ON c.recebimento_id=r.id WHERE r.ordem_id=? ORDER BY r.recebido_em DESC`,[idOrdem]);
   return {...ordem,itens,recebimentos:recebimentos.map(r=>({...r,itens:JSON.parse(r.itens_json||'[]')}))};
 }
 
@@ -369,14 +419,26 @@ export async function listarOrdensCompra({q='',origem='',status='',dataInicial='
   const where=[];const params=[];
   if(q){where.push("(printf('OC%06d',o.codigo) LIKE ? OR f.nome_sistema LIKE ? COLLATE NOCASE OR printf('SC%06d',s.codigo) LIKE ?)");const t=`%${texto(q,80)}%`;params.push(t,t,t);}
   if(origem&&['SOLICITACAO','DIRETA'].includes(origem)){where.push('o.origem=?');params.push(origem);}
-  if(status){where.push('o.status=?');params.push(String(status).toUpperCase());}
+  if(status){
+    const textoStatus=String(status).trim().toUpperCase();
+    if(textoStatus==='NENHUM'){
+      where.push('1=0');
+    }else{
+      const validos=new Set(['RASCUNHO','CONFIRMADA','PARCIALMENTE_RECEBIDA','RECEBIDA','CANCELADA']);
+      const lista=textoStatus.split(',').map(s=>s.trim()).filter(s=>validos.has(s));
+      if(lista.length===1){where.push('o.status=?');params.push(lista[0]);}
+      else if(lista.length>1){where.push(`o.status IN (${lista.map(()=>'?').join(',')})`);params.push(...lista);}
+    }
+  }
   if(dataInicial){where.push('date(o.confirmado_em)>=date(?)');params.push(dataInicial);}
   if(dataFinal){where.push('date(o.confirmado_em)<=date(?)');params.push(dataFinal);}
-  return all(`SELECT o.id,printf('OC%06d',o.codigo) AS numero,o.origem,o.status,o.confirmado_em,o.total_centavos/100.0 AS total,
+  const rows=await all(`SELECT o.id,printf('OC%06d',o.codigo) AS numero,o.origem,o.status,o.confirmado_em,o.total_centavos/100.0 AS total,
     f.nome_sistema AS fornecedor,c.nome AS centro_custo,CASE WHEN s.id IS NULL THEN NULL ELSE printf('SC%06d',s.codigo) END AS solicitacao_numero,
-    (SELECT COUNT(*) FROM ordens_compra_itens i WHERE i.ordem_id=o.id) AS quantidade_itens
+    (SELECT COUNT(*) FROM ordens_compra_itens i WHERE i.ordem_id=o.id) AS quantidade_itens,
+    (SELECT json_group_array(json_object('nome',i.nome_produto,'codigo',i.codigo_produto,'quantidade',CAST(i.quantidade_micros AS REAL)/1000000,'unidade',i.unidade_medida)) FROM ordens_compra_itens i WHERE i.ordem_id=o.id) AS itens_json
     FROM ordens_compra o JOIN fornecedores f ON f.id=o.fornecedor_id JOIN centros_custo c ON c.id=o.centro_custo_id LEFT JOIN solicitacoes_compra s ON s.id=o.solicitacao_id
     ${where.length?`WHERE ${where.join(' AND ')}`:''} ORDER BY o.confirmado_em DESC`,params);
+  return rows.map(r=>({...r,itens:JSON.parse(r.itens_json||'[]')}));
 }
 
 export async function cancelarOrdemCompra(idOrdem,payload,usuario) {
@@ -422,15 +484,20 @@ export async function registrarRecebimentoCompra(idOrdem,payload,usuario) {
     if(!ordem)throw erro('Ordem não está disponível para recebimento.',409);
     const linhasAntes=await all('SELECT quantidade_micros,quantidade_recebida_micros,total_centavos FROM ordens_compra_itens WHERE ordem_id=?',[idOrdem]);
     const valorBaseAntes=valorRecebidoItens(linhasAntes);
+    const depositoId=texto(payload?.depositoId,80)||null;
+    if(depositoId){
+      const dep=await get("SELECT id FROM depositos WHERE id=? AND status='ATIVO'",[depositoId]);
+      if(!dep)throw erro('Selecione um depósito ativo para o recebimento.',409);
+    }
     const recebimentoId=id();const agora=iso();
-    await run(`INSERT INTO recebimentos_compra (id,ordem_id,operacao_id,documento_tipo,documento_numero,data_emissao_nf,observacoes,recebido_por,recebido_por_nome,recebido_em) VALUES (?,?,?,?,?,?,?,?,?,?)`,[recebimentoId,idOrdem,op,texto(payload.documentoTipo,50)||null,texto(payload.documentoNumero,120)||null,dataEmissaoNF,texto(payload.observacoes,1000)||null,usuario.id,usuario.nomeExibicao||usuario.username,agora]);
+    await run(`INSERT INTO recebimentos_compra (id,ordem_id,operacao_id,documento_tipo,documento_numero,data_emissao_nf,observacoes,deposito_id,recebido_por,recebido_por_nome,recebido_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,[recebimentoId,idOrdem,op,texto(payload.documentoTipo,50)||null,texto(payload.documentoNumero,120)||null,dataEmissaoNF,texto(payload.observacoes,1000)||null,depositoId,usuario.id,usuario.nomeExibicao||usuario.username,agora]);
     for(const item of itens){
       const linha=await get('SELECT * FROM ordens_compra_itens WHERE id=? AND ordem_id=?',[texto(item.ordemItemId,80),idOrdem]);
       if(!linha)throw erro('Item não pertence a esta Ordem de Compra.');
       const qtd=quantidadeMicro(item.quantidade);const restante=linha.quantidade_micros-linha.quantidade_recebida_micros;
       if(qtd>restante)throw erro('A quantidade recebida não pode superar o saldo pendente da Ordem.');
       const movimentoId=id();
-      await registrarMovimentacaoEstoque(linha.produto_id,{tipo:'ENTRADA',quantidade:formatarQuantidade(qtd),motivo:`Recebimento da Ordem ${String(ordem.codigo).padStart(6,'0')}`,referencia:texto(payload.documentoNumero,120)||`OC${String(ordem.codigo).padStart(6,'0')}`,operacaoId:movimentoId},usuario);
+      await registrarMovimentacaoEstoque(linha.produto_id,{tipo:'ENTRADA',quantidade:formatarQuantidade(qtd),depositoId,origem:'COMPRA',motivo:`Recebimento da Ordem ${String(ordem.codigo).padStart(6,'0')}`,referencia:texto(payload.documentoNumero,120)||`OC${String(ordem.codigo).padStart(6,'0')}`,operacaoId:movimentoId},usuario);
       await run(`INSERT INTO recebimentos_compra_itens (id,recebimento_id,ordem_item_id,produto_id,quantidade_micros,unidade_medida,operacao_estoque_id) VALUES (?,?,?,?,?,?,?)`,[id(),recebimentoId,linha.id,linha.produto_id,qtd,linha.unidade_medida,movimentoId]);
       await run('UPDATE ordens_compra_itens SET quantidade_recebida_micros=quantidade_recebida_micros+? WHERE id=?',[qtd,linha.id]);
     }
@@ -459,7 +526,7 @@ export async function estornarRecebimentoCompra(idOrdem,idRecebimento,payload,us
     if(!linhas.length)throw erro('O recebimento não possui itens para estornar.',409);
     const ordemCodigo=await get('SELECT codigo FROM ordens_compra WHERE id=?',[idOrdem]);
     for(const linha of linhas){
-      await registrarMovimentacaoEstoque(linha.produto_id,{tipo:'SAIDA',quantidade:formatarQuantidade(linha.quantidade_micros),motivo:`Estorno de recebimento da Ordem ${String(ordemCodigo.codigo).padStart(6,'0')}: ${justificativa}`,referencia:recebido.documento_numero||`OC${String(ordemCodigo.codigo).padStart(6,'0')}`,operacaoId:id()},usuario);
+      await registrarMovimentacaoEstoque(linha.produto_id,{tipo:'SAIDA',quantidade:formatarQuantidade(linha.quantidade_micros),depositoId:recebido.deposito_id||null,origem:'ESTORNO_COMPRA',motivo:`Estorno de recebimento da Ordem ${String(ordemCodigo.codigo).padStart(6,'0')}: ${justificativa}`,referencia:recebido.documento_numero||`OC${String(ordemCodigo.codigo).padStart(6,'0')}`,operacaoId:id()},usuario);
       await run('UPDATE ordens_compra_itens SET quantidade_recebida_micros=quantidade_recebida_micros-? WHERE id=? AND quantidade_recebida_micros>=?',[linha.quantidade_micros,linha.ordem_item_id,linha.quantidade_micros]);
     }
     const conta=await get('SELECT id,status FROM contas_pagar WHERE recebimento_id=?',[idRecebimento]);

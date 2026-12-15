@@ -1,0 +1,39 @@
+@import url('/compartilhado/css/base.css');
+.erro { color:var(--bad); }
+.btn-detalhe-conta { width:auto; margin:0; padding:4px 7px; }
+.btn-pagar-conta,.btn-pagar-detalhe,.btn-estornar-detalhe,.btn-remover-parcela { width:auto; margin:0; padding:4px 8px; }
+
+.compras-topo .btn-topo { width:auto; min-width:105px; min-height:36px; padding:7px 11px; font-size:13px; }
+.linha-pesquisa,.linha-acoes,.acoes-tabela { display:flex; justify-content:center; align-items:end; gap:8px; flex-wrap:wrap; }
+.linha-pesquisa > div { flex:1 1 220px; }
+.linha-acoes button,.linha-pesquisa button,.acoes-tabela button { width:auto; min-width:92px; min-height:34px; margin:0; padding:7px 11px; font-size:12px; }
+.linha-acoes { margin-top:12px; }
+.linha-acoes button { min-width:140px; }
+.grade-campos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+.grade-campos .campo-largo { grid-column:1 / -1; }
+.grade-campos textarea,#dialogPagamento textarea { width:100%; resize:vertical; border:1px solid var(--cor-borda); border-radius:10px; padding:10px 12px; color:var(--text); background:var(--cor-fundo-controle); font:inherit; }
+.status-compras { min-height:20px; margin-top:10px; color:var(--muted); font-size:13px; white-space:pre-wrap; }
+.table-wrap { max-height:58vh; overflow:auto; border:1px solid var(--cor-borda); border-radius:10px; }
+.table-wrap table { min-width:760px; }
+.acoes-tabela { justify-content:flex-start; flex-wrap:nowrap; }
+.acoes-tabela button { min-width:72px; padding:5px 8px; }
+.tag { display:inline-block; border-radius:999px; padding:3px 8px; font-size:11px; background:var(--cor-fundo-pill); color:var(--cor-texto-pill); }
+.tag-urgente { color:#ffd0d0; background:#492222; }
+.empty { color:var(--muted); text-align:center; }
+.indicadores-fin { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+.indicadores-fin .card { padding:11px; }
+.indicadores-fin strong { display:block; margin-top:4px; font-size:18px; }
+.painel-detalhe { margin-top:16px; }
+.permissao-aviso { margin:8px 0; color:var(--muted); font-size:12px; }
+#dialogPagamento { width:min(520px,92vw); max-height:90vh; overflow:auto; padding:18px; border:1px solid var(--cor-borda); border-radius:14px; background:var(--cor-fundo-janela-secundaria); color:var(--cor-texto-principal); color-scheme:dark; box-shadow:0 12px 36px var(--cor-sombra-forte); }
+#dialogPagamento::backdrop { background:rgba(0,0,0,.62); }
+#dialogPagamento h2 { margin-top:0; }
+
+@media(max-width:950px) { .compras-topo { flex-direction:column; } }
+@media(max-width:620px) {
+  .grade-campos { grid-template-columns:1fr; }
+  .grade-campos .campo-largo { grid-column:auto; }
+  .compras-topo .topbar-acoes { width:100%; flex-wrap:wrap; }
+  .compras-topo .btn-topo { flex:1 1 110px; }
+  .linha-acoes button,.linha-pesquisa button { flex:1 1 130px; }
+}

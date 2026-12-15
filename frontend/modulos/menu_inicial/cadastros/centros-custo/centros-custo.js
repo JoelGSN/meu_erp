@@ -1,16 +1,202 @@
-(function(){
-  const $=id=>document.getElementById(id), token=()=>sessionStorage.getItem('api_banco_sessao_token')||'';
-  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json','x-session-token':token(),...(opt.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Falha na operação.');return d;}
-  const path='/api/cadastros/centros-custo';let rows=[];
-  function mensagem(t,err=false){$('statusCentro').textContent=t||'';$('statusCentro').style.color=err?'var(--bad)':'var(--muted)';}
-  async function carregar(){try{const p=new URLSearchParams();if($('buscaCentro').value.trim())p.set('q',$('buscaCentro').value.trim());if($('filtroStatusCentro').value)p.set('status',$('filtroStatusCentro').value);const r=await api(path+'?'+p);rows=r.centros;render();const parent=$('centroPai').value;$('centroPai').innerHTML='<option value="">Nenhum (principal)</option>'+rows.filter(x=>x.status==='ATIVO'&&x.id!==$('centroId').value).map(x=>`<option value="${esc(x.id)}">${esc(x.codigo)} — ${esc(x.nome)}</option>`).join('');$('centroPai').value=parent;}catch(e){mensagem(e.message,true);}}
-  function render(){const tb=$('tbodyCentros');tb.innerHTML=rows.length?rows.map(x=>`<tr><td>${esc(x.codigo)}</td><td>${esc(x.nome)}</td><td>${esc(x.departamento||'—')}</td><td>${esc(x.responsavel||'—')}</td><td>${esc(x.centro_custo_pai||'—')}</td><td>${x.status==='ATIVO'?'Ativo':'Inativo'}</td><td><div class="acoes-centro"><button class="sec" data-detalhe="${esc(x.id)}" type="button">Detalhes</button><button class="sec" data-editar="${esc(x.id)}" type="button">Editar</button><button class="sec" data-status="${esc(x.id)}" type="button">${x.status==='ATIVO'?'Inativar':'Ativar'}</button></div></td></tr>`).join(''):'<tr><td colspan="7" class="muted">Nenhum centro de custo encontrado.</td></tr>';
-    tb.querySelectorAll('[data-editar]').forEach(b=>b.onclick=()=>editar(b.dataset.editar));tb.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>mudarStatus(b.dataset.status));tb.querySelectorAll('[data-detalhe]').forEach(b=>b.onclick=()=>detalhe(b.dataset.detalhe));}
-  function limpar(){ $('formCentro').reset();$('centroId').value='';$('centroCodigo').value='Gerado automaticamente ao salvar';$('tituloCentro').textContent='Novo centro de custo';$('btnCancelarCentro').hidden=true;carregar(); }
-  async function editar(id){const x=rows.find(a=>a.id===id);if(!x)return;$('centroId').value=x.id;$('centroCodigo').value=x.codigo;$('centroNome').value=x.nome;$('centroDescricao').value=x.descricao||'';$('centroDepartamento').value=x.departamento||'';$('centroResponsavel').value=x.responsavel||'';$('centroObservacoes').value=x.observacoes||'';$('tituloCentro').textContent='Editar centro de custo';$('btnCancelarCentro').hidden=false;await carregar();$('centroPai').value=x.centro_custo_pai_id||'';window.scrollTo({top:0,behavior:'smooth'});}
-  async function mudarStatus(id){const x=rows.find(a=>a.id===id);try{await api(`${path}/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({status:x.status==='ATIVO'?'INATIVO':'ATIVO'})});mensagem('Situação atualizada.');await carregar();}catch(e){mensagem(e.message,true);}}
-  function detalhe(id){const x=rows.find(a=>a.id===id);$('conteudoDetalheCentro').innerHTML=`<p><b>${esc(x.codigo)} — ${esc(x.nome)}</b></p><p>Descrição: ${esc(x.descricao||'—')}</p><p>Departamento: ${esc(x.departamento||'—')}</p><p>Responsável: ${esc(x.responsavel||'—')}</p><p>Centro superior: ${esc(x.centro_custo_pai||'—')}</p><p>Situação: ${x.status==='ATIVO'?'Ativo':'Inativo'}</p><p>Observações: ${esc(x.observacoes||'—')}</p><p>Subdivisões: ${rows.filter(c=>c.centro_custo_pai_id===x.id).map(c=>esc(c.nome)).join(', ')||'—'}</p>`;$('detalheCentro').showModal();}
-  $('formCentro').addEventListener('submit',async e=>{e.preventDefault();const id=$('centroId').value;const body={nome:$('centroNome').value,descricao:$('centroDescricao').value,departamento:$('centroDepartamento').value,responsavel:$('centroResponsavel').value,centroCustoPaiId:$('centroPai').value,observacoes:$('centroObservacoes').value};try{await api(id?`${path}/${encodeURIComponent(id)}`:path,{method:id?'PUT':'POST',body:JSON.stringify(body)});mensagem('Centro de custo salvo.');limpar();await carregar();}catch(err){mensagem(err.message,true);}});
-  $('btnCancelarCentro').onclick=limpar;$('btnBuscarCentro').onclick=carregar;$('buscaCentro').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();carregar();}};$('filtroStatusCentro').onchange=carregar;$('fecharDetalheCentro').onclick=()=>$('detalheCentro').close();if(!token()){location.replace('/login.html');return;}carregar();
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const token = () => sessionStorage.getItem('api_banco_sessao_token') || '';
+  const endpoint = '/api/cadastros/centros-custo';
+  let centers = [];
+
+  function cloneTemplate(id) {
+    return $(id).content.cloneNode(true);
+  }
+
+  function setText(root, field, value) {
+    root.querySelector(`[data-field="${field}"]`).textContent = value ?? '';
+  }
+
+  function showMessage(message, isError = false) {
+    $('statusCentro').textContent = message || '';
+    $('statusCentro').classList.toggle('erro', isError);
+  }
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-token': token(),
+        ...(options.headers || {})
+      }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(data.error || 'Falha na operação.');
+    return data;
+  }
+
+  function fillParentOptions(selectedId = '') {
+    const select = $('centroPai');
+    const options = cloneTemplate('templateOpcaoCentro');
+    const firstOption = options.querySelector('option');
+    firstOption.value = '';
+    firstOption.textContent = 'Nenhum (principal)';
+
+    for (const center of centers) {
+      if (center.status !== 'ATIVO' || center.id === $('centroId').value) continue;
+      const option = cloneTemplate('templateOpcaoCentro').querySelector('option');
+      option.value = center.id;
+      option.textContent = `${center.codigo} — ${center.nome}`;
+      options.append(option);
+    }
+
+    select.replaceChildren(options);
+    select.value = selectedId;
+  }
+
+  function createCenterRow(center) {
+    const row = cloneTemplate('templateCentro').querySelector('tr');
+    setText(row, 'codigo', center.codigo);
+    setText(row, 'nome', center.nome);
+    setText(row, 'departamento', center.departamento || '—');
+    setText(row, 'responsavel', center.responsavel || '—');
+    setText(row, 'superior', center.centro_custo_pai || '—');
+    setText(row, 'status', center.status === 'ATIVO' ? 'Ativo' : 'Inativo');
+
+    row.querySelector('[data-action="detalhe"]').addEventListener('click', () => showDetails(center.id));
+    row.querySelector('[data-action="editar"]').addEventListener('click', () => editCenter(center.id));
+
+    const statusButton = row.querySelector('[data-action="status"]');
+    statusButton.textContent = center.status === 'ATIVO' ? 'Inativar' : 'Ativar';
+    statusButton.addEventListener('click', () => changeStatus(center.id));
+    return row;
+  }
+
+  function renderCenters() {
+    const tableBody = $('tbodyCentros');
+    if (!centers.length) {
+      const emptyRow = cloneTemplate('templateLinhaVaziaCentro');
+      emptyRow.querySelector('td').textContent = 'Nenhum centro de custo encontrado.';
+      tableBody.replaceChildren(emptyRow);
+      return;
+    }
+    tableBody.replaceChildren(...centers.map(createCenterRow));
+  }
+
+  async function loadCenters() {
+    try {
+      const params = new URLSearchParams();
+      const query = $('buscaCentro').value.trim();
+      const status = $('filtroStatusCentro').value;
+      if (query) params.set('q', query);
+      if (status) params.set('status', status);
+
+      const response = await api(`${endpoint}?${params}`);
+      centers = response.centros;
+      renderCenters();
+      fillParentOptions($('centroPai').value);
+    } catch (error) {
+      showMessage(error.message, true);
+    }
+  }
+
+  function clearForm() {
+    $('formCentro').reset();
+    $('centroId').value = '';
+    $('centroCodigo').value = 'Gerado automaticamente ao salvar';
+    $('tituloCentro').textContent = 'Novo centro de custo';
+    $('btnCancelarCentro').hidden = true;
+    fillParentOptions();
+  }
+
+  async function editCenter(id) {
+    const center = centers.find((item) => item.id === id);
+    if (!center) return;
+
+    $('centroId').value = center.id;
+    $('centroCodigo').value = center.codigo;
+    $('centroNome').value = center.nome;
+    $('centroDescricao').value = center.descricao || '';
+    $('centroDepartamento').value = center.departamento || '';
+    $('centroResponsavel').value = center.responsavel || '';
+    $('centroObservacoes').value = center.observacoes || '';
+    $('tituloCentro').textContent = 'Editar centro de custo';
+    $('btnCancelarCentro').hidden = false;
+    await loadCenters();
+    $('centroPai').value = center.centro_custo_pai_id || '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function changeStatus(id) {
+    const center = centers.find((item) => item.id === id);
+    try {
+      const status = center.status === 'ATIVO' ? 'INATIVO' : 'ATIVO';
+      await api(`${endpoint}/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status })
+      });
+      showMessage('Situação atualizada.');
+      await loadCenters();
+    } catch (error) {
+      showMessage(error.message, true);
+    }
+  }
+
+  function showDetails(id) {
+    const center = centers.find((item) => item.id === id);
+    const details = cloneTemplate('templateDetalheCentro');
+    setText(details, 'titulo', `${center.codigo} — ${center.nome}`);
+    setText(details, 'descricao', center.descricao || '—');
+    setText(details, 'departamento', center.departamento || '—');
+    setText(details, 'responsavel', center.responsavel || '—');
+    setText(details, 'superior', center.centro_custo_pai || '—');
+    setText(details, 'status', center.status === 'ATIVO' ? 'Ativo' : 'Inativo');
+    setText(details, 'observacoes', center.observacoes || '—');
+    setText(
+      details,
+      'subdivisoes',
+      centers.filter((item) => item.centro_custo_pai_id === center.id)
+        .map((item) => item.nome).join(', ') || '—'
+    );
+    $('conteudoDetalheCentro').replaceChildren(details);
+    $('detalheCentro').showModal();
+  }
+
+  $('formCentro').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const id = $('centroId').value;
+    const body = {
+      nome: $('centroNome').value,
+      descricao: $('centroDescricao').value,
+      departamento: $('centroDepartamento').value,
+      responsavel: $('centroResponsavel').value,
+      centroCustoPaiId: $('centroPai').value,
+      observacoes: $('centroObservacoes').value
+    };
+
+    try {
+      await api(id ? `${endpoint}/${encodeURIComponent(id)}` : endpoint, {
+        method: id ? 'PUT' : 'POST',
+        body: JSON.stringify(body)
+      });
+      showMessage('Centro de custo salvo.');
+      clearForm();
+      await loadCenters();
+    } catch (error) {
+      showMessage(error.message, true);
+    }
+  });
+
+  $('btnCancelarCentro').addEventListener('click', clearForm);
+  $('btnBuscarCentro').addEventListener('click', loadCenters);
+  $('buscaCentro').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      loadCenters();
+    }
+  });
+  $('filtroStatusCentro').addEventListener('change', loadCenters);
+  $('fecharDetalheCentro').addEventListener('click', () => $('detalheCentro').close());
+
+  if (!token()) {
+    location.replace('/login.html');
+    return;
+  }
+  loadCenters();
 })();

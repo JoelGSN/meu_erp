@@ -1,10 +1,11 @@
 const CHAVE_SESSAO = 'api_banco_sessao_token';
 const estadoGruposCaixaConciliacao = [];
 function el(id){ return document.getElementById(id); }
-function escAttr(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+function clonarTemplate(id){ return el(id).content.cloneNode(true); }
+function definirTexto(raiz,campo,valor){ raiz.querySelector(`[data-field="${campo}"]`).textContent=valor??''; }
 function token(){ return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
 function limparSessao(){ try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (_) {} try { localStorage.removeItem(CHAVE_SESSAO); } catch (_) {} }
-function setStatus(msg, erro){ const n=el('statusConciliacao'); if(!n) return; n.textContent=msg||''; n.style.color=erro ? 'var(--bad)' : 'var(--muted)'; }
+function setStatus(msg, erro){ const n=el('statusConciliacao'); if(!n) return; n.textContent=msg||''; n.classList.toggle('erro',Boolean(erro)); }
 function fmtMoeda(v){ return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(v||0)); }
 function fmtData(iso){ if(!iso) return '-'; const d=new Date(iso); return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('pt-BR'); }
 
@@ -21,9 +22,15 @@ async function api(path, options={}){
   return data;
 }
 
-function gruposLabel(vinculos){
+function mostrarGrupos(raiz,vinculos){
   const nums = Array.from(new Set((vinculos||[]).map(v=>Number(v.grupo)).filter(Boolean))).sort((a,b)=>a-b);
-  return nums.map(n=>'<span class="tag-grupo">'+n+'</span>').join('');
+  if(!nums.length){ raiz.textContent='-'; return; }
+  const tags=nums.map(numero=>{
+    const tag=clonarTemplate('templateTagGrupo');
+    tag.querySelector('.tag-grupo').textContent=String(numero);
+    return tag;
+  });
+  raiz.replaceChildren(...tags);
 }
 
 function somarCheckboxesMarcados(selector){
@@ -61,63 +68,74 @@ function formatarRotuloGrupoCaixa(g){
   return String(g?.nome || '') + ' (' + tipoTxt + ')';
 }
 
-function opcoesSelectGrupoCaixa(idSelecionado){
-  const opts = ['<option value="">Selecionar grupo...</option>'];
+function preencherOpcoesGrupoCaixa(seletor,idSelecionado){
+  const opts = [clonarTemplate('templateOpcaoGrupo')];
+  const primeiraOpcao=opts[0].querySelector('option');
+  primeiraOpcao.value='';primeiraOpcao.textContent='Selecionar grupo...';
   estadoGruposCaixaConciliacao.forEach(g => {
-    const sel = String(idSelecionado || '') === String(g.id) ? ' selected' : '';
     const tipoTxt = String(g.tipo || '').toUpperCase() === 'DEBITO' ? 'Débito' : 'Crédito';
-    opts.push('<option value="' + escAttr(g.id) + '" data-texto="' + escAttr(formatarRotuloGrupoCaixa(g)) + '"' + sel + '>[' + tipoTxt + '] ' + escAttr(g.nome) + '</option>');
+    const opcao=clonarTemplate('templateOpcaoGrupo').querySelector('option');
+    opcao.value=g.id;opcao.dataset.texto=formatarRotuloGrupoCaixa(g);
+    opcao.textContent=`[${tipoTxt}] ${g.nome}`;
+    opts.push(opcao);
   });
-  return opts.join('');
+  seletor.replaceChildren(...opts);
+  seletor.value=String(idSelecionado||'');
+}
+
+function mostrarLinhaVazia(tbody,colunas,mensagem){
+  const linha=clonarTemplate('templateLinhaVaziaConciliacao');
+  const celula=linha.querySelector('td');celula.colSpan=colunas;celula.textContent=mensagem;
+  tbody.replaceChildren(linha);
 }
 
 function renderExtrato(lista){
   const tbody = el('tbodyExtrato');
   if(!tbody) return;
-  if(!lista.length){ tbody.innerHTML='<tr><td colspan="7" style="color:var(--muted)">Sem lançamentos.</td></tr>'; atualizarSomatoriosSelecionados(); return; }
-  tbody.innerHTML = lista.map(t=>{
+  if(!lista.length){ mostrarLinhaVazia(tbody,7,'Sem lançamentos.'); atualizarSomatoriosSelecionados(); return; }
+  const linhas = lista.map(t=>{
     const marcado = (t.conciliacoes||[]).length>0;
-    const desc = escAttr(t.descricao||'-');
+    const desc = t.descricao||'-';
     const bancoNome = String(t.bancoNome || t.conta || '').trim();
-    const banco = escAttr(bancoNome ? bancoNome : 'Sem banco');
+    const banco = bancoNome ? bancoNome : 'Sem banco';
     const valorNum = Number(t.valor || 0);
-    const idTrans = escAttr(t.id);
-    const grupoTexto = escAttr(t.grupoCaixaTexto || '');
-    return '<tr class="' + (marcado ? 'linha-conciliada' : '') + '" data-transacao-id="' + idTrans + '">' +
-      '<td><input type="checkbox" class="ck-extrato" value="' + idTrans + '" data-valor="' + String(Number.isFinite(valorNum) ? valorNum : 0) + '"></td>' +
-      '<td>' + (gruposLabel(t.conciliacoes) || '-') + '</td>' +
-      '<td style="font-size:11px">' + fmtData(t.data) + '</td>' +
-      '<td>' + banco + '</td>' +
-      '<td title="' + desc + '">' + desc + '</td>' +
-      '<td><div class="conc-grupo-caixa-wrap">' +
-        '<select class="sel-grupo-caixa" data-id="' + idTrans + '">' + opcoesSelectGrupoCaixa(t.grupoCaixaId) + '</select>' +
-        '<input type="text" class="inp-grupo-caixa" data-id="' + idTrans + '" data-grupo-id="' + escAttr(t.grupoCaixaId || '') + '" value="' + grupoTexto + '" placeholder="Grupo de caixa..." />' +
-      '</div></td>' +
-      '<td>' + fmtMoeda(t.valor) + '</td>' +
-    '</tr>';
-  }).join('');
+    const linha=clonarTemplate('templateLinhaExtrato');
+    const tr=linha.querySelector('tr');tr.dataset.transacaoId=t.id;
+    tr.classList.toggle('linha-conciliada',marcado);
+    const checkbox=tr.querySelector('.ck-extrato');checkbox.value=t.id;checkbox.dataset.valor=String(Number.isFinite(valorNum)?valorNum:0);
+    mostrarGrupos(tr.querySelector('[data-field="grupos"]'),t.conciliacoes);
+    definirTexto(tr,'data',fmtData(t.data));definirTexto(tr,'banco',banco);
+    definirTexto(tr,'descricao',desc);tr.querySelector('[data-field="descricao"]').title=desc;
+    const seletor=tr.querySelector('.sel-grupo-caixa');seletor.dataset.id=t.id;
+    preencherOpcoesGrupoCaixa(seletor,t.grupoCaixaId);
+    const input=tr.querySelector('.inp-grupo-caixa');input.dataset.id=t.id;
+    input.dataset.grupoId=t.grupoCaixaId||'';input.value=t.grupoCaixaTexto||'';
+    definirTexto(tr,'valor',fmtMoeda(t.valor));
+    return linha;
+  });
+  tbody.replaceChildren(...linhas);
   atualizarSomatoriosSelecionados();
 }
 
 function renderPix(lista){
   const tbody = el('tbodyPix');
   if(!tbody) return;
-  if(!lista.length){ tbody.innerHTML='<tr><td colspan="7" style="color:var(--muted)">Sem cobranças.</td></tr>'; atualizarSomatoriosSelecionados(); return; }
-  tbody.innerHTML = lista.map(c=>{
+  if(!lista.length){ mostrarLinhaVazia(tbody,7,'Sem cobranças.'); atualizarSomatoriosSelecionados(); return; }
+  const linhas=lista.map(c=>{
     const marcado = (c.conciliacoes||[]).length>0;
-    const desc = String(c.descricao||'-').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-    const cobrarDe = String(c.cobrarDe||'-').replace(/</g,'&lt;');
+    const desc = String(c.descricao||'-');
+    const cobrarDe = String(c.cobrarDe||'-');
     const valorNum = Number(c.valor || 0);
-    return '<tr class="' + (marcado ? 'linha-conciliada' : '') + '">' +
-      '<td><input type="checkbox" class="ck-pix" value="' + String(c.id) + '" data-valor="' + String(Number.isFinite(valorNum) ? valorNum : 0) + '"></td>' +
-      '<td>' + (gruposLabel(c.conciliacoes) || '-') + '</td>' +
-      '<td style="font-size:11px">' + fmtData(c.criadoEm) + '</td>' +
-      '<td>' + cobrarDe + '</td>' +
-      '<td title="' + desc + '">' + desc + '</td>' +
-      '<td>' + fmtMoeda(c.valor) + '</td>' +
-      '<td style="font-size:11px">' + String(c.status||'-') + '</td>' +
-    '</tr>';
-  }).join('');
+    const linha=clonarTemplate('templateLinhaPix');const tr=linha.querySelector('tr');
+    tr.classList.toggle('linha-conciliada',marcado);
+    const checkbox=tr.querySelector('.ck-pix');checkbox.value=c.id;checkbox.dataset.valor=String(Number.isFinite(valorNum)?valorNum:0);
+    mostrarGrupos(tr.querySelector('[data-field="grupos"]'),c.conciliacoes);
+    definirTexto(tr,'data',fmtData(c.criadoEm));definirTexto(tr,'cobrarDe',cobrarDe);
+    definirTexto(tr,'descricao',desc);tr.querySelector('[data-field="descricao"]').title=desc;
+    definirTexto(tr,'valor',fmtMoeda(c.valor));definirTexto(tr,'status',c.status||'-');
+    return linha;
+  });
+  tbody.replaceChildren(...linhas);
   atualizarSomatoriosSelecionados();
 }
 
@@ -132,21 +150,30 @@ async function carregarBancosConciliacao(){
     const r = await api('/api/cadastros/bancos');
     const bancos = Array.isArray(r.bancos) ? r.bancos : [];
     if (!bancos.length) {
-      sel.innerHTML = '<option value="">Nenhum banco cadastrado</option>';
+      const option=clonarTemplate('templateOpcaoBancoConciliacao');
+      const elemento=option.querySelector('option');elemento.value='';elemento.textContent='Nenhum banco cadastrado';
+      sel.replaceChildren(option);
       sel.disabled = true;
       setStatus('Nenhum banco cadastrado. Cadastre um banco para carregar o extrato da conciliação.', true);
       return;
     }
     const atual = sel.value;
     sel.disabled = false;
-    sel.innerHTML = '<option value="">Todos os bancos</option>' + bancos.map(b => {
+    const opcoes=[clonarTemplate('templateOpcaoBancoConciliacao')];
+    const primeira=opcoes[0].querySelector('option');primeira.value='';primeira.textContent='Todos os bancos';
+    bancos.forEach(b => {
       const nome = String(b.nomeBanco || 'Banco');
       const ispb = b.ispb ? ' (ISPB ' + b.ispb + ')' : '';
-      return '<option value="' + String(b.id) + '" data-item-id="' + String(b.itemId || '') + '">' + nome + ispb + '</option>';
-    }).join('');
+      const option=clonarTemplate('templateOpcaoBancoConciliacao').querySelector('option');
+      option.value=b.id;option.dataset.itemId=b.itemId||'';option.textContent=nome+ispb;
+      opcoes.push(option);
+    });
+    sel.replaceChildren(...opcoes);
     if (atual && bancos.some(b => b.id === atual)) sel.value = atual;
   } catch (e) {
-    sel.innerHTML = '<option value="">Erro ao carregar bancos</option>';
+    const option=clonarTemplate('templateOpcaoBancoConciliacao');
+    const elemento=option.querySelector('option');elemento.value='';elemento.textContent='Erro ao carregar bancos';
+    sel.replaceChildren(option);
     setStatus('Erro ao carregar bancos: ' + e.message, true);
   }
 }
@@ -207,10 +234,14 @@ async function carregar(){
   const sem = ((resumo && resumo.resumo && resumo.resumo.semCorrespondencia) || []).length;
   const pend = ((resumo && resumo.resumo && resumo.resumo.pendentes) || []).slice(0,5).map(p=> (p.cobrarDe||p.id) + ' (' + fmtMoeda(p.valor) + ')').join(', ');
   const painel = el('painelDivergencias');
-  if (painel) painel.innerHTML =
-    '<div><strong>Diferenças de valor por grupo:</strong> ' + (difs.length ? difs.map(d=>'Grupo ' + d.grupo + ': extrato ' + fmtMoeda(d.totalExtrato) + ' x pix ' + fmtMoeda(d.totalPix) + ' (dif ' + fmtMoeda(d.diferenca) + ')').join(' | ') : 'nenhuma') + '</div>' +
-    '<div style="margin-top:6px"><strong>Pix sem correspondência no extrato:</strong> ' + sem + '</div>' +
-    '<div style="margin-top:6px"><strong>Pendentes (amostra):</strong> ' + (pend || 'nenhum') + '</div>';
+  if (painel) {
+    const conteudo=clonarTemplate('templatePainelDivergencias');
+    const textoDiferencas=difs.length?difs.map(d=>'Grupo '+d.grupo+': extrato '+fmtMoeda(d.totalExtrato)+' x pix '+fmtMoeda(d.totalPix)+' (dif '+fmtMoeda(d.diferenca)+')').join(' | '):'nenhuma';
+    definirTexto(conteudo,'diferencas',textoDiferencas);
+    definirTexto(conteudo,'semCorrespondencia',sem);
+    definirTexto(conteudo,'pendentes',pend||'nenhum');
+    painel.replaceChildren(conteudo);
+  }
   setStatus('Conciliação atualizada.');
 }
 

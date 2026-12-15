@@ -84,10 +84,21 @@ function formatarDocumento(tipo) {
   campo.value = mascarar(campo.value, tipo);
 }
 
-function escapar(valor) {
-  return String(valor ?? '').replace(/[&<>"']/g, (caractere) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[caractere]);
+function clonarTemplate(id) {
+  return SELETOR(id).content.cloneNode(true);
+}
+
+function definirTexto(elemento, campo, valor) {
+  elemento.querySelector(`[data-field="${campo}"]`).textContent = valor ?? '';
+}
+
+function mostrarEstadoLista(corpo, mensagem, erro = false) {
+  const linha = clonarTemplate('templateEstadoFornecedor');
+  const celula = linha.querySelector('td');
+  celula.colSpan = 7;
+  celula.textContent = mensagem;
+  celula.classList.toggle('status-erro', erro);
+  corpo.replaceChildren(linha);
 }
 
 function renderizarFornecedores(lista) {
@@ -95,26 +106,27 @@ function renderizarFornecedores(lista) {
   const contador = SELETOR('contadorFornecedores');
   contador.textContent = `${lista.length} fornecedor${lista.length === 1 ? '' : 'es'}`;
   if (!lista.length) {
-    corpo.innerHTML = '<tr><td colspan="7" class="estado-vazio">Nenhum fornecedor encontrado.</td></tr>';
+    mostrarEstadoLista(corpo, 'Nenhum fornecedor encontrado.');
     return;
   }
-  corpo.innerHTML = lista.map((item) => {
+  const linhas = lista.map((item) => {
     const documento = item.tipoPessoa === 'F' ? mascarar(item.cpf, 'cpf') : mascarar(item.cnpj, 'cnpj');
     const nomeLegal = item.tipoPessoa === 'F' ? item.nomeCompleto : item.razaoSocial;
     const tipo = item.tipoPessoa === 'F' ? 'Pessoa Física' : 'Pessoa Jurídica';
-    return `<tr>
-      <td>${escapar(item.codigo)}</td>
-      <td><span class="tipo-fornecedor">${tipo}</span></td>
-      <td>${escapar(documento)}</td>
-      <td>${escapar(item.nomeSistema)}</td>
-      <td>${escapar(nomeLegal || '—')}</td>
-      <td>${escapar(item.situacaoCadastral || '—')}</td>
-      <td><div class="acoes-fornecedor">
-        <button type="button" class="sec btn-editar-fornecedor" data-id="${escapar(item.id)}">Editar</button>
-        <button type="button" class="sec btn-imprimir-fornecedor" data-id="${escapar(item.id)}" title="Imprimir ou exportar ficha em PDF" aria-label="Imprimir ficha de ${escapar(item.nomeSistema)}">PDF</button>
-      </div></td>
-    </tr>`;
-  }).join('');
+    const linha = clonarTemplate('templateFornecedor');
+    definirTexto(linha, 'codigo', item.codigo);
+    definirTexto(linha, 'tipo', tipo);
+    definirTexto(linha, 'documento', documento);
+    definirTexto(linha, 'nomeSistema', item.nomeSistema);
+    definirTexto(linha, 'nomeLegal', nomeLegal || '—');
+    definirTexto(linha, 'situacao', item.situacaoCadastral || '—');
+    linha.querySelector('.btn-editar-fornecedor').dataset.id = item.id;
+    const botaoImprimir = linha.querySelector('.btn-imprimir-fornecedor');
+    botaoImprimir.dataset.id = item.id;
+    botaoImprimir.setAttribute('aria-label', `Imprimir ficha de ${item.nomeSistema}`);
+    return linha;
+  });
+  corpo.replaceChildren(...linhas);
 }
 
 async function carregarFornecedores() {
@@ -129,7 +141,7 @@ async function carregarFornecedores() {
     if (chamada === buscaAtual) renderizarFornecedores(resultado.fornecedores || []);
   } catch (erro) {
     if (chamada === buscaAtual) {
-      SELETOR('tbodyFornecedores').innerHTML = `<tr><td colspan="7" class="estado-vazio">${escapar(erro.message)}</td></tr>`;
+      mostrarEstadoLista(SELETOR('tbodyFornecedores'), erro.message, true);
       SELETOR('contadorFornecedores').textContent = '';
     }
   }
@@ -300,19 +312,20 @@ function prepararFichaImpressao(item) {
     ['Atualizado em', dataLegivel(item.atualizadoEm)],
     ['Ficha emitida em', new Date().toLocaleString('pt-BR')],
   ];
-  SELETOR('fichaImpressao').innerHTML = `<article class="ficha-cartao">
-    <header class="ficha-cabecalho">
-      <div><span class="ficha-marca">CADASTRO DE FORNECEDORES</span><h1>Ficha cadastral</h1></div>
-      <span class="ficha-tipo">${pessoaFisica ? 'PESSOA FÍSICA' : 'PESSOA JURÍDICA'}</span>
-    </header>
-    <div class="ficha-identidade">
-      <span class="ficha-rotulo">NOME NO MEU SISTEMA</span>
-      <strong>${escapar(item.nomeSistema || '—')}</strong>
-      <span class="ficha-documento"><small>${tipoDocumento}</small>${escapar(documento || '—')}</span>
-    </div>
-    <div class="ficha-dados">${campos.map(([rotulo, valor]) => `<div class="ficha-campo"><span>${escapar(rotulo)}</span><strong>${escapar(valor || '—')}</strong></div>`).join('')}</div>
-    <footer>Documento interno para conferência e consulta. Não substitui comprovante oficial da Receita Federal nem documento de identidade.</footer>
-  </article>`;
+  const ficha = clonarTemplate('templateFichaFornecedor');
+  definirTexto(ficha, 'tipo', pessoaFisica ? 'PESSOA FÍSICA' : 'PESSOA JURÍDICA');
+  definirTexto(ficha, 'nomeSistema', item.nomeSistema || '—');
+  definirTexto(ficha, 'tipoDocumento', tipoDocumento);
+  definirTexto(ficha, 'documento', documento || '—');
+  const listaCampos = ficha.querySelector('[data-field="campos"]');
+  const itens = campos.map(([rotulo, valor]) => {
+    const campo = clonarTemplate('templateCampoFicha');
+    definirTexto(campo, 'rotulo', rotulo);
+    definirTexto(campo, 'valor', valor || '—');
+    return campo;
+  });
+  listaCampos.replaceChildren(...itens);
+  SELETOR('fichaImpressao').replaceChildren(ficha);
 }
 
 async function imprimirFornecedor(id, botao) {

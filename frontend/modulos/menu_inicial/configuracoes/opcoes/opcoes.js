@@ -10,6 +10,20 @@ const PERMISSOES_NOVAS = {
   'cadastros.categorias_produtos.acessar':'permCadastroCategorias',
   'cadastros.centros_custo.acessar':'permCadastroCentrosCusto',
   'cadastros.condicoes_pagamento.acessar':'permCadastroCondicoesPagamento',
+  'cadastros.depositos.acessar':'permCadastroDepositos',
+  'cadastros.motivos_estoque.acessar':'permCadastroMotivosEstoque',
+  'cadastros.parametros_estoque.acessar':'permCadastroParametrosEstoque',
+  'estoque.posicao.visualizar':'permEstoquePosicao',
+  'estoque.movimentacao.registrar':'permEstoqueMovimentar',
+  'estoque.movimentacao.consultar':'permEstoqueHistorico',
+  'estoque.entrada.registrar':'permEstoqueEntrada',
+  'estoque.saida.registrar':'permEstoqueSaida',
+  'estoque.ajuste.registrar':'permEstoqueAjuste',
+  'estoque.transferencia.registrar':'permEstoqueTransferencia',
+  'estoque.inventario.visualizar':'permEstoqueInventarioVisualizar',
+  'estoque.inventario.realizar':'permEstoqueInventarioRealizar',
+  'estoque.inventario.excluir':'permEstoqueInventarioExcluir',
+  'estoque.relatorios.visualizar':'permEstoqueRelatorios',
   'financeiro.contas_pagar.visualizar':'permPagarVisualizar',
   'financeiro.contas_pagar.criar':'permPagarCriar',
   'financeiro.contas_pagar.editar':'permPagarEditar',
@@ -24,7 +38,16 @@ function podeAdministrarUsuarios(){ return ['ADMIN','PROPRIETARIO'].includes(Str
 function ehProprietario(){ return String(usuarioAtual?.perfil || '') === 'PROPRIETARIO'; }
 function getSessaoToken(){ return sessionStorage.getItem(CHAVE_SESSAO) || ''; }
 function limparSessaoLocal(){ try { sessionStorage.removeItem(CHAVE_SESSAO); } catch(_){} try { localStorage.removeItem(CHAVE_SESSAO); } catch(_){} }
-function setStatus(id,msg,erro){ const n=el(id); if(!n) return; n.textContent=msg||''; n.style.color=erro ? 'var(--bad)' : 'var(--muted)'; }
+function setStatus(id,msg,erro){ const n=el(id); if(!n) return; n.textContent=msg||''; n.classList.toggle('erro',Boolean(erro)); }
+function clonarTemplate(id){ return el(id).content.cloneNode(true); }
+function preencherTexto(root,campo,valor){ root.querySelector(`[data-field="${campo}"]`).textContent=valor??''; }
+function mostrarLinhaVazia(tbody,colunas,mensagem,erro=false){
+  const linha=clonarTemplate('templateLinhaVaziaOpcoes');
+  const celula=linha.querySelector('td');
+  celula.colSpan=colunas;celula.textContent=mensagem;
+  if(erro)celula.classList.add('erro');
+  tbody.replaceChildren(linha);
+}
 
 async function api(path, options={}){
   const headers = { 'Content-Type':'application/json', ...(options.headers||{}) };
@@ -77,22 +100,32 @@ async function carregarUsuarios(){
   try {
     const r = await api('/api/opcoes/usuarios');
     const usuarios = Array.isArray(r.usuarios) ? r.usuarios : [];
-    if(!usuarios.length){ tbody.innerHTML='<tr><td colspan="5" style="color:var(--muted)">Nenhum usuário.</td></tr>'; return; }
-    tbody.innerHTML = usuarios.map(u=>{
+    if(!usuarios.length){ mostrarLinhaVazia(tbody,5,'Nenhum usuário.'); return; }
+    const linhas = usuarios.map(u=>{
       const permissoes = u.flags || {};
       const qtdCadastros=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('cadastros.')&&permissoes[k]).length+Number(!!permissoes.flag_opcoes);
-      const flags = `E:${permissoes.flag_extrato ? '1' : '0'} R:${permissoes.flag_recebimento ? '1' : '0'} K:${permissoes.flag_conciliacao ? '1' : '0'} V:${permissoes.flag_validacao_pix ? '1' : '0'} | Cadastros:${qtdCadastros}/8 | Compras:${Number(!!permissoes['compras.solicitacao.criar'])+Number(!!permissoes['compras.ordem.criar'])+Number(!!permissoes['compras.ordem.criar_sem_solicitacao'])}/3 | Pagar:${Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('financeiro.')&&permissoes[k]).length}/7`;
+      const qtdEstoque=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('estoque.')&&permissoes[k]).length;
+      const totalCad = Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('cadastros.')).length + 1;
+      const totalEst = Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('estoque.')).length;
+      const flags = `E:${permissoes.flag_extrato ? '1' : '0'} R:${permissoes.flag_recebimento ? '1' : '0'} K:${permissoes.flag_conciliacao ? '1' : '0'} V:${permissoes.flag_validacao_pix ? '1' : '0'} | Cadastros:${qtdCadastros}/${totalCad} | Compras:${Number(!!permissoes['compras.solicitacao.criar'])+Number(!!permissoes['compras.ordem.criar'])+Number(!!permissoes['compras.ordem.criar_sem_solicitacao'])}/3 | Estoque:${qtdEstoque}/${totalEst} | Pagar:${Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('financeiro.')&&permissoes[k]).length}/7`;
       const ativo = u.ativo ? 'Sim' : 'Não';
       const podeEditar = !(u.perfil === 'ADMIN' && !ehProprietario()) && !(u.perfil === 'PROPRIETARIO' && !ehProprietario());
       const podeAlterarStatus = podeAdministrarUsuarios() && u.perfil !== 'PROPRIETARIO' && u.id !== usuarioAtual?.id;
-      const editar = podeEditar ? `<button class="sec btn-editar-usuario" data-id="${u.id}" type="button" style="width:auto;margin:0;padding:4px 8px">Editar</button>` : '';
-      const status = podeAlterarStatus ? `<button class="sec btn-status-usuario" data-id="${u.id}" data-ativo="${u.ativo ? 0 : 1}" type="button" style="width:auto;margin:0;padding:4px 8px">${u.ativo ? 'Inativar' : 'Ativar'}</button>` : '';
-      return `<tr><td>${u.username}</td><td>${u.perfil}</td><td style="font-size:11px">${flags}</td><td>${ativo}</td><td>${editar} ${status}</td></tr>`;
-    }).join('');
+      const linha=clonarTemplate('templateUsuario');
+      preencherTexto(linha,'usuario',u.username);preencherTexto(linha,'perfil',u.perfil);
+      preencherTexto(linha,'flags',flags);preencherTexto(linha,'ativo',ativo);
+      const editar=linha.querySelector('[data-action="editar"]');
+      editar.dataset.id=u.id;editar.hidden=!podeEditar;
+      const status=linha.querySelector('[data-action="status"]');
+      status.dataset.id=u.id;status.dataset.ativo=u.ativo?'0':'1';
+      status.textContent=u.ativo?'Inativar':'Ativar';status.hidden=!podeAlterarStatus;
+      return linha;
+    });
+    tbody.replaceChildren(...linhas);
     tbody.querySelectorAll('.btn-editar-usuario').forEach(btn=>btn.addEventListener('click', ()=> preencherForm(usuarios.find(x=>x.id===btn.dataset.id))));
     tbody.querySelectorAll('.btn-status-usuario').forEach(btn=>btn.addEventListener('click', ()=> alterarStatusUsuario(btn.dataset.id, Number(btn.dataset.ativo))));
   } catch (e) {
-    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--bad)">Erro ao carregar usuários.</td></tr>';
+    mostrarLinhaVazia(tbody,5,'Erro ao carregar usuários.',true);
     setStatus('statusUsuario', e.message, true);
   }
 }
@@ -160,10 +193,17 @@ async function carregarAuditoria(){
   try {
     const r = await api('/api/opcoes/auditoria' + '?limite=100');
     const logs = Array.isArray(r.logs) ? r.logs : [];
-    if(!logs.length){ tbody.innerHTML='<tr><td colspan="4" style="color:var(--muted)">Sem registros.</td></tr>'; return; }
-    tbody.innerHTML = logs.map(l=>`<tr><td style="font-size:11px">${new Date(l.criado_em).toLocaleString('pt-BR')}</td><td>${l.username||'-'}</td><td>${l.acao}</td><td style="font-size:11px">${l.detalhe||''}</td></tr>`).join('');
+    if(!logs.length){ mostrarLinhaVazia(tbody,4,'Sem registros.'); return; }
+    const linhas=logs.map(log=>{
+      const linha=clonarTemplate('templateLogAuditoria');
+      preencherTexto(linha,'data',new Date(log.criado_em).toLocaleString('pt-BR'));
+      preencherTexto(linha,'usuario',log.username||'-');preencherTexto(linha,'acao',log.acao);
+      preencherTexto(linha,'detalhe',log.detalhe||'');
+      return linha;
+    });
+    tbody.replaceChildren(...linhas);
   } catch (e) {
-    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--bad)">Erro ao carregar auditoria.</td></tr>';
+    mostrarLinhaVazia(tbody,4,'Erro ao carregar auditoria.',true);
     setStatus('statusSessoes', e.message, true);
   }
 }

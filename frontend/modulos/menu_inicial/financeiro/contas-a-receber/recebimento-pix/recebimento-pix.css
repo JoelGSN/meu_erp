@@ -1,2 +1,17 @@
 @import url('/compartilhado/css/base.css');
-.recebimento-grid { display:grid; gap:16px; grid-template-columns:360px 1fr; }
+.grid { grid-template-columns:minmax(300px,360px) minmax(0,1fr); }
+.erro { color:var(--bad); }
+.aviso { color:var(--warn); }
+.painel-historico { margin-top:10px; }
+.painel-historico[hidden],#areaUltimoQrPix[hidden] { display:none; }
+.filtro-historico-selecionado { outline:2px solid var(--accent); }
+.qr-fundo { display:inline-block; padding:8px; border-radius:8px; background:var(--cor-branco); }
+.qr-imagem,.qr-canvas { display:block; width:220px; height:220px; object-fit:contain; }
+.uso-cadastro-qr { margin-top:6px; }
+.info-link-qr { display:grid; gap:6px; margin-top:8px; }
+.info-link-qr [hidden] { display:none; }
+.historico-id { font-size:11px; overflow-wrap:anywhere; }
+.texto-vazio { color:var(--muted); }
+.campo-copia-temporario { position:fixed; opacity:0; }
+.status.erro { color:var(--bad); }
+.status.aviso { color:var(--warn); }

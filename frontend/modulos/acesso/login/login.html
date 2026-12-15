@@ -13,7 +13,7 @@
       <h1>Acesso do proprietário</h1>
       <p class="sub">Entre para acessar o sistema. O primeiro cadastro cria o proprietário.</p>
 
-      <h3 style="margin:0 0 8px">Entrar</h3>
+      <h3 class="login-section-title">Entrar</h3>
       <label for="loginUsuario">Usuário</label>
       <input id="loginUsuario" type="text" autocomplete="username" placeholder="Usuário" />
       <label for="loginSenha">Senha</label>
@@ -21,11 +21,11 @@
       <button id="btnEntrar" type="button">Entrar</button>
       <div id="statusLogin" class="status"></div>
 
-      <div style="margin-top:14px">
+      <div class="login-signup">
         <button id="btnMostrarCadastro" class="sec" type="button">Criar usuário</button>
-        <div id="painelCadastro" style="display:none; margin-top:12px">
-          <h3 style="margin:0 0 8px">Criar conta (proprietário)</h3>
-          <p class="sub" style="margin:0 0 8px">Disponível somente se ainda não existir cadastro.</p>
+        <div id="painelCadastro" hidden>
+          <h3 class="login-section-title">Criar conta (proprietário)</h3>
+          <p class="sub login-description">Disponível somente se ainda não existir cadastro.</p>
           <label for="cadUsuario">Usuário</label>
           <input id="cadUsuario" type="text" autocomplete="username" placeholder="Usuário" />
           <label for="cadSenha">Senha (mín. 8 caracteres)</label>

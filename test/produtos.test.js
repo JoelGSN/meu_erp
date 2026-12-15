@@ -15,11 +15,13 @@ let run;
 let all;
 let closeDb;
 let produtos;
+let estoque;
+let auth;
 
 function uuid(){return crypto.randomUUID();}
 
-async function requisitar(caminho,{metodo='GET',corpo,autenticada=true}={}){
-  const headers={};if(corpo!==undefined)headers['Content-Type']='application/json';if(autenticada&&token)headers['x-session-token']=token;
+async function requisitar(caminho,{metodo='GET',corpo,autenticada=true,tokenSessao=token}={}){
+  const headers={};if(corpo!==undefined)headers['Content-Type']='application/json';if(autenticada&&tokenSessao)headers['x-session-token']=tokenSessao;
   const resposta=await fetchOriginal(`${baseUrl}${caminho}`,{method:metodo,headers,body:corpo===undefined?undefined:JSON.stringify(corpo)});
   return {resposta,dados:await resposta.json().catch(()=>({}))};
 }
@@ -27,6 +29,8 @@ async function requisitar(caminho,{metodo='GET',corpo,autenticada=true}={}){
 before(async()=>{
   const banco=await import('../src/core/db.js');({run,all,closeDb}=banco);
   produtos=await import('../src/cadastros/produtos.js');
+  estoque=await import('../src/estoque/estoque.js');
+  auth=await import('../src/auth/auth.js');
   const {default:app}=await import('../src/core/server.js');
   servidor=app.listen(0,'127.0.0.1');
   await new Promise((resolve,reject)=>{servidor.once('listening',resolve);servidor.once('error',reject);});
@@ -128,4 +132,42 @@ test('cadastro de produto e saldo inicial são revertidos juntos em caso de falh
   const encontrados=await all('SELECT id FROM produtos WHERE nome=?',['Cadastro deve reverter']);
   assert.equal(encontrados.length,0);
   await run('DROP TRIGGER falha_saldo_inicial_teste');
+});
+
+test('estoque: posição por depósito, transferência e controle independente de permissões',async()=>{
+  const pagina=await fetchOriginal(`${baseUrl}/estoque.html`);
+  assert.equal(pagina.status,200);
+  assert.match(await pagina.text(),/Posição do estoque/);
+  const menu=await fetchOriginal(`${baseUrl}/menu.html`);
+  assert.match(await menu.text(),/href="\/menu-estoque\.html"/);
+  const menuEstoque=await fetchOriginal(`${baseUrl}/menu-estoque.html`);
+  assert.match(await menuEstoque.text(),/href="\/estoque\.html"/);
+
+  const produto=await produtos.criarProduto({operacaoId:uuid(),nome:'Item para transferir',unidadeMedida:'UN',saldoInicial:'6'});
+  const origemAntes=await estoque.listarPosicaoEstoque({q:produto.nome,status:'TODOS',depositoId:'SEM_DEPOSITO'});
+  assert.equal(origemAntes.produtos[0].estoque,6);
+  const deposito=await estoque.criarDeposito({nome:'Depósito de teste'});
+  const transferir={produtoId:produto.id,depositoDestinoId:deposito.id,quantidade:'2',motivo:'Organização de estoque',operacaoId:uuid()};
+  const transferencia=await estoque.transferirEstoque(transferir,{id:'usuario-teste',username:'teste'});
+  assert.equal(transferencia.repetida,false);
+  assert.equal((await estoque.transferirEstoque(transferir,{id:'usuario-teste',username:'teste'})).repetida,true);
+  const saldoDestino=await estoque.listarPosicaoEstoque({q:produto.nome,status:'TODOS',depositoId:deposito.id});
+  const saldoOrigem=await estoque.listarPosicaoEstoque({q:produto.nome,status:'TODOS',depositoId:'SEM_DEPOSITO'});
+  const posicaoTotal=await estoque.listarPosicaoEstoque({q:produto.nome,status:'TODOS'});
+  assert.equal(saldoDestino.produtos[0].estoque,2);
+  assert.equal(saldoOrigem.produtos[0].estoque,4);
+  assert.equal(posicaoTotal.produtos[0].estoqueTotal,6);
+  assert.ok((await estoque.listarMovimentacoesEstoqueGeral()).movimentacoes.some((row)=>row.tipo==='TRANSFERENCIA'&&row.produto==='Item para transferir'));
+  await assert.rejects(estoque.criarDeposito({nome:' depósito de TESTE '}),e=>e.status===409);
+
+  const proprietario=await (async()=>{const rows=await all("SELECT id, username, perfil FROM usuarios WHERE perfil='PROPRIETARIO' LIMIT 1");return rows[0];})();
+  const username=`estoque-leitura-${Date.now()}`;
+  await auth.criarUsuario({username,senha:'TesteSeguro2026!',perfil:'OPERADOR','estoque.posicao.visualizar':1},proprietario);
+  const login=await requisitar('/api/auth/login',{metodo:'POST',autenticada:false,corpo:{username,senha:'TesteSeguro2026!'}});
+  const leitura=await requisitar('/api/estoque/posicao',{tokenSessao:login.dados.tokenSessao});
+  assert.equal(leitura.resposta.status,200);
+  const semRegistrar=await requisitar('/api/estoque/movimentacoes',{metodo:'POST',tokenSessao:login.dados.tokenSessao,corpo:{produtoId:produto.id,tipo:'ENTRADA',quantidade:'1',motivo:'Sem permissão',operacaoId:uuid()}});
+  assert.equal(semRegistrar.resposta.status,403);
+  const semHistorico=await requisitar('/api/estoque/movimentacoes',{tokenSessao:login.dados.tokenSessao});
+  assert.equal(semHistorico.resposta.status,403);
 });

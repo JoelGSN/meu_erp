@@ -15,8 +15,21 @@
           <h1>Cadastro de usu&aacute;rios e prefer&ecirc;ncias</h1>
           <p class="sub">Acesso restrito a ADMIN e PROPRIETARIO. Apenas o PROPRIETARIO pode criar contas ADMIN.</p>
         </div>
+        <template id="templateLinhaVaziaOpcoes"><tr><td class="muted"></td></tr></template>
+        <template id="templateUsuario"><tr>
+          <td data-field="usuario"></td><td data-field="perfil"></td><td class="flags-usuario" data-field="flags"></td>
+          <td data-field="ativo"></td><td><div class="acoes-usuario">
+            <button class="sec btn-editar-usuario" data-action="editar" type="button">Editar</button>
+            <button class="sec btn-status-usuario" data-action="status" type="button"></button>
+          </div></td>
+        </tr></template>
+        <template id="templateLogAuditoria"><tr>
+          <td class="data-auditoria" data-field="data"></td><td data-field="usuario"></td>
+          <td data-field="acao"></td><td class="detalhe-auditoria" data-field="detalhe"></td>
+        </tr></template>
       </div>
       <div class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
         <a class="link-botao sec btn-topo nav-contexto" href="/menu-cadastros.html">Cadastros</a>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
         <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
@@ -54,7 +67,24 @@
           <label><input type="checkbox" id="permCadastroCategorias" style="width:auto"> Cadastro de categorias de produtos</label>
           <label><input type="checkbox" id="permCadastroCentrosCusto" style="width:auto"> Cadastro de centros de custo</label>
           <label><input type="checkbox" id="permCadastroCondicoesPagamento" style="width:auto"> Cadastro de condições de pagamento</label>
+          <label><input type="checkbox" id="permCadastroDepositos" style="width:auto"> Cadastro de depósitos</label>
+          <label><input type="checkbox" id="permCadastroMotivosEstoque" style="width:auto"> Cadastro de motivos de movimentação</label>
+          <label><input type="checkbox" id="permCadastroParametrosEstoque" style="width:auto"> Cadastro de parâmetros de estoque</label>
           <label><input type="checkbox" id="flagOpcoes" style="width:auto"> Cadastro de usuários e preferências</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>PERMISSÕES DE ESTOQUE</legend>
+          <label><input type="checkbox" id="permEstoquePosicao" style="width:auto"> Visualizar posição do estoque</label>
+          <label><input type="checkbox" id="permEstoqueHistorico" style="width:auto"> Consultar histórico de movimentações</label>
+          <label><input type="checkbox" id="permEstoqueEntrada" style="width:auto"> Registrar entradas manuais</label>
+          <label><input type="checkbox" id="permEstoqueSaida" style="width:auto"> Registrar saídas manuais</label>
+          <label><input type="checkbox" id="permEstoqueAjuste" style="width:auto"> Realizar ajustes de estoque</label>
+          <label><input type="checkbox" id="permEstoqueTransferencia" style="width:auto"> Realizar transferências entre depósitos</label>
+          <label><input type="checkbox" id="permEstoqueInventarioVisualizar" style="width:auto"> Visualizar inventários</label>
+          <label><input type="checkbox" id="permEstoqueInventarioRealizar" style="width:auto"> Realizar inventários</label>
+          <label><input type="checkbox" id="permEstoqueInventarioExcluir" style="width:auto"> Excluir inventários</label>
+          <label><input type="checkbox" id="permEstoqueRelatorios" style="width:auto"> Visualizar e exportar relatórios de estoque</label>
+          <label><input type="checkbox" id="permEstoqueMovimentar" style="width:auto"> Acesso geral a movimentações (legado)</label>
         </fieldset>
         <fieldset class="permissoes-especiais">
           <legend>PERMISSÕES DE COMPRAS</legend>

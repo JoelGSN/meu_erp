@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { all, get, run, withTransaction } from '../core/db.js';
+export { registrarMovimentacaoEstoque, saldoNoLocal } from '../estoque/estoque.js';
 
 const UNIDADES = new Set(['UN', 'KG', 'G', 'LT', 'ML', 'MT', 'M2', 'M3', 'CX', 'PCT', 'FD', 'PAR', 'RL', 'SC']);
 const MAX_QUANTIDADE_MICROS = 1_000_000_000_000;
@@ -156,18 +157,32 @@ function normalizarOperacaoId(valor) {
   return id.toLowerCase();
 }
 
-async function inserirMovimentacao({ produtoId, tipo, quantidade, unidade, efeito, saldo, motivo, referencia, usuario, operacaoId, hash }) {
+async function saldoNoLocalInterno(produtoId, unidade, depositoId = null) {
+  const filtroMov = depositoId ? 'deposito_id = ?' : 'deposito_id IS NULL';
+  const filtroDestino = depositoId ? 'deposito_destino_id = ?' : 'deposito_destino_id IS NULL';
+  const filtroOrigem = depositoId ? 'deposito_origem_id = ?' : 'deposito_origem_id IS NULL';
+  const params = [produtoId, unidade, ...(depositoId ? [depositoId] : [])];
+  const mov = await get(`SELECT COALESCE(SUM(quantidade_micros * efeito), 0) AS saldo FROM movimentacoes_estoque WHERE produto_id = ? AND unidade_medida = ? AND ${filtroMov}`, params);
+  const entradas = await get(`SELECT COALESCE(SUM(quantidade_micros), 0) AS saldo FROM estoque_transferencias WHERE produto_id = ? AND unidade_medida = ? AND ${filtroDestino}`, params);
+  const saidas = await get(`SELECT COALESCE(SUM(quantidade_micros), 0) AS saldo FROM estoque_transferencias WHERE produto_id = ? AND unidade_medida = ? AND ${filtroOrigem}`, params);
+  const saldo = Number(mov?.saldo || 0) + Number(entradas?.saldo || 0) - Number(saidas?.saldo || 0);
+  if (!Number.isSafeInteger(saldo) || saldo < 0) throw erro('O saldo armazenado do produto está inconsistente. Verifique o histórico antes de movimentar.', 409);
+  return saldo;
+}
+
+async function inserirMovimentacao({ produtoId, tipo, quantidade, unidade, efeito, saldo, motivo, referencia, usuario, operacaoId, hash, depositoId = null }) {
   const id = crypto.randomUUID();
   const criadoEm = new Date().toISOString();
   await run(`INSERT INTO movimentacoes_estoque
     (id, produto_id, tipo, quantidade_micros, unidade_medida, efeito, saldo_resultante_micros,
-     motivo, referencia, usuario_id, usuario_nome, operacao_id, payload_hash, criado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+     motivo, referencia, usuario_id, usuario_nome, operacao_id, payload_hash, criado_em, deposito_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
     id, produtoId, tipo, quantidade, unidade, efeito, saldo, motivo, referencia || null,
     usuario?.id || null, usuario?.nomeExibicao || usuario?.username || null,
     operacaoId || crypto.randomUUID(), hash || calcularHash({ produtoId, tipo, quantidade, unidade, efeito, saldo, motivo, referencia }), criadoEm,
+    depositoId,
   ]);
-  return { id, produtoId, tipo, quantidade: decimal(quantidade), unidadeMedida: unidade, efeito, saldoResultante: decimal(saldo), motivo, referencia: referencia || null, usuario: usuario?.nomeExibicao || usuario?.username || null, criadoEm };
+  return { id, produtoId, tipo, quantidade: decimal(quantidade), unidadeMedida: unidade, efeito, saldoResultante: decimal(saldo), motivo, referencia: referencia || null, depositoId, usuario: usuario?.nomeExibicao || usuario?.username || null, criadoEm };
 }
 
 export async function listarCategoriasProdutos({ q = '', incluirInativas = true } = {}) {
@@ -353,49 +368,6 @@ export async function atualizarProduto(idProduto, payload = {}, usuario = null) 
   } catch (e) {
     traduzirErroUnicidade(e, 'Código de barras já utilizado por outro produto ativo.');
   }
-}
-
-export async function registrarMovimentacaoEstoque(idProduto, payload = {}, usuario = null) {
-  const id = String(idProduto || '').trim();
-  const tipo = String(payload.tipo || '').trim().toUpperCase();
-  if (!['ENTRADA', 'SAIDA', 'AJUSTE'].includes(tipo)) throw erro('Selecione Entrada, Saída ou Ajuste.');
-  const motivo = texto(payload.motivo, 500, 'o motivo da movimentação', true);
-  const referencia = texto(payload.referencia, 120, 'a referência');
-  const operacaoId = normalizarOperacaoId(payload.operacaoId);
-  const valorInformado = tipo === 'AJUSTE'
-    ? quantidadeMicros(payload.saldoDesejado, { campo: 'o saldo desejado', permitirZero: true })
-    : quantidadeMicros(payload.quantidade, { campo: 'a quantidade' });
-  const hash = calcularHash({ produtoId: id, tipo, valorInformado, motivo, referencia });
-
-  return withTransaction(async () => {
-    const existente = await get('SELECT * FROM movimentacoes_estoque WHERE operacao_id = ?', [operacaoId]);
-    if (existente) {
-      if (existente.payload_hash !== hash || existente.produto_id !== id) throw erro('Este identificador de operação já foi usado com outros dados.', 409);
-      const atual = await obterProdutoLinha(id);
-      if (!atual) throw erro('Produto não encontrado.', 404);
-      return { movimentacao: { id: existente.id, produtoId: id, tipo: existente.tipo, quantidade: decimal(existente.quantidade_micros), unidadeMedida: existente.unidade_medida, efeito: existente.efeito, saldoResultante: decimal(existente.saldo_resultante_micros), motivo: existente.motivo, referencia: existente.referencia, usuario: existente.usuario_nome, criadoEm: existente.criado_em }, produto: produtoPublico(atual), repetida: true };
-    }
-    const produto = await obterProdutoLinha(id);
-    if (!produto) throw erro('Produto não encontrado.', 404);
-    if (produto.status !== 'ATIVO') throw erro('Não é possível movimentar estoque de um produto inativo.', 409);
-    const saldoAtual = await saldoProduto(id, produto.unidadeMedida);
-    let quantidade = valorInformado;
-    let efeito = tipo === 'SAIDA' ? -1 : 1;
-    let saldoNovo;
-    if (tipo === 'AJUSTE') {
-      const diferenca = valorInformado - saldoAtual;
-      if (diferenca === 0) throw erro('O saldo desejado já é igual ao saldo atual; nenhum ajuste é necessário.');
-      quantidade = Math.abs(diferenca);
-      efeito = diferenca > 0 ? 1 : -1;
-      saldoNovo = valorInformado;
-    } else {
-      if (tipo === 'SAIDA' && quantidade > saldoAtual) throw erro('A saída não pode ser maior que o estoque disponível.');
-      saldoNovo = saldoAtual + efeito * quantidade;
-    }
-    if (!Number.isSafeInteger(saldoNovo) || saldoNovo < 0 || saldoNovo > MAX_QUANTIDADE_MICROS) throw erro('A movimentação excede o limite de estoque permitido.');
-    const movimentacao = await inserirMovimentacao({ produtoId: id, tipo, quantidade, unidade: produto.unidadeMedida, efeito, saldo: saldoNovo, motivo, referencia, usuario, operacaoId, hash });
-    return { movimentacao, produto: produtoPublico(await obterProdutoLinha(id)), repetida: false };
-  });
 }
 
 export async function listarMovimentacoesEstoque(idProduto, { dataInicial = '', dataFinal = '', tipo = 'TODOS', pagina = 1, limite = 50 } = {}) {

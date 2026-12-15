@@ -132,16 +132,24 @@ a.link-botao[href="/opcoes.html"]:hover {
   background: #b45309;
   color: #111827;
 }
+.topbar-acoes a.link-botao,
+.topbar-acoes a.link-botao.sec,
 .link-botao.nav-contexto,
 .link-botao.sec.nav-contexto,
-.link-botao.sec.btn-topo.nav-contexto {
+.link-botao.sec.btn-topo.nav-contexto,
+button.nav-contexto,
+button.sec.nav-contexto {
   background: #d97706;
   color: #111827;
   border-color: #f59e0b;
 }
+.topbar-acoes a.link-botao:hover,
+.topbar-acoes a.link-botao.sec:hover,
 .link-botao.nav-contexto:hover,
 .link-botao.sec.nav-contexto:hover,
-.link-botao.sec.btn-topo.nav-contexto:hover {
+.link-botao.sec.btn-topo.nav-contexto:hover,
+button.nav-contexto:hover,
+button.sec.nav-contexto:hover {
   background: #b45309;
   color: #111827;
 }
@@ -161,6 +169,7 @@ a.link-botao[href="/opcoes.html"]:hover {
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
 .status { margin-top: 12px; font-size: 13px; color: var(--cor-texto-secundario); white-space: pre-wrap; }
+.status.erro { color: var(--cor-erro); }
 
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 16px; }
 .card { background: var(--cor-fundo-controle); border: 1px solid var(--cor-borda); border-radius: 12px; padding: 14px; }

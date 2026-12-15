@@ -6,32 +6,6 @@
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>Conciliação</title>
   <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/conciliacao/conciliacao.css" />
-  <style>
-    .conc-grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:start; }
-    .conc-col { min-width:0; }
-    .conc-toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
-    .conc-toolbar input { max-width:140px; margin-top:0; }
-    .conc-toolbar button { width:auto; margin-top:0; }
-    .tag-grupo { display:inline-block; min-width:22px; padding:2px 6px; border-radius:999px; background:rgba(243,156,18,.18); color:var(--warn); font-size:11px; margin-right:4px; border:1px solid rgba(243,156,18,.35); }
-    .linha-conciliada { opacity:0.78; }
-    .painel-resumo { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap:10px; margin-top:10px; }
-    .kpi { border:1px solid var(--border); border-radius:10px; padding:10px; background:rgba(255,255,255,.02); }
-    .kpi .k { font-size:11px; color:var(--muted); }
-    .kpi .v { font-size:20px; font-weight:700; margin-top:4px; }
-    .conc-cabecalho-grid { display:grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap:16px; align-items:center; }
-    .conc-totais-selecao { display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:10px; }
-    .conc-total-card { border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:rgba(255,255,255,.03); min-width:0; }
-    .conc-total-card .k { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .conc-total-card .v { font-size:17px; font-weight:700; margin-top:4px; white-space:nowrap; }
-    .conc-total-card.conc-dif-ok { border-color:rgba(46,204,113,.45); background:rgba(46,204,113,.10); }
-    .conc-total-card.conc-dif-ok .v { color:#6ee7a0; }
-    .conc-total-card.conc-dif-alerta { border-color:rgba(231,76,60,.5); background:rgba(231,76,60,.12); }
-    .conc-total-card.conc-dif-alerta .v { color:#ff8a8a; }
-    .conc-grupo-caixa-wrap { display:flex; flex-direction:column; gap:4px; min-width:170px; }
-    .conc-grupo-caixa-wrap select, .conc-grupo-caixa-wrap input { margin-top:0; padding:4px 6px; font-size:12px; width:100%; }
-    @media (max-width: 1100px){ .conc-grid,.painel-resumo,.conc-cabecalho-grid { grid-template-columns:1fr; } }
-    @media (max-width: 640px){ .conc-totais-selecao { grid-template-columns:1fr; } }
-  </style>
 </head>
 <body>
   <div class="wrap">
@@ -138,6 +112,28 @@
       <div id="painelDivergencias" class="sub" style="margin-top:10px"></div>
     </div>
   </div>
+  <template id="templateTagGrupo"><span class="tag-grupo"></span></template>
+  <template id="templateOpcaoGrupo"><option></option></template>
+  <template id="templateOpcaoBancoConciliacao"><option></option></template>
+  <template id="templateLinhaVaziaConciliacao"><tr><td class="texto-vazio"></td></tr></template>
+  <template id="templateLinhaExtrato"><tr>
+    <td><input type="checkbox" class="ck-extrato" /></td>
+    <td data-field="grupos"></td><td class="data-conciliacao" data-field="data"></td>
+    <td data-field="banco"></td><td data-field="descricao"></td>
+    <td><div class="conc-grupo-caixa-wrap"><select class="sel-grupo-caixa"></select><input type="text" class="inp-grupo-caixa" placeholder="Grupo de caixa..." /></div></td>
+    <td data-field="valor"></td>
+  </tr></template>
+  <template id="templateLinhaPix"><tr>
+    <td><input type="checkbox" class="ck-pix" /></td>
+    <td data-field="grupos"></td><td class="data-conciliacao" data-field="data"></td>
+    <td data-field="cobrarDe"></td><td data-field="descricao"></td>
+    <td data-field="valor"></td><td class="status-pix" data-field="status"></td>
+  </tr></template>
+  <template id="templatePainelDivergencias"><div class="painel-divergencias">
+    <p><strong>Diferenças de valor por grupo:</strong> <span data-field="diferencas"></span></p>
+    <p><strong>Pix sem correspondência no extrato:</strong> <span data-field="semCorrespondencia"></span></p>
+    <p><strong>Pendentes (amostra):</strong> <span data-field="pendentes"></span></p>
+  </div></template>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>
   <script src="/modulos/menu_inicial/financeiro/contas-a-receber/conciliacao/conciliacao.js"></script>

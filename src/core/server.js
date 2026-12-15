@@ -91,12 +91,23 @@ import {
 import {
   listarFornecedores, obterFornecedor, criarFornecedor, atualizarFornecedor, consultarCnpj,
 } from '../cadastros/fornecedores.js';
+import {
+  listarDepositos, criarDeposito, atualizarDeposito, excluirDeposito, listarPosicaoEstoque, obterIndicadoresEstoque,
+  listarMovimentacoesEstoqueGeral, transferirEstoque,
+  listarMotivosMovimentacao, criarMotivoMovimentacao, atualizarMotivoMovimentacao,
+  listarParametrosEstoque, criarParametroEstoque, atualizarParametroEstoque, excluirParametroEstoque,
+} from '../estoque/estoque.js';
+import {
+  listarInventarios, obterInventario, listarProdutosAtivosParaContagem,
+  salvarInventarioTresContagens, excluirInventario, exportarInventarioCsv,
+} from '../estoque/inventario.js';
+import { gerarRelatorioEstoque, exportarRelatorioCsv } from '../estoque/relatorios.js';
 import { usuarioTemPermissaoEspecial } from '../auth/auth.js';
 import {
   listarCentrosCusto, criarCentroCusto, atualizarCentroCusto, atualizarStatusCentroCusto,
   listarCondicoesPagamento, criarCondicaoPagamento, atualizarCondicaoPagamento, atualizarStatusCondicaoPagamento,
   listarCategoriasDespesa, criarCategoriaDespesa,
-  buscarProdutosCompras, criarSolicitacaoCompra, obterSolicitacaoCompra, listarSolicitacoesCompra,
+  buscarProdutosCompras, listarProdutosReposicaoCompras, criarSolicitacaoCompra, obterSolicitacaoCompra, listarSolicitacoesCompra,
   listarFornecedoresCompras, criarOrdensCompra, obterOrdemCompra, listarOrdensCompra, cancelarOrdemCompra, registrarRecebimentoCompra, estornarRecebimentoCompra, listarHistoricoCompras,
 } from '../compras/compras.js';
 import {
@@ -235,6 +246,13 @@ const paginasHtml = {
   '/': 'modulos/acesso/login/login.html',
   '/login.html': 'modulos/acesso/login/login.html',
   '/menu.html': 'modulos/navegacao/menu/menu.html',
+  '/menu-estoque.html': 'modulos/navegacao/menu/menu-estoque.html',
+  '/estoque.html': 'modulos/menu_inicial/estoque/operacoes/estoque.html',
+  '/inventario.html': 'modulos/menu_inicial/estoque/inventario/inventario.html',
+  '/relatorios-estoque.html': 'modulos/menu_inicial/estoque/relatorios/relatorios-estoque.html',
+  '/cadastros-depositos.html': 'modulos/menu_inicial/cadastros/depositos/depositos.html',
+  '/cadastros-motivos-estoque.html': 'modulos/menu_inicial/cadastros/motivos-estoque/motivos-estoque.html',
+  '/cadastros-parametros-estoque.html': 'modulos/menu_inicial/cadastros/parametros-estoque/parametros-estoque.html',
   '/menu-financeiro.html': 'modulos/navegacao/menu/menu-financeiro.html',
   '/menu-contas-receber.html': 'modulos/navegacao/menu/menu-contas-receber.html',
   '/menu-cadastros.html': 'modulos/navegacao/menu/menu-cadastros.html',
@@ -354,6 +372,11 @@ app.use('/api', (req, res, next) => {
   const leituraFornecedoresCompartilhada = req.method === 'GET' && [
     'compras.ordem.criar','financeiro.contas_pagar.visualizar','financeiro.contas_pagar.criar'
   ].some((nome) => usuarioTemPermissaoEspecial(u, nome));
+  if (p.startsWith('/cadastros/produtos/') && /\/movimentacoes\/?$/.test(p)) {
+    const permissao = req.method === 'GET' ? 'estoque.movimentacao.consultar' : 'estoque.movimentacao.registrar';
+    if (!usuarioTemPermissaoEspecial(u, permissao)) return res.status(403).json({ ok: false, error: 'Acesso negado para esta operação.' });
+    return next();
+  }
   const ok =
     (p.startsWith('/pluggy') || p.startsWith('/contas') || p.startsWith('/transacoes')) ? !!f.flag_extrato :
     (p.startsWith('/pix/cobrancas/validacao') || p.includes('desfazer-inutilizacao') || p.includes('/inutilizar')) ? !!f.flag_validacao_pix :
@@ -707,6 +730,192 @@ app.put(BANCO_INTER_CONFIG.rotas.produtoItem, async (req, res, next) => {
   try { res.json({ ok: true, produto: await atualizarProduto(req.params.id, req.body || {}, req.usuarioAutenticado) }); } catch (e) { next(e); }
 });
 
+/* ===== Estoque ===== */
+app.get(BANCO_INTER_CONFIG.rotas.estoquePosicao, exigirAlgumaPermissaoEspecial([
+  'estoque.posicao.visualizar', 'estoque.movimentacao.registrar',
+  'estoque.entrada.registrar', 'estoque.saida.registrar', 'estoque.ajuste.registrar',
+  'estoque.transferencia.registrar', 'estoque.inventario.gerenciar', 'estoque.relatorios.visualizar',
+]), async (req, res, next) => {
+  try {
+    res.json({ ok: true, ...(await listarPosicaoEstoque({
+      q: req.query?.q, marca: req.query?.marca, modelo: req.query?.modelo,
+      depositoId: req.query?.depositoId, status: req.query?.status,
+      situacao: req.query?.situacao, saldoFiltro: req.query?.saldoFiltro,
+      pagina: req.query?.pagina, limite: req.query?.limite,
+    })) });
+  } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.estoqueIndicadores, exigirAlgumaPermissaoEspecial([
+  'estoque.posicao.visualizar', 'estoque.movimentacao.registrar', 'estoque.relatorios.visualizar',
+]), async (req, res, next) => {
+  try { res.json({ ok: true, indicadores: await obterIndicadoresEstoque() }); } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.estoqueDepositos, exigirAlgumaPermissaoEspecial([
+  'cadastros.depositos.acessar', 'cadastros.parametros_estoque.acessar',
+  'estoque.posicao.visualizar', 'estoque.movimentacao.registrar', 'estoque.movimentacao.consultar',
+  'estoque.entrada.registrar', 'estoque.saida.registrar', 'estoque.ajuste.registrar',
+  'estoque.transferencia.registrar', 'estoque.inventario.gerenciar', 'estoque.relatorios.visualizar',
+  'compras.ordem.criar',
+]), async (req, res, next) => {
+  try { res.json({ ok: true, depositos: await listarDepositos({ incluirInativos: req.query?.ativos !== '1', q: req.query?.q }) }); } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.estoqueDepositos, exigirPermissaoEspecial('cadastros.depositos.acessar'), async (req, res, next) => {
+  try { res.status(201).json({ ok: true, deposito: await criarDeposito(req.body || {}, req.usuarioAutenticado) }); } catch (e) { next(e); }
+});
+app.put(BANCO_INTER_CONFIG.rotas.estoqueDepositoItem, exigirPermissaoEspecial('cadastros.depositos.acessar'), async (req, res, next) => {
+  try { res.json({ ok: true, deposito: await atualizarDeposito(req.params.id, req.body || {}) }); } catch (e) { next(e); }
+});
+app.delete(BANCO_INTER_CONFIG.rotas.estoqueDepositoItem, exigirPermissaoEspecial('cadastros.depositos.acessar'), async (req, res, next) => {
+  try { res.json({ ok: true, ...(await excluirDeposito(req.params.id)) }); } catch (e) { next(e); }
+});
+
+app.get(BANCO_INTER_CONFIG.rotas.estoqueMotivos, exigirAlgumaPermissaoEspecial([
+  'cadastros.motivos_estoque.acessar', 'estoque.movimentacao.registrar', 'estoque.movimentacao.consultar',
+  'estoque.entrada.registrar', 'estoque.saida.registrar', 'estoque.ajuste.registrar', 'estoque.inventario.gerenciar',
+]), async (req, res, next) => {
+  try {
+    res.json({ ok: true, motivos: await listarMotivosMovimentacao({ tipo: req.query?.tipo, incluirInativos: req.query?.ativos !== '1', q: req.query?.q }) });
+  } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.estoqueMotivos, exigirPermissaoEspecial('cadastros.motivos_estoque.acessar'), async (req, res, next) => {
+  try { res.status(201).json({ ok: true, motivo: await criarMotivoMovimentacao(req.body || {}) }); } catch (e) { next(e); }
+});
+app.put(BANCO_INTER_CONFIG.rotas.estoqueMotivoItem, exigirPermissaoEspecial('cadastros.motivos_estoque.acessar'), async (req, res, next) => {
+  try { res.json({ ok: true, motivo: await atualizarMotivoMovimentacao(req.params.id, req.body || {}) }); } catch (e) { next(e); }
+});
+
+app.get(BANCO_INTER_CONFIG.rotas.estoqueParametros, exigirAlgumaPermissaoEspecial([
+  'cadastros.parametros_estoque.acessar', 'estoque.posicao.visualizar', 'estoque.relatorios.visualizar',
+]), async (req, res, next) => {
+  try {
+    res.json({ ok: true, parametros: await listarParametrosEstoque({ q: req.query?.q, depositoId: req.query?.depositoId, status: req.query?.status }) });
+  } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.estoqueParametros, exigirPermissaoEspecial('cadastros.parametros_estoque.acessar'), async (req, res, next) => {
+  try { res.status(201).json({ ok: true, parametro: await criarParametroEstoque(req.body || {}) }); } catch (e) { next(e); }
+});
+app.put(BANCO_INTER_CONFIG.rotas.estoqueParametroItem, exigirPermissaoEspecial('cadastros.parametros_estoque.acessar'), async (req, res, next) => {
+  try { res.json({ ok: true, parametro: await atualizarParametroEstoque(req.params.id, req.body || {}) }); } catch (e) { next(e); }
+});
+app.delete(BANCO_INTER_CONFIG.rotas.estoqueParametroItem, exigirPermissaoEspecial('cadastros.parametros_estoque.acessar'), async (req, res, next) => {
+  try { res.json({ ok: true, ...(await excluirParametroEstoque(req.params.id)) }); } catch (e) { next(e); }
+});
+
+app.get(BANCO_INTER_CONFIG.rotas.estoqueMovimentacoes, exigirPermissaoEspecial('estoque.movimentacao.consultar'), async (req, res, next) => {
+  try {
+    res.json({ ok: true, ...(await listarMovimentacoesEstoqueGeral({
+      pagina: req.query?.pagina, limite: req.query?.limite,
+      dataInicial: req.query?.dataInicial, dataFinal: req.query?.dataFinal,
+      produtoId: req.query?.produtoId, tipo: req.query?.tipo,
+      depositoId: req.query?.depositoId, usuarioId: req.query?.usuarioId,
+      motivo: req.query?.motivo, origem: req.query?.origem,
+    })) });
+  } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.estoqueMovimentacoes, exigirAlgumaPermissaoEspecial([
+  'estoque.movimentacao.registrar', 'estoque.entrada.registrar', 'estoque.saida.registrar', 'estoque.ajuste.registrar',
+]), async (req, res, next) => {
+  try {
+    const tipo = String(req.body?.tipo || '').trim().toUpperCase();
+    const mapaPerm = { ENTRADA: 'estoque.entrada.registrar', SAIDA: 'estoque.saida.registrar', AJUSTE: 'estoque.ajuste.registrar' };
+    const permEspecifica = mapaPerm[tipo];
+    if (permEspecifica && !usuarioTemPermissaoEspecial(req.usuarioAutenticado, permEspecifica) && !usuarioTemPermissaoEspecial(req.usuarioAutenticado, 'estoque.movimentacao.registrar')) {
+      return res.status(403).json({ ok: false, error: 'Acesso negado para este tipo de movimentação.' });
+    }
+    const resultado = await registrarMovimentacaoEstoque(req.body?.produtoId, req.body || {}, req.usuarioAutenticado);
+    if (!resultado.repetida) await registrarAuditoria({
+      usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username,
+      acao: 'ESTOQUE_MOVIMENTADO',
+      detalhe: `${resultado.movimentacao.tipo} produto=${req.body.produtoId} quantidade=${resultado.movimentacao.quantidade} ${resultado.movimentacao.unidadeMedida}`,
+      ip: ipDoReq(req),
+    });
+    res.json({ ok: true, ...resultado });
+  } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.estoqueTransferencias, exigirAlgumaPermissaoEspecial([
+  'estoque.transferencia.registrar', 'estoque.movimentacao.registrar',
+]), async (req, res, next) => {
+  try {
+    const resultado = await transferirEstoque(req.body || {}, req.usuarioAutenticado);
+    if (!resultado.repetida) await registrarAuditoria({
+      usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username,
+      acao: 'ESTOQUE_TRANSFERIDO', detalhe: `Transferência ${resultado.transferenciaId}`, ip: ipDoReq(req),
+    });
+    res.json({ ok: true, ...resultado });
+  } catch (e) { next(e); }
+});
+
+app.get(BANCO_INTER_CONFIG.rotas.estoqueInventarios, exigirAlgumaPermissaoEspecial(['estoque.inventario.visualizar', 'estoque.inventario.realizar', 'estoque.inventario.gerenciar']), async (req, res, next) => {
+  try {
+    res.json({ ok: true, inventarios: await listarInventarios({
+      dataInicial: req.query?.dataInicial, dataFinal: req.query?.dataFinal, usuario: req.query?.usuario,
+    }) });
+  } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.estoqueInventarioProdutos, exigirAlgumaPermissaoEspecial(['estoque.inventario.realizar', 'estoque.inventario.gerenciar']), async (_req, res, next) => {
+  try { res.json({ ok: true, produtos: await listarProdutosAtivosParaContagem() }); } catch (e) { next(e); }
+});
+app.post(BANCO_INTER_CONFIG.rotas.estoqueInventarios, exigirAlgumaPermissaoEspecial(['estoque.inventario.realizar', 'estoque.inventario.gerenciar']), async (req, res, next) => {
+  try {
+    const resultado = await salvarInventarioTresContagens(req.body || {}, req.usuarioAutenticado);
+    if (!resultado.repetido) {
+      await registrarAuditoria({
+        usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username,
+        acao: 'INVENTARIO_SALVO', detalhe: `Inventário ${resultado.inventario.codigo} (${resultado.inventario.dataInventario})`, ip: ipDoReq(req),
+      });
+    }
+    res.status(resultado.repetido ? 200 : 201).json({ ok: true, ...resultado });
+  } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.estoqueInventarioItem, exigirAlgumaPermissaoEspecial(['estoque.inventario.visualizar', 'estoque.inventario.realizar', 'estoque.inventario.gerenciar']), async (req, res, next) => {
+  try { res.json({ ok: true, inventario: await obterInventario(req.params.id) }); } catch (e) { next(e); }
+});
+app.delete(BANCO_INTER_CONFIG.rotas.estoqueInventarioItem, exigirAlgumaPermissaoEspecial(['estoque.inventario.excluir', 'estoque.inventario.gerenciar']), async (req, res, next) => {
+  try {
+    const resDel = await excluirInventario(req.params.id);
+    await registrarAuditoria({
+      usuarioId: req.usuarioAutenticado?.id, username: req.usuarioAutenticado?.username,
+      acao: 'INVENTARIO_EXCLUIDO',
+      detalhe: `Inventário ${resDel.codigo} (${resDel.dataInventario}, ${resDel.totalItens} item(ns)) excluído`,
+      ip: ipDoReq(req),
+    });
+    res.json({ ok: true, ...resDel });
+  } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.estoqueInventarioExportar, exigirAlgumaPermissaoEspecial(['estoque.inventario.visualizar', 'estoque.inventario.realizar', 'estoque.inventario.gerenciar']), async (req, res, next) => {
+  try {
+    const inv = await obterInventario(req.params.id);
+    const csv = exportarInventarioCsv(inv);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="inventario-${String(inv.codigo || 'resultado').toLowerCase()}.csv"`);
+    res.send(csv);
+  } catch (e) { next(e); }
+});
+
+app.get(BANCO_INTER_CONFIG.rotas.estoqueRelatorios, exigirPermissaoEspecial('estoque.relatorios.visualizar'), async (req, res, next) => {
+  try {
+    const relatorio = await gerarRelatorioEstoque({
+      tipo: req.query?.tipo, dataInicial: req.query?.dataInicial, dataFinal: req.query?.dataFinal,
+      depositoId: req.query?.depositoId, produtoId: req.query?.produtoId,
+      motivo: req.query?.motivo, status: req.query?.status,
+    });
+    res.json({ ok: true, relatorio });
+  } catch (e) { next(e); }
+});
+app.get(BANCO_INTER_CONFIG.rotas.estoqueRelatoriosExportar, exigirPermissaoEspecial('estoque.relatorios.visualizar'), async (req, res, next) => {
+  try {
+    const relatorio = await gerarRelatorioEstoque({
+      tipo: req.query?.tipo, dataInicial: req.query?.dataInicial, dataFinal: req.query?.dataFinal,
+      depositoId: req.query?.depositoId, produtoId: req.query?.produtoId,
+      motivo: req.query?.motivo, status: req.query?.status,
+    });
+    const csv = exportarRelatorioCsv(relatorio);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="relatorio-estoque-${String(relatorio.tipo || 'geral').toLowerCase()}.csv"`);
+    res.send(csv);
+  } catch (e) { next(e); }
+});
+
 /* ===== Fornecedores ===== */
 app.get(BANCO_INTER_CONFIG.rotas.fornecedores, async (req, res, next) => {
   try {
@@ -742,6 +951,7 @@ app.post('/api/cadastros/condicoes-pagamento', exigirPermissaoEspecial('cadastro
 app.put('/api/cadastros/condicoes-pagamento/:id', exigirPermissaoEspecial('cadastros.condicoes_pagamento.acessar'), async(req,res,next)=>{try{res.json({ok:true,condicao:await atualizarCondicaoPagamento(req.params.id,req.body||{})});}catch(e){next(e);}});
 app.patch('/api/cadastros/condicoes-pagamento/:id/status', exigirPermissaoEspecial('cadastros.condicoes_pagamento.acessar'), async(req,res,next)=>{try{res.json({ok:true,condicao:await atualizarStatusCondicaoPagamento(req.params.id,req.body?.status)});}catch(e){next(e);}});
 app.get(BANCO_INTER_CONFIG.rotas.comprasProdutos, exigirAlgumaPermissaoEspecial(['compras.solicitacao.criar','compras.ordem.criar']), async(req,res,next)=>{try{res.json({ok:true,produtos:await buscarProdutosCompras({q:req.query?.q,categoriaId:req.query?.categoriaId})});}catch(e){next(e);}});
+app.get('/api/compras/produtos-reposicao', exigirAlgumaPermissaoEspecial(['compras.solicitacao.criar','compras.ordem.criar']), async(_req,res,next)=>{try{res.json({ok:true,produtos:await listarProdutosReposicaoCompras()});}catch(e){next(e);}});
 app.get('/api/compras/fornecedores', exigirPermissaoEspecial('compras.ordem.criar'), async(req,res,next)=>{try{res.json({ok:true,fornecedores:await listarFornecedoresCompras({q:req.query?.q})});}catch(e){next(e);}});
 app.get('/api/compras/condicoes-pagamento', exigirPermissaoEspecial('compras.ordem.criar'), async(_req,res,next)=>{try{res.json({ok:true,condicoes:await listarCondicoesPagamento({status:'ATIVA'})});}catch(e){next(e);}});
 app.get(BANCO_INTER_CONFIG.rotas.comprasSolicitacoes, exigirAlgumaPermissaoEspecial(['compras.solicitacao.criar','compras.ordem.criar']), async(req,res,next)=>{try{res.json({ok:true,solicitacoes:await listarSolicitacoesCompra(req.query||{})});}catch(e){next(e);}});

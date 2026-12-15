@@ -21,6 +21,24 @@ const estado = {
 };
 
 function el(id) { return document.getElementById(id); }
+function clonarTemplate(id) { return el(id).content.cloneNode(true); }
+function definirTexto(raiz, campo, valor) {
+  raiz.querySelector(`[data-field="${campo}"]`).textContent = valor ?? '';
+}
+function mostrarMensagem(elemento, mensagem, erro = false) {
+  const conteudo = clonarTemplate('templateMensagemExtrato');
+  const status = conteudo.querySelector('.status');
+  status.textContent = mensagem;
+  status.classList.toggle('erro', erro);
+  elemento.replaceChildren(conteudo);
+}
+function mostrarLinhaVazia(elemento, colunas, mensagem) {
+  const linha = clonarTemplate('templateLinhaVaziaExtrato');
+  const celula = linha.querySelector('td');
+  celula.colSpan = colunas;
+  celula.textContent = mensagem;
+  elemento.replaceChildren(linha);
+}
 function formatarMoeda(v) { return formatadorMoedaBRL.format(Number(v || 0)); }
 function formatarDataBR(iso) {
   if (!iso) return '';
@@ -77,14 +95,14 @@ function setStatus(msg, erro) {
   const n = el('statusConsulta');
   if (!n) return;
   n.textContent = msg || '';
-  n.style.color = erro ? 'var(--bad)' : 'var(--muted)';
+  n.classList.toggle('erro', Boolean(erro));
 }
 
 function setStatusBancos(msg, erro) {
   const n = el('statusBancosCadastro');
   if (!n) return;
   n.textContent = msg || '';
-  n.style.color = erro ? 'var(--bad)' : 'var(--muted)';
+  n.classList.toggle('erro', Boolean(erro));
 }
 
 function obterBancoSelecionado() {
@@ -113,11 +131,16 @@ function ocultarSaldoEExtrato(mensagemContas, mensagemTabela) {
   estado.transacoesFiltradas = [];
   const msgContas = mensagemContas || 'Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".';
   const msgTabela = mensagemTabela || 'Extrato oculto. Confirme sua senha para consultar.';
-  el('contasBancoInter').innerHTML = `<div class="status">${msgContas}</div>`;
-  el('tabelaTransacoes').innerHTML = `<tr><td colspan="6" style="color:var(--muted)">${msgTabela}</td></tr>`;
+  mostrarMensagem(el('contasBancoInter'), msgContas);
+  mostrarLinhaVazia(el('tabelaTransacoes'), 6, msgTabela);
   el('contadorTransacoes').textContent = 'Exibindo 0 de 0 transacoes';
   const selConta = el('filtroConta');
-  if (selConta) selConta.innerHTML = '<option value="">Todas</option>';
+  if (selConta) {
+    const opcao = clonarTemplate('templateOpcaoConta');
+    const elemento = opcao.querySelector('option');
+    elemento.value = ''; elemento.textContent = 'Todas';
+    selConta.replaceChildren(opcao);
+  }
 }
 
 function renderizarSeletorBancos() {
@@ -125,7 +148,10 @@ function renderizarSeletorBancos() {
   if (!sel) return;
   const bancos = Array.isArray(estado.bancosCadastrados) ? estado.bancosCadastrados : [];
   if (bancos.length === 0) {
-    sel.innerHTML = '<option value="">Nenhum banco cadastrado</option>';
+    const opcao = clonarTemplate('templateOpcaoBanco');
+    const elemento = opcao.querySelector('option');
+    elemento.value = ''; elemento.textContent = 'Nenhum banco cadastrado';
+    sel.replaceChildren(opcao);
     sel.disabled = true;
     estado.bancoSelecionadoId = '';
     atualizarLogoBancoTopo(null);
@@ -138,11 +164,18 @@ function renderizarSeletorBancos() {
   }
 
   sel.disabled = false;
-  sel.innerHTML = '<option value="">Selecione um banco...</option>' + bancos.map(b => {
+  const opcoes = [clonarTemplate('templateOpcaoBanco')];
+  const primeiraOpcao = opcoes[0].querySelector('option');
+  primeiraOpcao.value = ''; primeiraOpcao.textContent = 'Selecione um banco...';
+  bancos.forEach(b => {
     const nome = b.nomeBanco || 'Banco';
     const ispb = b.ispb ? ` (ISPB ${b.ispb})` : '';
-    return `<option value="${b.id}">${nome}${ispb}</option>`;
-  }).join('');
+    const opcao = clonarTemplate('templateOpcaoBanco');
+    const elemento = opcao.querySelector('option');
+    elemento.value = b.id; elemento.textContent = `${nome}${ispb}`;
+    opcoes.push(opcao);
+  });
+  sel.replaceChildren(...opcoes);
 
   if (estado.bancoSelecionadoId && bancos.some(b => b.id === estado.bancoSelecionadoId)) {
     sel.value = estado.bancoSelecionadoId;
@@ -184,20 +217,40 @@ function renderizarContas(contas) {
   estado.contas = Array.isArray(contas) ? contas : [];
   const sel = el('filtroConta');
   const atual = sel.value;
-  sel.innerHTML = '<option value="">Todas</option>' + estado.contas.map(c => `<option value="${c.id}">${c.nome || c.id} (${c.tipo || ''})</option>`).join('');
+  const opcoes = [clonarTemplate('templateOpcaoConta')];
+  const primeiraOpcao = opcoes[0].querySelector('option');
+  primeiraOpcao.value = ''; primeiraOpcao.textContent = 'Todas';
+  estado.contas.forEach(conta => {
+    const opcao = clonarTemplate('templateOpcaoConta');
+    const elemento = opcao.querySelector('option');
+    elemento.value = conta.id; elemento.textContent = `${conta.nome || conta.id} (${conta.tipo || ''})`;
+    opcoes.push(opcao);
+  });
+  sel.replaceChildren(...opcoes);
   sel.value = atual;
 
   if (!estado.saldoVisivel) {
-    el('contasBancoInter').innerHTML = '<div class="status">Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".</div>';
+    mostrarMensagem(el('contasBancoInter'), 'Saldo oculto. Confirme sua senha e clique em "Consultar saldo e extrato".');
     return;
   }
 
-  el('contasBancoInter').innerHTML = estado.contas.map(c => {
-    const cls = Number(c.saldo) >= 0 ? 'pos' : 'neg';
-    const limD = c.limite_disponivel == null ? '-' : formatarMoeda(c.limite_disponivel);
-    const limT = c.limite_total == null ? '-' : formatarMoeda(c.limite_total);
-    return `<div class="card"><div class="name">${c.nome || 'Conta'}</div><div class="meta"><span class="pill">${c.tipo || ''}</span> ${c.subtipo || ''} ${c.numero ? '? '+c.numero : ''}</div><div class="bal ${cls}">${formatarMoeda(c.saldo)}</div><div class="meta">Limite disp.: ${limD} ? Total: ${limT}</div></div>`;
-  }).join('') || '<div class="status">Nenhuma conta encontrada para o banco selecionado.</div>';
+  if (!estado.contas.length) {
+    mostrarMensagem(el('contasBancoInter'), 'Nenhuma conta encontrada para o banco selecionado.');
+    return;
+  }
+  const cartoes = estado.contas.map(conta => {
+    const cartao = clonarTemplate('templateCartaoConta');
+    definirTexto(cartao, 'nome', conta.nome || 'Conta');
+    definirTexto(cartao, 'tipo', conta.tipo || '');
+    definirTexto(cartao, 'detalhe', `${conta.subtipo || ''} ${conta.numero ? '· ' + conta.numero : ''}`);
+    const saldo = cartao.querySelector('[data-field="saldo"]');
+    saldo.textContent = formatarMoeda(conta.saldo);
+    saldo.classList.add(Number(conta.saldo) >= 0 ? 'pos' : 'neg');
+    definirTexto(cartao, 'limiteDisponivel', conta.limite_disponivel == null ? '-' : formatarMoeda(conta.limite_disponivel));
+    definirTexto(cartao, 'limiteTotal', conta.limite_total == null ? '-' : formatarMoeda(conta.limite_total));
+    return cartao;
+  });
+  el('contasBancoInter').replaceChildren(...cartoes);
 }
 
 function nomeConta(id) {
@@ -208,10 +261,24 @@ function nomeConta(id) {
 function renderizarTransacoes(lista) {
   estado.transacoesFiltradas = Array.isArray(lista) ? lista : [];
   el('contadorTransacoes').textContent = `Exibindo ${estado.transacoesFiltradas.length} de ${estado.transacoesCarregadas.length} transacoes`;
-  el('tabelaTransacoes').innerHTML = estado.transacoesFiltradas.map(t => {
-    const cls = Number(t.valor) >= 0 ? 'pos' : 'neg';
-    return `<tr><td>${formatarDataBR(t.data)}</td><td>${nomeConta(t.account_id)}<div style="color:var(--muted);font-size:11px">${t.tipo_conta || ''}</div></td><td>${t.descricao || ''}</td><td>${t.categoria || ''}</td><td>${t.metodo_pagamento || ''}</td><td class="${cls}" style="font-weight:700;white-space:nowrap">${formatarMoeda(t.valor)}</td></tr>`;
-  }).join('') || '<tr><td colspan="6" style="color:var(--muted)">Nenhuma transacao encontrada para os filtros.</td></tr>';
+  if (!estado.transacoesFiltradas.length) {
+    mostrarLinhaVazia(el('tabelaTransacoes'), 6, 'Nenhuma transacao encontrada para os filtros.');
+    return;
+  }
+  const linhas = estado.transacoesFiltradas.map(transacao => {
+    const linha = clonarTemplate('templateTransacao');
+    definirTexto(linha, 'data', formatarDataBR(transacao.data));
+    definirTexto(linha, 'conta', nomeConta(transacao.account_id));
+    definirTexto(linha, 'tipoConta', transacao.tipo_conta || '');
+    definirTexto(linha, 'descricao', transacao.descricao || '');
+    definirTexto(linha, 'categoria', transacao.categoria || '');
+    definirTexto(linha, 'metodo', transacao.metodo_pagamento || '');
+    const valor = linha.querySelector('[data-field="valor"]');
+    valor.textContent = formatarMoeda(transacao.valor);
+    valor.classList.add(Number(transacao.valor) >= 0 ? 'pos' : 'neg');
+    return linha;
+  });
+  el('tabelaTransacoes').replaceChildren(...linhas);
 }
 
 function aplicarFiltrosLocais() {

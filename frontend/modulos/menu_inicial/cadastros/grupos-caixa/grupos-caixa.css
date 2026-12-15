@@ -6,6 +6,11 @@
   gap: 16px;
   align-items: start;
 }
+.grupo-title { margin:0 0 10px; }
+.grupo-actions { margin-top:12px; }
+.grupo-table { max-height:460px; }
+.acoes-grupo { display:flex; gap:6px; white-space:nowrap; }
+.acoes-grupo button { width:auto; margin:0; padding:6px 10px; }
 .tag-tipo-credito {
   display: inline-block;
   padding: 2px 8px;

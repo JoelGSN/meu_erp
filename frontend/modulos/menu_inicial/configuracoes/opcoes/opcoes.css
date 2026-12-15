@@ -1,4 +1,8 @@
 @import url('/compartilhado/css/base.css');
+
+.acoes-usuario { display:flex; gap:6px; white-space:nowrap; }
+.acoes-usuario button { width:auto; margin:0; padding:4px 8px; }
+.flags-usuario,.data-auditoria,.detalhe-auditoria { font-size:11px; }
 .permissoes-especiais { margin:14px 0; padding:10px 12px; border:1px solid var(--cor-borda); border-radius:10px; }
 .permissoes-especiais legend { padding:0 6px; color:var(--cor-destaque); font-weight:700; }
 .permissoes-especiais label { margin:6px 0; }

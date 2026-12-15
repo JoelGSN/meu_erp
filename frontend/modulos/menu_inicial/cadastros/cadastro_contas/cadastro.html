@@ -42,7 +42,7 @@
 
         <label for="pixChave">Chave Pix</label>
         <input id="pixChave" type="text" placeholder="nome@dominio.com" />
-        <div id="pixAjudaFormato" class="sub" style="margin:6px 0 0;font-size:12px">Formato E-mail: <code>nome@dominio.com</code> (sem espaços).</div>
+        <div id="pixAjudaFormato" class="sub ajuda-formato">Formato E-mail: nome@dominio.com (sem espaços).</div>
 
         <div class="row" style="margin-top:10px">
           <button id="btnSalvarChavePix" type="button">Salvar chave Pix</button>
@@ -109,7 +109,7 @@
         <label for="bancoLogo">Logo do banco (opcional)</label>
         <input id="bancoLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
         <div class="sub" style="margin:6px 0 0;font-size:12px">PNG, JPEG, WEBP ou SVG. Máx. 2 MB.</div>
-        <div id="bancoLogoPreviewWrap" class="logo-preview-wrap" style="display:none">
+        <div id="bancoLogoPreviewWrap" class="logo-preview-wrap" hidden>
           <img id="bancoLogoPreview" class="logo-preview-img" alt="Pré-visualização da logo" />
           <button id="btnRemoverLogoBanco" class="sec" type="button" style="width:auto;margin-top:8px;padding:6px 10px">Remover logo</button>
         </div>
@@ -132,6 +132,27 @@
     </div>
   </div>
 
+  <template id="templateChavePix"><tr>
+    <td data-field="apelido"></td><td data-field="tipo"></td>
+    <td class="chave-pix-mascarada" data-field="chave"></td>
+    <td><div class="acoes-tabela">
+      <button class="sec" data-action="editar" type="button">Editar</button>
+      <button class="sec" data-action="remover" type="button">Remover</button>
+    </div></td>
+  </tr></template>
+  <template id="templateBanco"><tr>
+    <td><div class="banco-identidade"><img class="banco-logo" data-field="logo" alt="" hidden /><span class="banco-logo-vazio" hidden>—</span>
+      <div><span data-field="nome"></span><div class="texto-secundario" data-field="instituicao"></div></div>
+    </div></td>
+    <td data-field="agenciaConta"></td>
+    <td><span data-field="titular"></span><div class="texto-secundario" data-field="documento"></div></td>
+    <td><span data-field="ispb"></span><div class="texto-secundario quebra-palavra" data-field="item"></div></td>
+    <td><div class="acoes-tabela">
+      <button class="sec" data-action="editar" type="button">Editar</button>
+      <button class="sec" data-action="remover" type="button">Remover</button>
+    </div></td>
+  </tr></template>
+  <template id="templateLinhaVaziaCadastro"><tr><td class="texto-vazio"></td></tr></template>
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/senhaModal.js"></script>
   <script src="/modulos/menu_inicial/cadastros/cadastro_contas/cadastro.js"></script>
