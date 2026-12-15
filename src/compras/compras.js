@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { all, get, run, withTransaction } from '../core/db.js';
 import { registrarMovimentacaoEstoque } from '../cadastros/produtos.js';
-import { cancelarContaPagar, criarContaPagarPorRecebimento, obterContaPagarPorRecebimento } from '../financeiro/contasPagar.js';
+import { cancelarContaPagar, obterContaPagarPorRecebimento } from '../financeiro/contasPagar.js';
 
 const ESCALA_QTD = 1_000_000;
 const erro = (mensagem, status = 400, codigo = '') => Object.assign(new Error(mensagem), { status, ...(codigo ? { codigo } : {}) });
@@ -166,18 +166,56 @@ export async function atualizarStatusCondicaoPagamento(idCondicao,status) {
 }
 
 export async function listarCategoriasDespesa({ incluirInativas = false } = {}) {
-  return all(`SELECT id,nome,status,criado_em,atualizado_em FROM categorias_despesa ${incluirInativas ? '' : "WHERE status='ATIVA'"} ORDER BY nome COLLATE NOCASE`);
+  return all(
+    `SELECT cd.id, cd.nome, cd.centro_custo_id, cc.nome AS centro_custo_nome, cd.status, cd.criado_em, cd.atualizado_em
+     FROM categorias_despesa cd
+     LEFT JOIN centros_custo cc ON cc.id = cd.centro_custo_id
+     ${incluirInativas ? '' : "WHERE cd.status='ATIVA'"}
+     ORDER BY cd.nome COLLATE NOCASE`
+  );
 }
 
 export async function criarCategoriaDespesa(payload, usuario) {
   const nome = texto(payload?.nome, 120); const normalizado = nomeNormalizado(nome);
   if (!nome) throw erro('Informe o nome da categoria financeira.');
+  const centroCustoId = texto(payload?.centroCustoId, 80) || null;
+  if (centroCustoId) {
+    const cc = await get("SELECT id, status FROM centros_custo WHERE id=?", [centroCustoId]);
+    if (!cc) throw erro('Centro de custo não encontrado.', 404);
+    if (cc.status !== 'ATIVO') throw erro('Selecione um centro de custo ativo.', 409);
+  }
+  const status = String(payload?.status || 'ATIVA').toUpperCase() === 'INATIVA' ? 'INATIVA' : 'ATIVA';
   const categoriaId = id(); const agora = iso();
   try {
-    await run(`INSERT INTO categorias_despesa (id,nome,nome_normalizado,status,criado_por,criado_em,atualizado_em) VALUES (?,?,?,'ATIVA',?,?,?)`,
-      [categoriaId,nome,normalizado,usuario?.id || null,agora,agora]);
+    await run(`INSERT INTO categorias_despesa (id,nome,nome_normalizado,centro_custo_id,status,criado_por,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?)`,
+      [categoriaId,nome,normalizado,centroCustoId,status,usuario?.id || null,agora,agora]);
   } catch (e) { if (String(e.code || '').includes('CONSTRAINT')) throw erro('Já existe uma categoria financeira com esse nome.',409); throw e; }
   return (await listarCategoriasDespesa({ incluirInativas:true })).find((c)=>c.id===categoriaId);
+}
+
+export async function atualizarCategoriaDespesa(idCategoria, payload) {
+  const atual = await get('SELECT * FROM categorias_despesa WHERE id=?', [texto(idCategoria, 80)]);
+  if (!atual) throw erro('Categoria de despesa não encontrada.', 404);
+  const nome = texto(payload?.nome ?? atual.nome, 120);
+  const normalizado = nomeNormalizado(nome);
+  if (!nome) throw erro('Informe o nome da categoria de despesa.');
+  const centroCustoId = payload?.centroCustoId !== undefined ? (texto(payload.centroCustoId, 80) || null) : atual.centro_custo_id;
+  if (centroCustoId) {
+    const cc = await get('SELECT id, status FROM centros_custo WHERE id=?', [centroCustoId]);
+    if (!cc) throw erro('Centro de custo não encontrado.', 404);
+    if (cc.status !== 'ATIVO') throw erro('Selecione um centro de custo ativo.', 409);
+  }
+  const status = payload?.status ? (String(payload.status).toUpperCase() === 'INATIVA' ? 'INATIVA' : 'ATIVA') : atual.status;
+  try {
+    await run(
+      'UPDATE categorias_despesa SET nome=?, nome_normalizado=?, centro_custo_id=?, status=?, atualizado_em=? WHERE id=?',
+      [nome, normalizado, centroCustoId, status, iso(), atual.id]
+    );
+  } catch (e) {
+    if (String(e.code || '').includes('CONSTRAINT')) throw erro('Já existe uma categoria de despesa com esse nome.', 409);
+    throw e;
+  }
+  return (await listarCategoriasDespesa({ incluirInativas: true })).find((c) => c.id === atual.id);
 }
 
 async function obterProdutosAtivos(ids) {
@@ -475,15 +513,13 @@ export async function cancelarOrdemCompra(idOrdem,payload,usuario) {
 export async function registrarRecebimentoCompra(idOrdem,payload,usuario) {
   const op=texto(payload?.operacaoId,120);const itens=Array.isArray(payload?.itens)?payload.itens:[];
   if(!op||!itens.length)throw erro('Informe identificador da operação e ao menos um item recebido.');
-  const dataEmissaoNF=texto(payload?.dataEmissaoNF,10);
-  if(!dataValida(dataEmissaoNF))throw erro('Informe uma data válida de emissão da Nota Fiscal.');
+  const dataEmissaoNF=texto(payload?.dataEmissaoNF,10)||null;
+  if(dataEmissaoNF&&!dataValida(dataEmissaoNF))throw erro('Informe uma data válida de emissão da Nota Fiscal.');
   return withTransaction(async()=>{
     const repetido=await get('SELECT id FROM recebimentos_compra WHERE operacao_id=?',[op]);
-    if(repetido)return {repetido:true,recebimentoId:repetido.id,ordem:await obterOrdemCompra(idOrdem),contaPagar:await obterContaPagarPorRecebimento(repetido.id)};
+    if(repetido)return {repetido:true,recebimentoId:repetido.id,ordem:await obterOrdemCompra(idOrdem),contaPagar:await obterContaPagarPorRecebimento(repetido.id),contaPagarCriada:false};
     const ordem=await get("SELECT * FROM ordens_compra WHERE id=? AND status IN ('CONFIRMADA','PARCIALMENTE_RECEBIDA')",[idOrdem]);
     if(!ordem)throw erro('Ordem não está disponível para recebimento.',409);
-    const linhasAntes=await all('SELECT quantidade_micros,quantidade_recebida_micros,total_centavos FROM ordens_compra_itens WHERE ordem_id=?',[idOrdem]);
-    const valorBaseAntes=valorRecebidoItens(linhasAntes);
     const depositoId=texto(payload?.depositoId,80)||null;
     if(depositoId){
       const dep=await get("SELECT id FROM depositos WHERE id=? AND status='ATIVO'",[depositoId]);
@@ -503,15 +539,8 @@ export async function registrarRecebimentoCompra(idOrdem,payload,usuario) {
     }
     const pendente=await get('SELECT COUNT(*) AS qtd FROM ordens_compra_itens WHERE ordem_id=? AND quantidade_recebida_micros<quantidade_micros',[idOrdem]);
     await run('UPDATE ordens_compra SET status=? WHERE id=?',[Number(pendente.qtd)?'PARCIALMENTE_RECEBIDA':'RECEBIDA',idOrdem]);
-    const linhasDepois=await all('SELECT quantidade_micros,quantidade_recebida_micros,total_centavos FROM ordens_compra_itens WHERE ordem_id=?',[idOrdem]);
-    const valorBaseDepois=valorRecebidoItens(linhasDepois);
-    const despesasGeral=Number(ordem.frete_centavos||0)+Number(ordem.outras_despesas_centavos||0);
-    const despesasAntes=Number(ordem.subtotal_centavos)>0?proporcionalCentavos(despesasGeral,valorBaseAntes,Number(ordem.subtotal_centavos)):0;
-    const despesasDepois=Number(ordem.subtotal_centavos)>0?proporcionalCentavos(despesasGeral,valorBaseDepois,Number(ordem.subtotal_centavos)):(Number(pendente.qtd)===0?despesasGeral:0);
-    const valorRecebimento=(valorBaseDepois-valorBaseAntes)+(despesasDepois-despesasAntes);
-    const contaPagarResultado=await criarContaPagarPorRecebimento({ordemId:idOrdem,recebimentoId,valorCentavos:valorRecebimento,documentoNumero:payload.documentoNumero,dataEmissaoNF,recebidoEm:agora},usuario);
     await registrarHistorico('ORDEM',idOrdem,'RECEBIMENTO_REGISTRADO',{recebimentoId,documento:payload.documentoNumero||null,dataEmissaoNF,itens:itens.length,status:Number(pendente.qtd)?'PARCIALMENTE_RECEBIDA':'RECEBIDA'},usuario,'compras.ordem.criar');
-    return {repetido:false,recebimentoId,ordem:await obterOrdemCompra(idOrdem),contaPagar:contaPagarResultado.conta,contaPagarCriada:contaPagarResultado.criada};
+    return {repetido:false,recebimentoId,ordem:await obterOrdemCompra(idOrdem),contaPagar:null,contaPagarCriada:false};
   });
 }
 
@@ -529,14 +558,20 @@ export async function estornarRecebimentoCompra(idOrdem,idRecebimento,payload,us
       await registrarMovimentacaoEstoque(linha.produto_id,{tipo:'SAIDA',quantidade:formatarQuantidade(linha.quantidade_micros),depositoId:recebido.deposito_id||null,origem:'ESTORNO_COMPRA',motivo:`Estorno de recebimento da Ordem ${String(ordemCodigo.codigo).padStart(6,'0')}: ${justificativa}`,referencia:recebido.documento_numero||`OC${String(ordemCodigo.codigo).padStart(6,'0')}`,operacaoId:id()},usuario);
       await run('UPDATE ordens_compra_itens SET quantidade_recebida_micros=quantidade_recebida_micros-? WHERE id=? AND quantidade_recebida_micros>=?',[linha.quantidade_micros,linha.ordem_item_id,linha.quantidade_micros]);
     }
-    const conta=await get('SELECT id,status FROM contas_pagar WHERE recebimento_id=?',[idRecebimento]);
-    if(conta&&conta.status!=='CANCELADO')await cancelarContaPagar(conta.id,`Estorno do recebimento da Ordem de Compra. ${justificativa}`,usuario);
+    const contaVinculada=await get(`SELECT c.id,c.status FROM contas_pagar c
+      LEFT JOIN contas_pagar_recebimentos cr ON cr.conta_id=c.id
+      WHERE (c.recebimento_id=? OR cr.recebimento_id=?) AND c.status<>'CANCELADO' LIMIT 1`,[idRecebimento,idRecebimento]);
+    if(contaVinculada){
+      const qtdRec=await get('SELECT COUNT(*) AS qtd FROM contas_pagar_recebimentos WHERE conta_id=?',[contaVinculada.id]);
+      if(Number(qtdRec?.qtd||0)>1)throw erro('Este recebimento compõe uma Nota Fiscal com múltiplos recebimentos. Cancele o título no Contas a Pagar antes de estornar.',409);
+      await cancelarContaPagar(contaVinculada.id,`Estorno do recebimento da Ordem de Compra. ${justificativa}`,usuario);
+    }
     const agora=iso();await run('UPDATE recebimentos_compra SET estornado_em=?,estornado_por=?,estornado_por_nome=?,estorno_justificativa=? WHERE id=?',[agora,usuario.id,usuario.nomeExibicao||usuario.username,justificativa,idRecebimento]);
     const pendente=await get('SELECT COUNT(*) AS qtd FROM ordens_compra_itens WHERE ordem_id=? AND quantidade_recebida_micros<quantidade_micros',[idOrdem]);
     const total=await get('SELECT COALESCE(SUM(quantidade_recebida_micros),0) AS qtd FROM ordens_compra_itens WHERE ordem_id=?',[idOrdem]);
     const status=Number(total.qtd)===0?'CONFIRMADA':Number(pendente.qtd)?'PARCIALMENTE_RECEBIDA':'RECEBIDA';
     await run('UPDATE ordens_compra SET status=? WHERE id=?',[status,idOrdem]);
-    await registrarHistorico('ORDEM',idOrdem,'RECEBIMENTO_ESTORNADO',{recebimentoId:idRecebimento,justificativa,estoqueRevertido:true,contaPagarCancelada:!!conta},usuario,'compras.ordem.criar');
+    await registrarHistorico('ORDEM',idOrdem,'RECEBIMENTO_ESTORNADO',{recebimentoId:idRecebimento,justificativa,estoqueRevertido:true,contaPagarCancelada:!!contaVinculada},usuario,'compras.ordem.criar');
     return {repetido:false,ordem:await obterOrdemCompra(idOrdem)};
   });
 }

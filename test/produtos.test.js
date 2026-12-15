@@ -139,7 +139,7 @@ test('estoque: posição por depósito, transferência e controle independente d
   assert.equal(pagina.status,200);
   assert.match(await pagina.text(),/Posição do estoque/);
   const menu=await fetchOriginal(`${baseUrl}/menu.html`);
-  assert.match(await menu.text(),/href="\/menu-estoque\.html"/);
+  assert.match(await menu.text(),/href="\/estoque\.html"/);
   const menuEstoque=await fetchOriginal(`${baseUrl}/menu-estoque.html`);
   assert.match(await menuEstoque.text(),/href="\/estoque\.html"/);
 

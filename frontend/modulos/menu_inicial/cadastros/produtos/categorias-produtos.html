@@ -27,6 +27,7 @@
           <input id="categoriaId" type="hidden" />
           <label for="categoriaCodigo">Código</label><input id="categoriaCodigo" value="Gerado automaticamente ao salvar" readonly />
           <label for="categoriaNome">Nome *</label><input id="categoriaNome" maxlength="120" required />
+          <label for="categoriaCentroCusto">Centro de custo padrão *</label><select id="categoriaCentroCusto" required><option value="">Selecione o centro de custo...</option></select>
           <label for="categoriaDescricao">Descrição</label><textarea id="categoriaDescricao" rows="3" maxlength="500"></textarea>
           <label for="categoriaStatus">Status</label><select id="categoriaStatus"><option value="ATIVA">Ativa</option><option value="INATIVA">Inativa</option></select>
           <div class="acoes-form"><button id="btnSalvarCategoria" type="submit">Salvar categoria</button><button id="btnCancelarCategoria" class="sec" type="button" hidden>Cancelar edição</button></div>
@@ -42,14 +43,14 @@
           <button id="btnLimparBuscaCategoria" class="sec" type="button">Limpar</button>
         </div>
         <div class="table-wrap">
-          <table style="min-width:620px"><thead><tr><th>Código</th><th>Nome</th><th>Descrição</th><th>Status</th><th>Ações</th></tr></thead><tbody id="tbodyCategorias"><tr><td colspan="5" class="muted">Carregando categorias...</td></tr></tbody></table>
+          <table style="min-width:620px"><thead><tr><th>Código</th><th>Nome</th><th>Centro de custo</th><th>Descrição</th><th>Status</th><th>Ações</th></tr></thead><tbody id="tbodyCategorias"><tr><td colspan="6" class="muted">Carregando categorias...</td></tr></tbody></table>
         </div>
       </section>
     </main>
   </div>
-  <template id="templateLinhaVaziaCategoria"><tr><td class="muted" colspan="5"></td></tr></template>
+  <template id="templateLinhaVaziaCategoria"><tr><td class="muted" colspan="6"></td></tr></template>
   <template id="templateCategoria"><tr>
-    <td data-field="codigo"></td><td data-field="nome"></td><td data-field="descricao"></td>
+    <td data-field="codigo"></td><td data-field="nome"></td><td data-field="centroCusto"></td><td data-field="descricao"></td>
     <td><span class="tag-status" data-field="status"></span></td>
     <td><div class="acoes-categoria"><button class="sec" data-action="editar" type="button">Editar</button></div></td>
   </tr></template>

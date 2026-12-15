@@ -190,29 +190,63 @@ export async function listarCategoriasProdutos({ q = '', incluirInativas = true 
   const params = [];
   const busca = String(q || '').trim();
   if (busca) {
-    filtros.push('(nome LIKE ? OR descricao LIKE ? OR printf(\'CAT%06d\', codigo) LIKE ?)');
+    filtros.push('(cp.nome LIKE ? OR cp.descricao LIKE ? OR printf(\'CAT%06d\', cp.codigo) LIKE ?)');
     params.push(`%${busca}%`, `%${busca}%`, `%${busca.toUpperCase()}%`);
   }
-  if (!incluirInativas) filtros.push("status = 'ATIVA'");
+  if (!incluirInativas) filtros.push("cp.status = 'ATIVA'");
   const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
-  const rows = await all(`SELECT id, codigo, printf('CAT%06d', codigo) AS codigoExibicao,
-    nome, descricao, status, criado_em AS criadoEm, atualizado_em AS atualizadoEm
-    FROM categorias_produtos ${where} ORDER BY nome COLLATE NOCASE ASC`, params);
-  return rows.map((r) => ({ id: r.id, codigo: r.codigoExibicao, codigoNumero: r.codigo, nome: r.nome, descricao: r.descricao, status: r.status, criadoEm: r.criadoEm, atualizadoEm: r.atualizadoEm }));
+  const rows = await all(`SELECT cp.id, cp.codigo, printf('CAT%06d', cp.codigo) AS codigoExibicao,
+    cp.nome, cp.descricao, cp.centro_custo_id AS centroCustoId, cc.nome AS centroCustoNome,
+    cp.status, cp.criado_em AS criadoEm, cp.atualizado_em AS atualizadoEm
+    FROM categorias_produtos cp
+    LEFT JOIN centros_custo cc ON cc.id = cp.centro_custo_id
+    ${where} ORDER BY cp.nome COLLATE NOCASE ASC`, params);
+  return rows.map((r) => ({
+    id: r.id,
+    codigo: r.codigoExibicao,
+    codigoNumero: r.codigo,
+    nome: r.nome,
+    descricao: r.descricao,
+    centroCustoId: r.centroCustoId || null,
+    centroCustoNome: r.centroCustoNome || null,
+    status: r.status,
+    criadoEm: r.criadoEm,
+    atualizadoEm: r.atualizadoEm,
+  }));
+}
+
+async function validarCentroCustoCategoria(centroCustoId) {
+  const cid = String(centroCustoId || '').trim() || null;
+  if (!cid) return null;
+  const cc = await get("SELECT id, nome, status FROM centros_custo WHERE id = ? LIMIT 1", [cid]);
+  if (!cc) throw erro('Centro de custo não encontrado.', 404);
+  if (cc.status !== 'ATIVO') throw erro('Selecione um centro de custo ativo.', 409);
+  return cc;
 }
 
 export async function criarCategoriaProduto(payload = {}) {
   const { nome, normalizado } = nomeCategoria(payload.nome);
   const descricao = texto(payload.descricao, 500, 'a descrição');
   const status = normalizarStatusCategoria(payload.status);
+  const cc = await validarCentroCustoCategoria(payload.centroCustoId);
   const id = crypto.randomUUID();
   const agora = new Date().toISOString();
   try {
     return await withTransaction(async () => {
       const sequencia = await run('INSERT INTO categorias_produtos_codigos (reservado_em) VALUES (?)', [agora]);
-      await run(`INSERT INTO categorias_produtos (id, codigo, nome, nome_normalizado, descricao, status, criado_em, atualizado_em)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, sequencia.lastID, nome, normalizado, descricao, status, agora, agora]);
-      return { id, codigo: formatarCodigo('CAT', sequencia.lastID), nome, descricao, status, criadoEm: agora, atualizadoEm: agora };
+      await run(`INSERT INTO categorias_produtos (id, codigo, nome, nome_normalizado, descricao, centro_custo_id, status, criado_em, atualizado_em)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, sequencia.lastID, nome, normalizado, descricao, cc?.id || null, status, agora, agora]);
+      return {
+        id,
+        codigo: formatarCodigo('CAT', sequencia.lastID),
+        nome,
+        descricao,
+        centroCustoId: cc?.id || null,
+        centroCustoNome: cc?.nome || null,
+        status,
+        criadoEm: agora,
+        atualizadoEm: agora,
+      };
     });
   } catch (e) {
     traduzirErroUnicidade(e, 'Já existe uma categoria com esse nome.');
@@ -225,12 +259,24 @@ export async function atualizarCategoriaProduto(idCategoria, payload = {}) {
   const { nome, normalizado } = nomeCategoria(payload.nome);
   const descricao = texto(payload.descricao, 500, 'a descrição');
   const status = normalizarStatusCategoria(payload.status);
-  const atual = await get('SELECT id FROM categorias_produtos WHERE id = ?', [id]);
+  const atual = await get('SELECT id, centro_custo_id FROM categorias_produtos WHERE id = ?', [id]);
   if (!atual) throw erro('Categoria não encontrada.', 404);
+  const centroIdInput = payload.centroCustoId !== undefined ? payload.centroCustoId : atual.centro_custo_id;
+  const cc = await validarCentroCustoCategoria(centroIdInput);
   try {
     const agora = new Date().toISOString();
-    await run(`UPDATE categorias_produtos SET nome = ?, nome_normalizado = ?, descricao = ?, status = ?, atualizado_em = ? WHERE id = ?`, [nome, normalizado, descricao, status, agora, id]);
-    return { id, nome, descricao, status, atualizadoEm: agora };
+    await run(`UPDATE categorias_produtos SET nome = ?, nome_normalizado = ?, descricao = ?, centro_custo_id = ?, status = ?, atualizado_em = ? WHERE id = ?`, [
+      nome, normalizado, descricao, cc?.id || null, status, agora, id,
+    ]);
+    return {
+      id,
+      nome,
+      descricao,
+      centroCustoId: cc?.id || null,
+      centroCustoNome: cc?.nome || null,
+      status,
+      atualizadoEm: agora,
+    };
   } catch (e) {
     traduzirErroUnicidade(e, 'Já existe outra categoria com esse nome.');
   }

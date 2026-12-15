@@ -77,19 +77,43 @@ test('Contas a Pagar: recebimento prévio, parcelas, pagamentos parciais, idempo
   assert.equal((await req('/api/financeiro/contas-pagar',{method:'POST',token:somenteCriacao.token,body:{}})).response.status,400,'criar não concede visualizar; a rota valida autorização antes dos campos');
   const ap=await usuario('financeiro-ap',{
     'financeiro.contas_pagar.visualizar':1,'financeiro.contas_pagar.criar':1,'financeiro.contas_pagar.editar':1,
-    'financeiro.contas_pagar.pagar':1,'financeiro.contas_pagar.estornar':1,'financeiro.contas_pagar.cancelar':1,'financeiro.contas_pagar.relatorios':1,
+    'financeiro.contas_pagar.conferir':1,'financeiro.contas_pagar.pagar':1,'financeiro.contas_pagar.estornar':1,
+    'financeiro.contas_pagar.cancelar':1,'financeiro.contas_pagar.relatorios':1,'financeiro.contas_pagar.exportar':1,
   });
+  const semConferencia=await usuario('ap-sem-conferir',{
+    'financeiro.contas_pagar.visualizar':1,'financeiro.contas_pagar.criar':1,'financeiro.contas_pagar.pagar':1,'financeiro.contas_pagar.relatorios':1,
+  });
+  assert.equal(semConferencia.usuario.flags['financeiro.contas_pagar.conferir'],false,'permissão conferir não é concedida automaticamente');
+  assert.equal(semConferencia.usuario.flags['financeiro.contas_pagar.exportar'],false,'permissão exportar não é concedida automaticamente');
   const antes=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ordemVinculada.id,descricao:'Nota do pedido',valorOriginal:'25',parcelas:[{vencimento:'2099-01-10',valor:'25'}],documentoNumero:'NF-001'}});assert.equal(antes.response.status,409,'uma Ordem sem recebimento não constitui obrigação');
-  const recebimentoSemData=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),documentoTipo:'NF-e',documentoNumero:'NF-001',itens:[{ordemItemId:ordemVinculada.itens[0].id,quantidade:'2'}]}});assert.equal(recebimentoSemData.response.status,400,'a data de emissão da NF é obrigatória para receber os itens');
-  const recebimentoDataInvalida=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),documentoTipo:'NF-e',documentoNumero:'NF-001',dataEmissaoNF:'2026-02-30',itens:[{ordemItemId:ordemVinculada.itens[0].id,quantidade:'2'}]}});assert.equal(recebimentoDataInvalida.response.status,400,'a emissão da NF precisa ser uma data válida');
-  const dataEmissaoNF='2026-12-15';const recebimentoOp=uuid();const recebido=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:recebimentoOp,documentoTipo:'NF-e',documentoNumero:'NF-001',dataEmissaoNF,itens:[{ordemItemId:ordemVinculada.itens[0].id,quantidade:'2'}]}});assert.equal(recebido.response.status,200,JSON.stringify(recebido.data));assert.equal(recebido.data.ordem.status,'RECEBIDA');
+  const recebimentoDataInvalida=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),documentoTipo:'NF-e',documentoNumero:'NF-001',dataEmissaoNF:'2026-02-30',itens:[{ordemItemId:ordemVinculada.itens[0].id,quantidade:'2'}]}});assert.equal(recebimentoDataInvalida.response.status,400,'quando informada, a emissão da NF precisa ser uma data válida');
+  const dataEmissaoNF='2026-12-15';const recebimentoOp=uuid();const recebido=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:recebimentoOp,itens:[{ordemItemId:ordemVinculada.itens[0].id,quantidade:'2'}]}});assert.equal(recebido.response.status,200,JSON.stringify(recebido.data));assert.equal(recebido.data.ordem.status,'RECEBIDA');
+  assert.equal(recebido.data.contaPagar,null,'recebimento físico sem NF não deve gerar título automaticamente');
+  assert.equal(recebido.data.contaPagarCriada,false);
   const exclusaoComRecebimento=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}`,{method:'DELETE',token:rootToken,body:{justificativa:'Pedido foi lançado incorretamente'}});assert.equal(exclusaoComRecebimento.response.status,409,'uma Ordem com recebimento ativo não pode ser excluída');
   const antesSaldo=await req('/api/cadastros/produtos/'+encodeURIComponent(produto.id));assert.equal(antesSaldo.data.produto.estoqueAtual,2,'recebimento deve lançar entrada real no livro de estoque');
-  const conta=recebido.data.contaPagar;assert.ok(conta,'o recebimento deve gerar automaticamente a obrigação');assert.equal(conta.origem,'ORDEM_DE_COMPRA');assert.equal(conta.parcelas.length,2);assert.equal(conta.valor_original_centavos,10000);assert.equal(conta.data_emissao,dataEmissaoNF);assert.deepEqual(conta.parcelas.map(p=>p.vencimento),['2026-12-25','2026-12-30']);assert.deepEqual(conta.parcelas.map(p=>p.valorOriginal),[50,50]);assert.equal(recebido.data.ordem.recebimentos[0].data_emissao_nf,dataEmissaoNF);
-  const repetidoRecebimento=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:recebimentoOp,documentoTipo:'NF-e',documentoNumero:'NF-001',dataEmissaoNF,itens:[{ordemItemId:ordemVinculada.itens[0].id,quantidade:'2'}]}});assert.equal(repetidoRecebimento.response.status,200);assert.equal(repetidoRecebimento.data.contaPagar.id,conta.id,'repetir o recebimento nao duplica a obrigacao');
+  const pendencias=await req('/api/financeiro/contas-pagar/recebimentos-pendentes',{token:ap.token});assert.equal(pendencias.response.status,200);assert.ok(pendencias.data.recebimentos.some(r=>r.id===recebido.data.recebimentoId),'recebimento sem NF deve aparecer como pendente');
+  const lancamentoNF=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{
+    operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ordemVinculada.id,recebimentoIds:[recebido.data.recebimentoId],
+    fornecedorId:fornecedor.id,centroCustoId:centro.id,condicaoPagamentoId:condicaoPagamento.id,
+    documentoOrigem:'NF-e',documentoNumero:'NF-001',dataEmissao:dataEmissaoNF,descricao:'Nota fiscal do pedido',
+    valorOriginal:'100.00',desconto:'0',acrescimos:'0',valorReconhecido:'100.00',
+    parcelas:[{vencimento:'2026-12-25',valor:'50.00'},{vencimento:'2026-12-30',valor:'50.00'}],
+  }});
+  assert.equal(lancamentoNF.response.status,201,JSON.stringify(lancamentoNF.data));
+  const conta=lancamentoNF.data.conta;
+  assert.equal(conta.origem,'ORDEM_DE_COMPRA');
+  assert.equal(conta.situacao_conferencia,'PENDENTE_CONFERENCIA');
+  assert.equal(conta.parcelas.length,2);assert.equal(conta.valor_original_centavos,10000);assert.equal(conta.data_emissao,dataEmissaoNF);
+  const pagamentoSemConferir=await req(`/api/financeiro/contas-pagar/${conta.id}/parcelas/${conta.parcelas[0].id}/pagamentos`,{method:'POST',token:ap.token,body:{operacaoId:uuid(),valor:'10.00',dataPagamento:'2026-12-14',formaPagamento:'PIX'}});
+  assert.equal(pagamentoSemConferir.response.status,409,'não deve permitir pagamento sem conferência');
+  assert.equal((await req(`/api/financeiro/contas-pagar/${conta.id}/conferir`,{method:'POST',token:semConferencia.token,body:{observacao:'Tentativa sem permissão'}})).response.status,403);
+  const conferencia=await req(`/api/financeiro/contas-pagar/${conta.id}/conferir`,{method:'POST',token:ap.token,body:{observacao:'NF conferida com o pedido e recebimento.'}});
+  assert.equal(conferencia.response.status,200,JSON.stringify(conferencia.data));
+  assert.equal(conferencia.data.conta.situacao_conferencia,'CONFERIDO');
   const abertas=await req('/api/financeiro/contas-pagar?status=EM_ABERTO',{token:ap.token});assert.equal(abertas.response.status,200,JSON.stringify(abertas.data));assert.ok(abertas.data.parcelas.some(p=>p.conta_id===conta.id),'título gerado da Ordem deve aparecer em aberto');
-  const body={operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ordemVinculada.id,descricao:'Nota fiscal do pedido',documentoOrigem:'NF-e',documentoNumero:'NF-001',valorOriginal:'100.00',desconto:'0',acrescimos:'0',valorReconhecido:'100.00',parcelas:[{vencimento:'2099-01-10',valor:'40.00'},{vencimento:'2099-02-10',valor:'60.00'}]};
-  const duplicada=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body});assert.equal(duplicada.response.status,409,'Ordem ja integrada nao pode gerar lancamento duplicado');
+  const body={operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ordemVinculada.id,recebimentoIds:[recebido.data.recebimentoId],fornecedorId:fornecedor.id,descricao:'Nota fiscal duplicada',documentoOrigem:'NF-e',documentoNumero:'NF-001',dataEmissao:dataEmissaoNF,valorOriginal:'100.00',desconto:'0',acrescimos:'0',valorReconhecido:'100.00',parcelas:[{vencimento:'2099-01-10',valor:'40.00'},{vencimento:'2099-02-10',valor:'60.00'}]};
+  const duplicada=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body});assert.equal(duplicada.response.status,409,'NF ou recebimento já integrado não pode gerar lançamento duplicado');
   const bodyEdicao={descricao:conta.descricao,fornecedorId:conta.fornecedor_id,centroCustoId:conta.centro_custo_id,documentoNumero:conta.documento_numero,dataEmissao:conta.data_emissao,dataCompetencia:conta.data_competencia,dataLancamento:conta.data_lancamento,documentoOrigem:conta.documento_origem,observacoes:conta.observacoes,justificativa:'Ajuste conforme divergência da nota.',parcelas:[{vencimento:'2026-12-26',valor:'40.00'},{vencimento:'2027-01-05',valor:'60.00'}]};
   const somaInvalida=await req(`/api/financeiro/contas-pagar/${conta.id}`,{method:'PUT',token:ap.token,body:{...bodyEdicao,parcelas:[{...bodyEdicao.parcelas[0],valor:'39.00'},bodyEdicao.parcelas[1]]}});assert.equal(somaInvalida.response.status,400,'a edição deve preservar o total reconhecido');
   const edicao=await req(`/api/financeiro/contas-pagar/${conta.id}`,{method:'PUT',token:ap.token,body:bodyEdicao});assert.equal(edicao.response.status,200,JSON.stringify(edicao.data));assert.deepEqual(edicao.data.conta.parcelas.map(x=>x.vencimento),['2026-12-26','2027-01-05']);assert.deepEqual(edicao.data.conta.parcelas.map(x=>x.valorOriginal),[40,60]);
@@ -111,10 +135,208 @@ test('Contas a Pagar: recebimento prévio, parcelas, pagamentos parciais, idempo
   const estoqueEstornado=await req('/api/cadastros/produtos/'+encodeURIComponent(produto.id));assert.equal(estoqueEstornado.data.produto.estoqueAtual,0,'estornar recebimento deve reverter a entrada do estoque');const contaCancelada=await req(`/api/financeiro/contas-pagar/${encodeURIComponent(conta.id)}`,{token:ap.token});assert.equal(contaCancelada.response.status,200);assert.equal(contaCancelada.data.conta.status,'CANCELADO','estornar recebimento cancela o título relacionado');
   const estornoRepetido=await req(`/api/compras/ordens/${encodeURIComponent(ordemVinculada.id)}/recebimentos/${encodeURIComponent(recebido.data.recebimentoId)}/estorno`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),justificativa:'Recebimento lançado em duplicidade.'}});assert.equal(estornoRepetido.response.status,200);assert.equal(estornoRepetido.data.repetido,true);
   const dataEmissaoDireta='2026-01-10';const receberDireta=await req(`/api/compras/ordens/${encodeURIComponent(ordemDireta.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),documentoTipo:'NF-e',documentoNumero:'NF-TESTE-345',dataEmissaoNF:dataEmissaoDireta,itens:[{ordemItemId:ordemDireta.itens[0].id,quantidade:'1'}]}});
-  assert.equal(receberDireta.response.status,200,JSON.stringify(receberDireta.data));assert.equal(receberDireta.data.contaPagar.parcelas.length,3);
-  assert.equal(receberDireta.data.contaPagar.data_emissao,dataEmissaoDireta);assert.deepEqual(receberDireta.data.contaPagar.parcelas.map(p=>p.vencimento),[15,30,45].map(d=>new Date(Date.parse(`${dataEmissaoDireta}T00:00:00Z`)+d*86400000).toISOString().slice(0,10)));
+  assert.equal(receberDireta.response.status,200,JSON.stringify(receberDireta.data));
+  assert.equal(receberDireta.data.contaPagar,null,'recebimento direto também não gera título antes do lançamento fiscal');
   const manual=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{operacaoId:uuid(),origem:'MANUAL',favorecido:'Prestador local',descricao:'Serviço mensal',valorOriginal:'100.00',valorReconhecido:'100.00',vencimento:'2099-03-01',parcelas:[{vencimento:'2099-03-01',valor:'100.00'}]}});assert.equal(manual.response.status,201,JSON.stringify(manual.data));
+  assert.equal(manual.data.conta.situacao_conferencia,'CONFERIDO');
   const parcelaManual=manual.data.conta.parcelas[0];const tentativas=await Promise.all(['60','60'].map(valor=>req(`/api/financeiro/contas-pagar/${manual.data.conta.id}/parcelas/${parcelaManual.id}/pagamentos`,{method:'POST',token:ap.token,body:{operacaoId:uuid(),valor,dataPagamento:'2026-12-14',formaPagamento:'BOLETO'}})));
   assert.equal(tentativas.filter(x=>x.response.status===200).length,1,'pagamentos concorrentes não podem ultrapassar saldo');assert.equal(tentativas.filter(x=>x.response.status===400).length,1);
+  const cancelaPago=await req(`/api/financeiro/contas-pagar/${manual.data.conta.id}/cancelar`,{method:'POST',token:ap.token,body:{justificativa:'Tentativa de cancelar título com pagamento'}});
+  assert.equal(cancelaPago.response.status,409,'não deve cancelar título com pagamento efetivado');
+  const paraCancelar=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{operacaoId:uuid(),origem:'MANUAL',favorecido:'Fornecedor Cancelamento',descricao:'Despesa cancelável',valorOriginal:'50.00',valorReconhecido:'50.00',parcelas:[{vencimento:'2099-04-01',valor:'50.00'}]}});
+  assert.equal(paraCancelar.response.status,201);
+  const cancelado=await req(`/api/financeiro/contas-pagar/${paraCancelar.data.conta.id}/cancelar`,{method:'POST',token:ap.token,body:{justificativa:'Lançamento duplicado manualmente.'}});
+  assert.equal(cancelado.response.status,200);assert.equal(cancelado.data.conta.status,'CANCELADO');
   const noPermission=await usuario('sem-ap');const denied=await req('/api/financeiro/contas-pagar',{token:noPermission.token});assert.equal(denied.response.status,403);
+});
+
+test('Contas a Pagar: múltiplos recebimentos em 1 NF, compra sem OC, pagamento em lote com rollback e relatórios gerenciais',async()=>{
+  const ap=await usuario('ap-lote',{
+    'financeiro.contas_pagar.visualizar':1,'financeiro.contas_pagar.criar':1,'financeiro.contas_pagar.editar':1,
+    'financeiro.contas_pagar.conferir':1,'financeiro.contas_pagar.pagar':1,'financeiro.contas_pagar.estornar':1,
+    'financeiro.contas_pagar.cancelar':1,'financeiro.contas_pagar.relatorios':1,'financeiro.contas_pagar.exportar':1,
+  });
+  const semExportar=await usuario('ap-sem-export',{'financeiro.contas_pagar.visualizar':1,'financeiro.contas_pagar.relatorios':1});
+  // Ordem com recebimento parcial + segundo recebimento vinculados na mesma NF
+  const ord=await req('/api/compras/ordens/direta',{method:'POST',token:rootToken,body:{operacaoId:uuid(),centroCustoId:centro.id,condicaoPagamento:condicaoPagamento.id,itens:[{produtoId:produto.id,fornecedorId:fornecedor.id,quantidade:'4',valorUnitario:'25.00'}]}});
+  assert.equal(ord.response.status,201,JSON.stringify(ord.data));
+  const ordCriada=ord.data.ordens[0];
+  const rec1=await req(`/api/compras/ordens/${encodeURIComponent(ordCriada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),itens:[{ordemItemId:ordCriada.itens[0].id,quantidade:'1'}]}});
+  assert.equal(rec1.response.status,200);assert.equal(rec1.data.ordem.status,'PARCIALMENTE_RECEBIDA');
+  const rec2=await req(`/api/compras/ordens/${encodeURIComponent(ordCriada.id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),itens:[{ordemItemId:ordCriada.itens[0].id,quantidade:'3'}]}});
+  assert.equal(rec2.response.status,200);assert.equal(rec2.data.ordem.status,'RECEBIDA');
+
+  // NF vinculada aos 2 recebimentos
+  const nfMulti=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{
+    operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ordCriada.id,recebimentoIds:[rec1.data.recebimentoId,rec2.data.recebimentoId],
+    fornecedorId:fornecedor.id,centroCustoId:centro.id,documentoOrigem:'NF-e',documentoNumero:'NF-MULTI-01',dataEmissao:'2026-12-15',
+    descricao:'NF consolidada de 2 recebimentos',valorOriginal:'100.00',valorReconhecido:'100.00',
+    parcelas:[{vencimento:'2026-12-20',valor:'30.00'},{vencimento:'2026-12-30',valor:'70.00'}],
+  }});
+  assert.equal(nfMulti.response.status,201,JSON.stringify(nfMulti.data));
+  assert.equal(nfMulti.data.conta.recebimentos.length,2);
+  assert.equal(nfMulti.data.conta.situacao_conferencia,'PENDENTE_CONFERENCIA');
+
+  // Compra avulsa sem Ordem de Compra exigindo conferência
+  const semOc=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{
+    operacaoId:uuid(),origem:'OUTRA_ORIGEM',fornecedorId:fornecedor.id,centroCustoId:centro.id,
+    documentoOrigem:'NF-e',documentoNumero:'NF-AVULSA-99',dataEmissao:'2026-12-15',exigeConferencia:true,
+    descricao:'Compra emergencial sem OC',valorOriginal:'80.00',valorReconhecido:'80.00',
+    parcelas:[{vencimento:'2026-12-22',valor:'80.00'}],
+  }});
+  assert.equal(semOc.response.status,201,JSON.stringify(semOc.data));
+  assert.equal(semOc.data.conta.situacao_conferencia,'PENDENTE_CONFERENCIA');
+
+  // Lote com parcela não conferida deve falhar e não baixar nenhuma parcela
+  await req(`/api/financeiro/contas-pagar/${nfMulti.data.conta.id}/conferir`,{method:'POST',token:ap.token,body:{observacao:'Conferida'}});
+  const loteBloqueado=await req('/api/financeiro/contas-pagar/pagamentos-lote',{method:'POST',token:ap.token,body:{
+    operacaoId:uuid(),dataPagamento:'2026-12-15',formaPagamento:'PIX',
+    itens:[
+      {contaId:nfMulti.data.conta.id,parcelaId:nfMulti.data.conta.parcelas[0].id,valor:'30.00'},
+      {contaId:semOc.data.conta.id,parcelaId:semOc.data.conta.parcelas[0].id,valor:'80.00'},
+    ],
+  }});
+  assert.equal(loteBloqueado.response.status,409,'falha em 1 item do lote deve reverter toda a operação');
+  const checkMultiAposRollback=await req(`/api/financeiro/contas-pagar/${nfMulti.data.conta.id}`,{token:ap.token});
+  assert.equal(checkMultiAposRollback.data.conta.parcelas[0].saldoAberto,30,'rollback integral deve preservar saldo da parcela válida');
+
+  // Conferir compra avulsa e efetivar pagamento em lote
+  await req(`/api/financeiro/contas-pagar/${semOc.data.conta.id}/conferir`,{method:'POST',token:ap.token,body:{observacao:'Conferida avulsa'}});
+  const loteOk=await req('/api/financeiro/contas-pagar/pagamentos-lote',{method:'POST',token:ap.token,body:{
+    operacaoId:uuid(),dataPagamento:'2026-12-15',formaPagamento:'TRANSFERENCIA',observacoes:'Lote teste',
+    itens:[
+      {contaId:nfMulti.data.conta.id,parcelaId:nfMulti.data.conta.parcelas[0].id,valor:'30.00'},
+      {contaId:semOc.data.conta.id,parcelaId:semOc.data.conta.parcelas[0].id,valor:'80.00'},
+    ],
+  }});
+  assert.equal(loteOk.response.status,200,JSON.stringify(loteOk.data));
+  assert.equal(loteOk.data.quantidade,2);
+  const checkSemOcPago=await req(`/api/financeiro/contas-pagar/${semOc.data.conta.id}`,{token:ap.token});
+  assert.equal(checkSemOcPago.data.conta.status,'PAGO');
+
+  // Relatórios gerenciais e permissão de exportação CSV
+  for(const tipo of ['POR_PERIODO','VENCIDAS','A_VENCER','PAGAMENTOS_REALIZADOS','DESPESAS_FORNECEDOR','DESPESAS_CATEGORIA','DESPESAS_CENTRO_CUSTO','EVOLUCAO_MENSAL','HISTORICO_ESTORNOS']){
+    const rel=await req(`/api/financeiro/contas-pagar/relatorios?tipo=${tipo}`,{token:ap.token});
+    assert.equal(rel.response.status,200,`relatório ${tipo} deve responder 200`);
+  }
+  assert.equal((await req('/api/financeiro/contas-pagar/relatorios/exportar?tipo=PAGAMENTOS_REALIZADOS',{token:semExportar.token})).response.status,403,'exportação CSV deve exigir permissão exportar');
+  const csvResp=await fetchOriginal(base+'/api/financeiro/contas-pagar/relatorios/exportar?tipo=PAGAMENTOS_REALIZADOS',{headers:{'x-session-token':ap.token}});
+  assert.equal(csvResp.status,200);
+  const csvText=await csvResp.text();
+  assert.ok(csvText.includes('NF-AVULSA-99')||csvText.includes('TRANSFERENCIA'),'CSV deve conter pagamentos realizados');
+});
+
+test('Cadastro Fiscal: tipos de documento populados, permissão independente, criação, edição e integração',async()=>{
+  const fiscalUser=await usuario('fiscal-docs',{'cadastros.tipos_documento.acessar':1});
+  const semPerm=await usuario('sem-fiscal');
+  assert.equal(semPerm.usuario.flags['cadastros.tipos_documento.acessar'],false,'permissão fiscal não é concedida automaticamente');
+  assert.equal((await req('/cadastros-tipos-documento.html',{token:fiscalUser.token})).response.status,200);
+  assert.equal((await req('/api/cadastros/tipos-documento',{token:semPerm.token})).response.status,403);
+  assert.equal((await req('/api/cadastros/tipos-documento',{method:'POST',token:semPerm.token,body:{sigla:'X',nome:'Teste'}})).response.status,403);
+
+  const lista=await req('/api/cadastros/tipos-documento',{token:fiscalUser.token});
+  assert.equal(lista.response.status,200);
+  assert.ok(lista.data.tipos.length>=25,'banco deve iniciar populado com todos os tipos padrão');
+  assert.ok(lista.data.tipos.some(t=>t.sigla==='NF-e'&&t.modeloFiscal==='55'));
+  assert.ok(lista.data.tipos.some(t=>t.sigla==='NFS-e'));
+  assert.ok(lista.data.tipos.some(t=>t.sigla==='CT-e'));
+  assert.ok(lista.data.tipos.some(t=>t.sigla==='DARF'));
+
+  const criado=await req('/api/cadastros/tipos-documento',{method:'POST',token:fiscalUser.token,body:{sigla:'NFSE-NAC',nome:'NFS-e Padrão Nacional',categoria:'FISCAL',modeloFiscal:'NFS-e',exigeChaveAcesso:true,exigeNumero:true}});
+  assert.equal(criado.response.status,201,JSON.stringify(criado.data));
+  assert.match(criado.data.tipo.codigoFormatado,/^TD\d{4}$/);
+
+  const dup=await req('/api/cadastros/tipos-documento',{method:'POST',token:fiscalUser.token,body:{sigla:'nfse-nac',nome:'Duplicado'}});
+  assert.equal(dup.response.status,409);
+
+  const editado=await req(`/api/cadastros/tipos-documento/${encodeURIComponent(criado.data.tipo.id)}`,{method:'PUT',token:fiscalUser.token,body:{status:'INATIVO'}});
+  assert.equal(editado.response.status,200);
+  assert.equal(editado.data.tipo.status,'INATIVO');
+
+  const refs=await req('/api/financeiro/contas-pagar/referencias',{token:rootToken});
+  assert.equal(refs.response.status,200);
+  assert.ok(Array.isArray(refs.data.tiposDocumento)&&refs.data.tiposDocumento.some(t=>t.sigla==='NF-e'));
+  assert.ok(!refs.data.tiposDocumento.some(t=>t.sigla==='NFSE-NAC'),'inativos não devem aparecer nas referências ativas');
+});
+
+test('Categorias com centro de custo, cadastro de despesas e itens da NF com grupo de fluxo de caixa',async()=>{
+  const catDespUser=await usuario('cat-desp-user',{'cadastros.categorias_despesa.acessar':1});
+  assert.equal((await req('/categorias-despesa.html',{token:catDespUser.token})).response.status,200);
+  const despCriada=await req('/api/financeiro/contas-pagar/categorias',{method:'POST',token:catDespUser.token,body:{nome:'Insumos Operacionais',centroCustoId:centro.id}});
+  assert.equal(despCriada.response.status,201,JSON.stringify(despCriada.data));
+  assert.equal(despCriada.data.categoria.centro_custo_id,centro.id);
+
+  const despEdit=await req(`/api/cadastros/categorias-despesa/${encodeURIComponent(despCriada.data.categoria.id)}`,{method:'PUT',token:catDespUser.token,body:{nome:'Insumos Gerais',status:'INATIVA'}});
+  assert.equal(despEdit.response.status,200);
+  assert.equal(despEdit.data.categoria.status,'INATIVA');
+
+  const catProd=await req('/api/cadastros/categorias-produtos',{method:'POST',token:rootToken,body:{nome:'Matéria Prima Teste',centroCustoId:centro.id}});
+  assert.equal(catProd.response.status,201,JSON.stringify(catProd.data));
+  assert.equal(catProd.data.categoria.centroCustoId,centro.id);
+
+  const grpCred=await req('/api/cadastros/grupos-caixa',{method:'POST',token:rootToken,body:{nome:'Receita Diversa',tipo:'CREDITO'}});
+  const grpDeb=await req('/api/cadastros/grupos-caixa',{method:'POST',token:rootToken,body:{nome:'Compra de Mercadorias',tipo:'DEBITO'}});
+  assert.equal(grpCred.response.status,201);
+  assert.equal(grpDeb.response.status,201);
+
+  const prodCat=await req('/api/cadastros/produtos',{method:'POST',token:rootToken,body:{operacaoId:uuid(),nome:'Produto Categorizado',categoriaId:catProd.data.categoria.id,unidadeMedida:'UN',saldoInicial:'0'}});
+  assert.equal(prodCat.response.status,201);
+
+  const ord=await req('/api/compras/ordens/direta',{method:'POST',token:rootToken,body:{operacaoId:uuid(),centroCustoId:centro.id,condicaoPagamento:condicaoPagamento.id,itens:[{produtoId:prodCat.data.produto.id,fornecedorId:fornecedor.id,quantidade:'2',valorUnitario:'30.00'}]}});
+  assert.equal(ord.response.status,201);
+  const rec=await req(`/api/compras/ordens/${encodeURIComponent(ord.data.ordens[0].id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),itens:[{ordemItemId:ord.data.ordens[0].itens[0].id,quantidade:'2'}]}});
+  assert.equal(rec.response.status,200);
+
+  const pend=await req('/api/financeiro/contas-pagar/recebimentos-pendentes',{token:rootToken});
+  const recItem=pend.data.recebimentos.find(r=>r.id===rec.data.recebimentoId);
+  assert.ok(recItem,'recebimento pendente deve ser listado');
+  assert.equal(recItem.condicao_pagamento,condicaoPagamento.nome);
+  assert.equal(recItem.itens[0].categoriaProdutoId,catProd.data.categoria.id);
+  assert.equal(recItem.itens[0].centroCustoId,centro.id);
+
+  const fluxoIncompativel=await req('/api/financeiro/contas-pagar',{method:'POST',token:rootToken,body:{
+    operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ord.data.ordens[0].id,recebimentoIds:[rec.data.recebimentoId],
+    fornecedorId:fornecedor.id,documentoOrigem:'NF-e',documentoNumero:'NF-FLUXO-ERRO',dataEmissao:'2026-12-15',
+    descricao:'Teste grupo incompatível',valorOriginal:'60.00',valorReconhecido:'60.00',
+    parcelas:[{vencimento:'2026-12-25',valor:'60.00'}],
+    itens:[{recebimentoId:rec.data.recebimentoId,produtoId:prodCat.data.produto.id,descricaoItem:'Produto Categorizado',quantidade:2,valorUnitario:30,centroCustoId:centro.id,tipoFluxo:'DEBITO',grupoCaixaId:grpCred.data.grupo.id}],
+  }});
+  assert.equal(fluxoIncompativel.response.status,400,'não deve aceitar grupo de crédito em item marcado como débito');
+
+  const nfComItens=await req('/api/financeiro/contas-pagar',{method:'POST',token:rootToken,body:{
+    operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ord.data.ordens[0].id,recebimentoIds:[rec.data.recebimentoId],
+    fornecedorId:fornecedor.id,condicaoPagamentoId:condicaoPagamento.id,documentoOrigem:'NF-e',documentoNumero:'NF-FLUXO-OK',dataEmissao:'2026-12-15',
+    descricao:'NF com classificação por produto',valorOriginal:'60.00',valorReconhecido:'60.00',
+    parcelas:[{vencimento:'2026-12-25',valor:'30.00'},{vencimento:'2026-12-30',valor:'30.00'}],
+    itens:[{recebimentoId:rec.data.recebimentoId,recebimentoItemId:recItem.itens[0].recebimentoItemId,produtoId:prodCat.data.produto.id,descricaoItem:'Produto Categorizado',quantidade:2,unidadeMedida:'UN',valorUnitario:30,categoriaProdutoId:catProd.data.categoria.id,centroCustoId:centro.id,tipoFluxo:'DEBITO',grupoCaixaId:grpDeb.data.grupo.id}],
+  }});
+  assert.equal(nfComItens.response.status,201,JSON.stringify(nfComItens.data));
+  assert.equal(nfComItens.data.conta.data_lancamento,new Date().toISOString().slice(0,10));
+  assert.equal(nfComItens.data.conta.itens.length,1);
+  assert.equal(nfComItens.data.conta.itens[0].grupo_caixa_id,grpDeb.data.grupo.id);
+  assert.equal(nfComItens.data.conta.itens[0].tipo_fluxo,'DEBITO');
+});
+
+test('Dashboard inicial: retorna apenas os setores autorizados para cada usuário',async()=>{
+  const semDash=await usuario('sem-dash');
+  assert.equal(semDash.usuario.flags['dashboard.estoque.visualizar'],false);
+  assert.equal(semDash.usuario.flags['dashboard.compras.visualizar'],false);
+  assert.equal(semDash.usuario.flags['dashboard.financeiro.visualizar'],false);
+
+  const rVazio=await req('/api/dashboard',{token:semDash.token});
+  assert.equal(rVazio.response.status,200);
+  assert.equal(rVazio.data.estoque,null);
+  assert.equal(rVazio.data.compras,null);
+  assert.equal(rVazio.data.financeiro,null);
+
+  const soEstoque=await usuario('dash-estoque',{'dashboard.estoque.visualizar':1});
+  const rEst=await req('/api/dashboard',{token:soEstoque.token});
+  assert.equal(rEst.response.status,200);
+  assert.ok(rEst.data.estoque&&typeof rEst.data.estoque.produtosAtivos==='number');
+  assert.equal(rEst.data.compras,null);
+  assert.equal(rEst.data.financeiro,null);
+
+  const rAdmin=await req('/api/dashboard',{token:rootToken});
+  assert.equal(rAdmin.response.status,200);
+  assert.ok(rAdmin.data.estoque&&rAdmin.data.compras&&rAdmin.data.financeiro);
 });

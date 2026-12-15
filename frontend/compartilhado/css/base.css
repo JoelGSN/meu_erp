@@ -2,6 +2,7 @@
   ARQUIVO: frontend/compartilhado/css/base.css
   Estilos compartilhados (extrato, recebimento, login). Limpo e simples.
 */
+@import url('/compartilhado/css/sidebar.css');
 
 :root {
   /* Cores base da interface */
@@ -132,8 +133,6 @@ a.link-botao[href="/opcoes.html"]:hover {
   background: #b45309;
   color: #111827;
 }
-.topbar-acoes a.link-botao,
-.topbar-acoes a.link-botao.sec,
 .link-botao.nav-contexto,
 .link-botao.sec.nav-contexto,
 .link-botao.sec.btn-topo.nav-contexto,
@@ -143,8 +142,6 @@ button.sec.nav-contexto {
   color: #111827;
   border-color: #f59e0b;
 }
-.topbar-acoes a.link-botao:hover,
-.topbar-acoes a.link-botao.sec:hover,
 .link-botao.nav-contexto:hover,
 .link-botao.sec.nav-contexto:hover,
 .link-botao.sec.btn-topo.nav-contexto:hover,
@@ -259,7 +256,7 @@ th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top
 .logo-preview-wrap { margin-top: 10px; }
 .logo-preview-img { width: 96px; height: 96px; object-fit: contain; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-branco); padding: 6px; display: block; }
 .topbar-identidade { display:flex; align-items:center; gap:12px; }
-.logo-banco-topo { position:fixed; top:16px; left:16px; width:5cm; height:5cm; object-fit:contain; border-radius:10px; background:var(--cor-branco); padding:6px; border:1px solid var(--cor-borda); display:none; z-index:1200; box-shadow:0 4px 14px var(--cor-sombra-media); }
+.logo-banco-topo { position:static; width:52px; height:52px; flex-shrink:0; object-fit:contain; border-radius:10px; background:var(--cor-branco); padding:4px; border:1px solid var(--cor-borda); display:none; box-shadow:0 2px 8px var(--cor-sombra-media); }
 .logo-banco-topo.visivel { display:block; }
 
 

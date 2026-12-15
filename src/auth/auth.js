@@ -23,6 +23,11 @@ const PERMISSOES_ESPECIAIS = {
   'cadastros.depositos.acessar': 'cadastros_depositos_acessar',
   'cadastros.motivos_estoque.acessar': 'cadastros_motivos_estoque_acessar',
   'cadastros.parametros_estoque.acessar': 'cadastros_parametros_estoque_acessar',
+  'cadastros.tipos_documento.acessar': 'cadastros_tipos_documento_acessar',
+  'cadastros.categorias_despesa.acessar': 'cadastros_categorias_despesa_acessar',
+  'dashboard.estoque.visualizar': 'dashboard_estoque_visualizar',
+  'dashboard.compras.visualizar': 'dashboard_compras_visualizar',
+  'dashboard.financeiro.visualizar': 'dashboard_financeiro_visualizar',
   'estoque.posicao.visualizar': 'estoque_posicao_visualizar',
   'estoque.movimentacao.registrar': 'estoque_movimentacao_registrar',
   'estoque.movimentacao.consultar': 'estoque_movimentacao_consultar',
@@ -42,6 +47,8 @@ const PERMISSOES_ESPECIAIS = {
   'financeiro.contas_pagar.estornar': 'financeiro_contas_pagar_estornar',
   'financeiro.contas_pagar.cancelar': 'financeiro_contas_pagar_cancelar',
   'financeiro.contas_pagar.relatorios': 'financeiro_contas_pagar_relatorios',
+  'financeiro.contas_pagar.conferir': 'financeiro_contas_pagar_conferir',
+  'financeiro.contas_pagar.exportar': 'financeiro_contas_pagar_exportar',
 };
 
 function agoraIso() { return new Date().toISOString(); }
@@ -95,6 +102,8 @@ function sanitizarUsuario(row) {
         'cadastros_produtos_acessar','cadastros_categorias_produtos_acessar','cadastros_centros_custo_acessar',
         'cadastros_condicoes_pagamento_acessar','cadastros_depositos_acessar',
         'cadastros_motivos_estoque_acessar','cadastros_parametros_estoque_acessar',
+        'cadastros_tipos_documento_acessar',
+        'cadastros_categorias_despesa_acessar',
       ].some(temCadastro),
       flag_opcoes: admin || Number(row.flag_opcoes) === 1,
       flag_conciliacao: admin || Number(row.flag_conciliacao) === 1,
@@ -251,13 +260,17 @@ export async function validarSessaoPorToken(tokenSessao) {
             u.cadastros_produtos_acessar, u.cadastros_categorias_produtos_acessar,
             u.cadastros_centros_custo_acessar, u.cadastros_condicoes_pagamento_acessar, u.cadastros_depositos_acessar,
             u.cadastros_motivos_estoque_acessar, u.cadastros_parametros_estoque_acessar,
+            u.cadastros_tipos_documento_acessar,
+            u.cadastros_categorias_despesa_acessar,
+            u.dashboard_estoque_visualizar, u.dashboard_compras_visualizar, u.dashboard_financeiro_visualizar,
             u.estoque_posicao_visualizar, u.estoque_movimentacao_registrar, u.estoque_movimentacao_consultar,
             u.estoque_entrada_registrar, u.estoque_saida_registrar, u.estoque_ajuste_registrar,
             u.estoque_transferencia_registrar, u.estoque_inventario_gerenciar,
             u.estoque_inventario_visualizar, u.estoque_inventario_realizar, u.estoque_inventario_excluir,
             u.estoque_relatorios_visualizar,
             u.financeiro_contas_pagar_visualizar, u.financeiro_contas_pagar_criar, u.financeiro_contas_pagar_editar,
-            u.financeiro_contas_pagar_pagar, u.financeiro_contas_pagar_estornar, u.financeiro_contas_pagar_cancelar, u.financeiro_contas_pagar_relatorios
+            u.financeiro_contas_pagar_pagar, u.financeiro_contas_pagar_estornar, u.financeiro_contas_pagar_cancelar,
+            u.financeiro_contas_pagar_relatorios, u.financeiro_contas_pagar_conferir, u.financeiro_contas_pagar_exportar
      FROM sessoes_autenticacao s
      JOIN usuarios u ON u.id = s.usuario_id
      WHERE s.token_hash = ?
@@ -289,6 +302,11 @@ export async function validarSessaoPorToken(tokenSessao) {
         cadastros_depositos_acessar: sessao.cadastros_depositos_acessar,
         cadastros_motivos_estoque_acessar: sessao.cadastros_motivos_estoque_acessar,
         cadastros_parametros_estoque_acessar: sessao.cadastros_parametros_estoque_acessar,
+        cadastros_tipos_documento_acessar: sessao.cadastros_tipos_documento_acessar,
+        cadastros_categorias_despesa_acessar: sessao.cadastros_categorias_despesa_acessar,
+        dashboard_estoque_visualizar: sessao.dashboard_estoque_visualizar,
+        dashboard_compras_visualizar: sessao.dashboard_compras_visualizar,
+        dashboard_financeiro_visualizar: sessao.dashboard_financeiro_visualizar,
         estoque_posicao_visualizar: sessao.estoque_posicao_visualizar,
         estoque_movimentacao_registrar: sessao.estoque_movimentacao_registrar,
         estoque_movimentacao_consultar: sessao.estoque_movimentacao_consultar,
@@ -308,6 +326,8 @@ export async function validarSessaoPorToken(tokenSessao) {
         financeiro_contas_pagar_estornar: sessao.financeiro_contas_pagar_estornar,
         financeiro_contas_pagar_cancelar: sessao.financeiro_contas_pagar_cancelar,
         financeiro_contas_pagar_relatorios: sessao.financeiro_contas_pagar_relatorios,
+        financeiro_contas_pagar_conferir: sessao.financeiro_contas_pagar_conferir,
+        financeiro_contas_pagar_exportar: sessao.financeiro_contas_pagar_exportar,
       }),
     };
   }

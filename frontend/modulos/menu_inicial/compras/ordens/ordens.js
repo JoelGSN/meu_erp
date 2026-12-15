@@ -86,6 +86,7 @@
   }
 
   function fillSelect(select, emptyLabel, items, getValue, getLabel) {
+    if (!select) return;
     const options = [createOption('', emptyLabel)];
     for (const item of items) {
       options.push(createOption(getValue(item), getLabel(item)));
@@ -94,6 +95,7 @@
   }
 
   function fillSupplierSelect(select, selectedId = '') {
+    if (!select) return;
     fillSelect(
       select,
       'Selecione',
@@ -118,7 +120,7 @@
     fillSelect($('centroDireta'), 'Selecione', state.centros, (center) => center.id, (center) => center.nome);
     fillSelect(
       $('condicaoPagamento'),
-      'À vista (na data do recebimento)',
+      'Selecione uma condição de pagamento...',
       conditionsResponse.condicoes,
       (condition) => condition.id,
       (condition) => `${condition.codigo} — ${condition.nome} (${condition.vencimentosDias.map((days) => `${days}d`).join('/')})`
@@ -155,6 +157,7 @@
 
   async function loadOrders() {
     const tableBody = $('tbodyOrdens');
+    if (!tableBody) return;
     try {
       const params = new URLSearchParams();
       const query = $('filtroOrdem').value.trim();
@@ -208,6 +211,7 @@
 
   async function loadRequests() {
     const tableBody = $('tbodySolicitacoes');
+    if (!tableBody) return;
     try {
       const params = new URLSearchParams();
       const query = $('filtroSolicitacao').value.trim();
@@ -251,10 +255,27 @@
     return row;
   }
 
+  function atualizarTotalElaboracao() {
+    const el = $('resumoTotalElaboracao');
+    if (!el) return;
+    let totalItens = 0;
+    [...$('tbodyElaboracao').querySelectorAll('tr')].forEach((row) => {
+      const qtd = Number(row.querySelector('.quantidade-linha')?.value || 0);
+      const unit = Number(row.querySelector('.preco-linha')?.value || 0);
+      const desc = Number(row.querySelector('.desconto-linha')?.value || 0);
+      if (qtd > 0) totalItens += Math.max(0, qtd * unit - desc);
+    });
+    const frete = Number($('frete')?.value || 0);
+    const outras = Number($('outrasDespesas')?.value || 0);
+    const totalOrdem = Math.max(0, totalItens + frete + outras);
+    el.textContent = `Total dos itens: ${formatMoney(totalItens)} | Total da Ordem: ${formatMoney(totalOrdem)}`;
+  }
+
   function renderElaborationLines() {
     $('tbodyElaboracao').replaceChildren(
       ...state.linhas.map(createElaborationRow)
     );
+    atualizarTotalElaboracao();
   }
 
   function divideLine(index) {
@@ -302,7 +323,9 @@
         `${state.solicitacao.solicitante_nome} · ${state.solicitacao.centro_custo} · ${state.solicitacao.prioridade}`;
       $('centroDireta').value = state.solicitacao.centro_custo_id;
       $('centroDireta').disabled = true;
+      $('condicaoPagamento').value = '';
       $('diretaAdicionar').hidden = true;
+      if ($('painelDetalheOrdem')) $('painelDetalheOrdem').hidden = true;
       $('painelElaboracao').hidden = false;
       renderElaborationLines();
       $('painelElaboracao').scrollIntoView({ behavior: 'smooth' });
@@ -320,7 +343,9 @@
     $('infoSolicitacao').textContent = 'Ordem sem solicitação de origem. O centro de custo é obrigatório.';
     $('centroDireta').disabled = false;
     $('centroDireta').value = '';
+    $('condicaoPagamento').value = '';
     $('diretaAdicionar').hidden = false;
+    if ($('painelDetalheOrdem')) $('painelDetalheOrdem').hidden = true;
     $('painelElaboracao').hidden = false;
     renderElaborationLines();
     $('painelElaboracao').scrollIntoView({ behavior: 'smooth' });
@@ -461,6 +486,24 @@
   async function confirmOrder() {
     if (state.modo === 'DIRETA' && !$('centroDireta').value) {
       setStatus('Selecione o centro de custo.', true);
+      return;
+    }
+    if (!$('condicaoPagamento').value) {
+      setStatus('Selecione uma condição de pagamento válida.', true);
+      const dlg = $('dialogAvisoOrdem');
+      const txt = $('textoAvisoOrdem');
+      const btnOk = $('btnFecharAvisoOrdem');
+      if (dlg && txt && btnOk) {
+        txt.textContent = 'Selecione uma condição de pagamento válida.';
+        btnOk.onclick = () => {
+          dlg.close();
+          $('condicaoPagamento').focus();
+        };
+        dlg.showModal();
+      } else {
+        window.alert('Selecione uma condição de pagamento válida.');
+        $('condicaoPagamento').focus();
+      }
       return;
     }
     if (!state.linhas.length) {
@@ -623,6 +666,17 @@
           });
         } catch (_) {}
       }
+      if ($('tipoDocumentoRecebimento') && $('tipoDocumentoRecebimento').options.length <= 1) {
+        try {
+          const tdResp = await api('/api/cadastros/tipos-documento?ativos=1');
+          (tdResp.tipos || []).forEach((t) => {
+            const opt = document.createElement('option');
+            opt.value = t.sigla;
+            opt.textContent = `${t.sigla} — ${t.nome}`;
+            $('tipoDocumentoRecebimento').append(opt);
+          });
+        } catch (_) {}
+      }
       $('tituloDetalhe').textContent = `Ordem de Compra ${response.ordem.numero}`;
       $('subDetalhe').textContent = response.ordem.origem === 'DIRETA'
         ? 'Ordem de Compra Direta'
@@ -633,7 +687,8 @@
       $('tbodyRecebimento').replaceChildren(...receiptRows);
       const podeReceber = !['RECEBIDA', 'CANCELADA'].includes(response.ordem.status);
       $('tabBtnReceber').hidden = !podeReceber;
-      ativarAbaDetalhe('resumo');
+      ativarAbaDetalhe(document.body?.dataset.modoRecebimento === '1' && podeReceber ? 'receber' : 'resumo');
+      if ($('painelElaboracao')) $('painelElaboracao').hidden = true;
       $('painelDetalheOrdem').hidden = false;
       $('painelDetalheOrdem').scrollIntoView({ behavior: 'smooth' });
     } catch (error) {
@@ -677,11 +732,7 @@
       return;
     }
 
-    const invoiceDate = $('dataEmissaoNF').value;
-    if (!invoiceDate) {
-      alert('Informe a data de emissão da Nota Fiscal.');
-      return;
-    }
+    const invoiceDate = $('dataEmissaoNF').value || null;
 
     const button = $('btnRegistrarRecebimento');
     button.disabled = true;
@@ -694,7 +745,7 @@
           documentoNumero: $('documentoRecebimento').value,
           dataEmissaoNF: invoiceDate,
           depositoId: $('depositoRecebimento')?.value || null,
-          itens
+          itens: items
         })
       });
 
@@ -706,7 +757,7 @@
           .join('\n');
         alert(`Recebimento registrado, estoque atualizado e obrigação ${response.contaPagar.numero} criada em Contas a Pagar.\n${dueDates}`);
       } else {
-        alert('Recebimento registrado e estoque atualizado. Nenhum novo título foi criado porque a Ordem já possui obrigação reconhecida ou o valor recebido é zero.');
+        alert('Recebimento físico registrado e estoque atualizado. Para gerar a obrigação financeira, lance e confira a Nota Fiscal no módulo Contas a Pagar.');
       }
     } catch (error) {
       alert(error.message);
@@ -752,13 +803,15 @@
     location.href = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
   }
 
-  $('btnAtualizarOrdens').addEventListener('click', loadOrders);
-  $('btnAtualizarSolicitacoes').addEventListener('click', loadRequests);
-  $('filtroOrdem').addEventListener('keydown', (event) => {
+  $('btnAtualizarOrdens')?.addEventListener('click', loadOrders);
+  $('btnAtualizarSolicitacoes')?.addEventListener('click', loadRequests);
+  $('filtroOrdem')?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') loadOrders();
   });
   function atualizarResumoStatus() {
-    const checkboxes = [...$('filtroStatusOrdem').querySelectorAll('input[type="checkbox"]')];
+    const container = $('filtroStatusOrdem');
+    if (!container) return;
+    const checkboxes = [...container.querySelectorAll('input[type="checkbox"]')];
     const marcados = checkboxes.filter((cb) => cb.checked);
     const resumo = $('filtroStatusBtn');
     if (!resumo) return;
@@ -773,12 +826,12 @@
     }
   }
 
-  $('filtroOrigem').addEventListener('change', loadOrders);
-  $('filtroStatusOrdem').addEventListener('change', () => {
+  $('filtroOrigem')?.addEventListener('change', loadOrders);
+  $('filtroStatusOrdem')?.addEventListener('change', () => {
     atualizarResumoStatus();
     loadOrders();
   });
-  $('filtroStatusOrdem').addEventListener('click', (event) => {
+  $('filtroStatusOrdem')?.addEventListener('click', (event) => {
     const presetBtn = event.target.closest('[data-status-preset]');
     if (!presetBtn) return;
     const preset = presetBtn.dataset.statusPreset;
@@ -793,25 +846,35 @@
     if (dd && dd.open && !dd.contains(event.target)) dd.open = false;
   });
   atualizarResumoStatus();
-  $('dataEmissaoInicial').addEventListener('change', loadOrders);
-  $('dataEmissaoFinal').addEventListener('change', loadOrders);
-  $('btnNovaOrdemDireta').addEventListener('click', startDirectOrder);
-  $('btnFecharElaboracao').addEventListener('click', () => {
-    $('painelElaboracao').hidden = true;
+  $('dataEmissaoInicial')?.addEventListener('change', loadOrders);
+  $('dataEmissaoFinal')?.addEventListener('change', loadOrders);
+  $('btnNovaOrdemDireta')?.addEventListener('click', startDirectOrder);
+  $('btnFecharElaboracao')?.addEventListener('click', () => {
+    if ($('painelElaboracao')) $('painelElaboracao').hidden = true;
   });
-  $('btnConfirmarOrdem').addEventListener('click', confirmOrder);
-  $('btnAplicarFornecedorTodos').addEventListener('click', applySupplierToAll);
-  $('btnBuscarProdutoDireta').addEventListener('click', searchDirectProducts);
-  $('btnFecharProdutosDireta').addEventListener('click', () => {
-    $('dialogProdutosDireta').close();
+  $('btnCancelarElaboracao')?.addEventListener('click', () => {
+    state.solicitacao = null;
+    state.linhas = [];
+    $('tbodyElaboracao')?.replaceChildren();
+    setStatus('statusOrdem', '');
+    if ($('painelElaboracao')) $('painelElaboracao').hidden = true;
   });
-  $('buscaProdutoDireta').addEventListener('keydown', (event) => {
+  $('tbodyElaboracao')?.addEventListener('input', atualizarTotalElaboracao);
+  $('frete')?.addEventListener('input', atualizarTotalElaboracao);
+  $('outrasDespesas')?.addEventListener('input', atualizarTotalElaboracao);
+  $('btnConfirmarOrdem')?.addEventListener('click', confirmOrder);
+  $('btnAplicarFornecedorTodos')?.addEventListener('click', applySupplierToAll);
+  $('btnBuscarProdutoDireta')?.addEventListener('click', searchDirectProducts);
+  $('btnFecharProdutosDireta')?.addEventListener('click', () => {
+    $('dialogProdutosDireta')?.close();
+  });
+  $('buscaProdutoDireta')?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
       searchDirectProducts();
     }
   });
-  $('btnAdicionarDireta').addEventListener('click', addDirectItem);
+  $('btnAdicionarDireta')?.addEventListener('click', addDirectItem);
   function ativarAbaDetalhe(aba) {
     document.querySelectorAll('.tab-detalhe').forEach((btn) => {
       btn.classList.toggle('ativo', btn.dataset.detalheTab === aba);
@@ -826,17 +889,17 @@
   document.querySelectorAll('.tab-detalhe').forEach((btn) => {
     btn.addEventListener('click', () => ativarAbaDetalhe(btn.dataset.detalheTab));
   });
-  $('btnPreencherRecebimentoTotal').addEventListener('click', () => {
-    $('tbodyRecebimento').querySelectorAll('[data-receber-item]').forEach((input) => {
+  $('btnPreencherRecebimentoTotal')?.addEventListener('click', () => {
+    $('tbodyRecebimento')?.querySelectorAll('[data-receber-item]').forEach((input) => {
       if (!input.disabled && Number(input.max) > 0) input.value = input.max;
     });
   });
-  $('btnFecharDetalhe').addEventListener('click', () => {
-    $('painelDetalheOrdem').hidden = true;
+  $('btnFecharDetalhe')?.addEventListener('click', () => {
+    if ($('painelDetalheOrdem')) $('painelDetalheOrdem').hidden = true;
   });
-  $('btnRegistrarRecebimento').addEventListener('click', registerReceipt);
-  $('btnImprimirOrdem').addEventListener('click', () => window.print());
-  $('btnEmailOrdem').addEventListener('click', prepareEmail);
+  $('btnRegistrarRecebimento')?.addEventListener('click', registerReceipt);
+  $('btnImprimirOrdem')?.addEventListener('click', () => window.print());
+  $('btnEmailOrdem')?.addEventListener('click', prepareEmail);
 
   if (!token()) {
     location.replace('/login.html');

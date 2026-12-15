@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Tipos de Documento — Fiscal</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/tipos-documento/tipos-documento.css" />
+</head>
+<body data-permission="cadastros.tipos_documento.acessar">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Cadastro Fiscal — Tipos de Documento</h1>
+        <p class="sub">Gerencie documentos fiscais, tributários, financeiros e comerciais utilizados nos módulos do sistema.</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-cadastros.html">Cadastros</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2 id="tituloForm">Novo tipo de documento</h2>
+        <form id="formTipoDoc" class="form-grid">
+          <input id="tipoDocId" type="hidden" />
+          <div><label for="tipoDocCodigo">Código</label><input id="tipoDocCodigo" readonly placeholder="Automático" /></div>
+          <div><label for="tipoDocSigla">Sigla / Tipo *</label><input id="tipoDocSigla" maxlength="40" placeholder="Ex.: NF-e, NFS-e, Boleto" required /></div>
+          <div class="col-2"><label for="tipoDocNome">Nome completo *</label><input id="tipoDocNome" maxlength="140" placeholder="Ex.: Nota Fiscal Eletrônica" required /></div>
+          <div><label for="tipoDocCategoria">Categoria *</label>
+            <select id="tipoDocCategoria">
+              <option value="FISCAL">Fiscal</option>
+              <option value="TRIBUTARIO">Tributário / Guia</option>
+              <option value="FINANCEIRO">Financeiro</option>
+              <option value="COMERCIAL">Comercial</option>
+              <option value="OUTRO">Outro</option>
+            </select>
+          </div>
+          <div><label for="tipoDocModelo">Modelo fiscal</label><input id="tipoDocModelo" maxlength="20" placeholder="Ex.: 55, 65, 57" /></div>
+          <div><label for="tipoDocExigeChave">Exige chave de acesso</label>
+            <select id="tipoDocExigeChave"><option value="0">Não</option><option value="1">Sim (44 dígitos)</option></select>
+          </div>
+          <div><label for="tipoDocExigeNumero">Exige número</label>
+            <select id="tipoDocExigeNumero"><option value="1">Sim</option><option value="0">Não</option></select>
+          </div>
+          <div class="col-2"><label for="tipoDocDescricao">Descrição / Observações</label><input id="tipoDocDescricao" maxlength="300" /></div>
+          <div><label for="tipoDocStatus">Situação</label>
+            <select id="tipoDocStatus"><option value="ATIVO">Ativo</option><option value="INATIVO">Inativo</option></select>
+          </div>
+          <div class="acoes-form">
+            <button id="btnSalvar" type="submit">Salvar</button>
+            <button id="btnCancelar" class="sec" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+        <div id="statusForm" class="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Tipos de documento cadastrados</h2>
+        <div class="filtros">
+          <div><label for="filtroBusca">Pesquisar</label><input id="filtroBusca" placeholder="Código, sigla, nome ou modelo" /></div>
+          <div><label for="filtroCategoria">Categoria</label>
+            <select id="filtroCategoria">
+              <option value="TODOS">Todas</option>
+              <option value="FISCAL">Fiscal</option>
+              <option value="TRIBUTARIO">Tributário / Guia</option>
+              <option value="FINANCEIRO">Financeiro</option>
+              <option value="COMERCIAL">Comercial</option>
+              <option value="OUTRO">Outro</option>
+            </select>
+          </div>
+          <div><label for="filtroAtivos">Situação</label>
+            <select id="filtroAtivos">
+              <option value="TODOS">Todos</option>
+              <option value="ATIVOS">Somente ativos</option>
+            </select>
+          </div>
+          <button id="btnFiltrar" class="sec" type="button">Filtrar</button>
+        </div>
+        <div id="statusLista" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Sigla</th>
+                <th>Nome</th>
+                <th>Categoria</th>
+                <th>Modelo</th>
+                <th>Chave</th>
+                <th>Número</th>
+                <th>Situação</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyTiposDoc"><tr><td colspan="9" class="muted">Carregando tipos de documento...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/tipos-documento/tipos-documento.js"></script>
+</body>
+</html>

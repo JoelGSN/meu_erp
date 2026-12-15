@@ -9,31 +9,42 @@
 .linha-acoes button,.linha-pesquisa button,.acoes-tabela button { width:auto; min-width:92px; min-height:34px; margin:0; padding:7px 11px; font-size:12px; }
 .linha-acoes { margin-top:12px; }
 .linha-acoes button { min-width:140px; }
-.grade-campos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+.grade-campos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 12px; }
 .grade-campos .campo-largo { grid-column:1 / -1; }
-.grade-campos textarea,#dialogPagamento textarea { width:100%; resize:vertical; border:1px solid var(--cor-borda); border-radius:10px; padding:10px 12px; color:var(--text); background:var(--cor-fundo-controle); font:inherit; }
+.grade-campos textarea,#dialogPagamento textarea,#dialogPagamentoLote textarea { width:100%; resize:vertical; border:1px solid var(--cor-borda); border-radius:10px; padding:10px 12px; color:var(--text); background:var(--cor-fundo-controle); font:inherit; }
 .status-compras { min-height:20px; margin-top:10px; color:var(--muted); font-size:13px; white-space:pre-wrap; }
-.table-wrap { max-height:58vh; overflow:auto; border:1px solid var(--cor-borda); border-radius:10px; }
-.table-wrap table { min-width:760px; }
+.table-wrap { max-height:58vh; overflow:auto; border:1px solid var(--cor-borda); border-radius:10px; margin-top:10px; }
+.table-wrap table { min-width:820px; }
 .acoes-tabela { justify-content:flex-start; flex-wrap:nowrap; }
 .acoes-tabela button { min-width:72px; padding:5px 8px; }
 .tag { display:inline-block; border-radius:999px; padding:3px 8px; font-size:11px; background:var(--cor-fundo-pill); color:var(--cor-texto-pill); }
 .tag-urgente { color:#ffd0d0; background:#492222; }
+.tag-pendente { color:#fde047; background:#422006; }
+.tag-conferido { color:#bbf7d0; background:#14532d; }
 .empty { color:var(--muted); text-align:center; }
-.indicadores-fin { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+.indicadores-fin { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin-bottom:14px; }
 .indicadores-fin .card { padding:11px; }
-.indicadores-fin strong { display:block; margin-top:4px; font-size:18px; }
+.indicadores-fin strong { display:block; margin-top:4px; font-size:17px; }
 .painel-detalhe { margin-top:16px; }
 .permissao-aviso { margin:8px 0; color:var(--muted); font-size:12px; }
-#dialogPagamento { width:min(520px,92vw); max-height:90vh; overflow:auto; padding:18px; border:1px solid var(--cor-borda); border-radius:14px; background:var(--cor-fundo-janela-secundaria); color:var(--cor-texto-principal); color-scheme:dark; box-shadow:0 12px 36px var(--cor-sombra-forte); }
-#dialogPagamento::backdrop { background:rgba(0,0,0,.62); }
-#dialogPagamento h2 { margin-top:0; }
+.bloco-form { border:1px solid var(--cor-borda); border-radius:12px; padding:12px; margin-top:12px; }
+.bloco-form h3 { margin:0 0 8px; font-size:15px; }
+.lista-recebimentos-nf { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow:auto; padding:6px; border:1px solid var(--cor-borda); border-radius:8px; margin-top:6px; }
+.lista-recebimentos-nf label { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; cursor:pointer; font-weight:normal; }
+.lista-recebimentos-nf input[type="checkbox"], .chk-lote { width:auto; margin:0; }
+#dialogPagamento, #dialogPagamentoLote { width:min(640px,94vw); max-height:90vh; overflow:auto; padding:18px; border:1px solid var(--cor-borda); border-radius:14px; background:var(--cor-fundo-janela-secundaria); color:var(--cor-texto-principal); color-scheme:dark; box-shadow:0 12px 36px var(--cor-sombra-forte); }
+#dialogPagamento::backdrop, #dialogPagamentoLote::backdrop { background:rgba(0,0,0,.62); }
+#dialogPagamento h2, #dialogPagamentoLote h2 { margin-top:0; }
 
-@media(max-width:950px) { .compras-topo { flex-direction:column; } }
+@media(max-width:950px) { .compras-topo { flex-direction:column; } .grade-campos { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:620px) {
   .grade-campos { grid-template-columns:1fr; }
   .grade-campos .campo-largo { grid-column:auto; }
   .compras-topo .topbar-acoes { width:100%; flex-wrap:wrap; }
   .compras-topo .btn-topo { flex:1 1 110px; }
   .linha-acoes button,.linha-pesquisa button { flex:1 1 130px; }
+}
+@media print {
+  .topbar, .linha-acoes, #painelCadastroConta, #painelDetalheConta, #cadastrosFinanceiros, #painelListaContas .grade-campos { display:none!important; }
+  .table-wrap { max-height:none!important; overflow:visible!important; }
 }

@@ -154,11 +154,27 @@
     document.body.dataset.flagsUsuario = JSON.stringify(usuario.flags || {});
   }
 
+  function carregarSidebar(usuario) {
+    if (!usuario || document.body?.classList.contains('pagina-login')) return;
+    if (typeof window.iniciarSidebarGlobal === 'function') {
+      window.iniciarSidebarGlobal(usuario);
+      return;
+    }
+    if (document.querySelector('script[data-sidebar-global]')) return;
+    const s = document.createElement('script');
+    s.src = '/compartilhado/js/sidebar.js';
+    s.dataset.sidebarGlobal = '1';
+    s.onload = () => {
+      if (typeof window.iniciarSidebarGlobal === 'function') window.iniciarSidebarGlobal(usuario);
+    };
+    document.head.appendChild(s);
+  }
+
   async function init() {
     const usuario = await buscarUsuario();
     window.__usuarioAutenticado = usuario;
-    mostrarUsuarioLogado(usuario);
     aplicar(usuario);
+    carregarSidebar(usuario);
     document.dispatchEvent(new CustomEvent('usuario-carregado', { detail: usuario }));
   }
 

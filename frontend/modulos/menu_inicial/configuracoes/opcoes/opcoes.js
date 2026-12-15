@@ -13,6 +13,11 @@ const PERMISSOES_NOVAS = {
   'cadastros.depositos.acessar':'permCadastroDepositos',
   'cadastros.motivos_estoque.acessar':'permCadastroMotivosEstoque',
   'cadastros.parametros_estoque.acessar':'permCadastroParametrosEstoque',
+  'cadastros.tipos_documento.acessar':'permCadastroTiposDocumento',
+  'cadastros.categorias_despesa.acessar':'permCadastroCategoriasDespesa',
+  'dashboard.estoque.visualizar':'permDashboardEstoque',
+  'dashboard.compras.visualizar':'permDashboardCompras',
+  'dashboard.financeiro.visualizar':'permDashboardFinanceiro',
   'estoque.posicao.visualizar':'permEstoquePosicao',
   'estoque.movimentacao.registrar':'permEstoqueMovimentar',
   'estoque.movimentacao.consultar':'permEstoqueHistorico',
@@ -30,7 +35,9 @@ const PERMISSOES_NOVAS = {
   'financeiro.contas_pagar.pagar':'permPagarPagar',
   'financeiro.contas_pagar.estornar':'permPagarEstornar',
   'financeiro.contas_pagar.cancelar':'permPagarCancelar',
+  'financeiro.contas_pagar.conferir':'permPagarConferir',
   'financeiro.contas_pagar.relatorios':'permPagarRelatorios',
+  'financeiro.contas_pagar.exportar':'permPagarExportar',
 };
 let usuarioAtual = null;
 function el(id){ return document.getElementById(id); }

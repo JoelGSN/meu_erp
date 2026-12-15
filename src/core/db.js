@@ -565,6 +565,84 @@ export async function initDb() {
     }
   }
 
+  await run(`CREATE TABLE IF NOT EXISTS tipos_documento_codigos (
+    codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservado_em TEXT NOT NULL
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS tipos_documento (
+    id TEXT PRIMARY KEY,
+    codigo INTEGER NOT NULL UNIQUE,
+    sigla TEXT NOT NULL,
+    sigla_normalizada TEXT NOT NULL UNIQUE,
+    nome TEXT NOT NULL,
+    categoria TEXT NOT NULL DEFAULT 'FISCAL' CHECK (categoria IN ('FISCAL', 'TRIBUTARIO', 'FINANCEIRO', 'COMERCIAL', 'OUTRO')),
+    modelo_fiscal TEXT,
+    exige_chave_acesso INTEGER NOT NULL DEFAULT 0 CHECK (exige_chave_acesso IN (0, 1)),
+    exige_numero INTEGER NOT NULL DEFAULT 1 CHECK (exige_numero IN (0, 1)),
+    descricao TEXT,
+    status TEXT NOT NULL DEFAULT 'ATIVO' CHECK (status IN ('ATIVO', 'INATIVO')),
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL,
+    FOREIGN KEY (codigo) REFERENCES tipos_documento_codigos(codigo) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_tipos_documento_cat_status ON tipos_documento(categoria, status, sigla COLLATE NOCASE)');
+  const qtdTiposDoc = await get('SELECT COUNT(*) AS total FROM tipos_documento');
+  if (Number(qtdTiposDoc?.total || 0) === 0) {
+    const agoraDoc = new Date().toISOString();
+    const docsPadrao = [
+      ['NF-e', 'Nota Fiscal Eletrônica', 'FISCAL', '55', 1, 1, 'Documento fiscal eletrônico de mercadorias (modelo 55).'],
+      ['NFS-e', 'Nota Fiscal de Serviço Eletrônica', 'FISCAL', 'NFS-e', 0, 1, 'Documento fiscal municipal para prestação de serviços.'],
+      ['NFC-e', 'Nota Fiscal de Consumidor Eletrônica', 'FISCAL', '65', 1, 1, 'Documento fiscal eletrônico de varejo ao consumidor (modelo 65).'],
+      ['CT-e', 'Conhecimento de Transporte Eletrônico', 'FISCAL', '57', 1, 1, 'Documento fiscal de prestação de serviço de transporte de cargas (modelo 57).'],
+      ['CT-e OS', 'Conhecimento de Transporte Eletrônico OS', 'FISCAL', '67', 1, 1, 'CT-e para outros serviços (modelo 67).'],
+      ['MDF-e', 'Manifesto Eletrônico de Documentos Fiscais', 'FISCAL', '58', 1, 1, 'Manifesto eletrônico de cargas (modelo 58).'],
+      ['NF-e Avulsa', 'Nota Fiscal Avulsa', 'FISCAL', '55', 0, 1, 'Nota fiscal avulsa emitida por órgão fazendário.'],
+      ['NF Modelo 1/1A', 'Nota Fiscal Modelo 1/1A', 'FISCAL', '01', 0, 1, 'Nota fiscal em papel modelo 1 ou 1A.'],
+      ['NF Produtor', 'Nota Fiscal de Produtor Rural', 'FISCAL', '04', 0, 1, 'Nota fiscal de produtor rural (modelo 04).'],
+      ['CF-e SAT', 'Cupom Fiscal Eletrônico SAT', 'FISCAL', '59', 1, 1, 'Cupom fiscal eletrônico emitido via SAT (modelo 59).'],
+      ['Cupom Fiscal', 'Cupom Fiscal ECF', 'FISCAL', '2D', 0, 1, 'Cupom fiscal emitido em emissor ECF.'],
+      ['NFCom', 'Nota Fiscal Fatura de Serviços de Comunicação', 'FISCAL', '62', 1, 1, 'Nota fiscal eletrônica de comunicação e telecomunicação (modelo 62).'],
+      ['NF3-e', 'Nota Fiscal de Energia Elétrica Eletrônica', 'FISCAL', '66', 1, 1, 'Nota fiscal eletrônica de energia elétrica (modelo 66).'],
+      ['DARF', 'Documento de Arrecadação de Receitas Federais', 'TRIBUTARIO', null, 0, 1, 'Guia de pagamento de tributos federais.'],
+      ['DAS', 'Documento de Arrecadação do Simples Nacional', 'TRIBUTARIO', null, 0, 1, 'Guia única de arrecadação do Simples Nacional.'],
+      ['GNRE', 'Guia Nacional de Recolhimento de Tributos Estaduais', 'TRIBUTARIO', null, 0, 1, 'Guia para recolhimento de tributos estaduais em outras UFs.'],
+      ['GPS', 'Guia da Previdência Social', 'TRIBUTARIO', null, 0, 1, 'Guia de recolhimento previdenciário.'],
+      ['GRF / FGTS', 'Guia de Recolhimento do FGTS', 'TRIBUTARIO', null, 0, 1, 'Guia de recolhimento do FGTS.'],
+      ['DAE / DARE', 'Documento de Arrecadação Estadual', 'TRIBUTARIO', null, 0, 1, 'Guia de arrecadação estadual (ICMS, taxas estaduais).'],
+      ['DAM', 'Documento de Arrecadação Municipal', 'TRIBUTARIO', null, 0, 1, 'Guia de arrecadação municipal (ISS, IPTU, taxas).'],
+      ['Boleto', 'Boleto Bancário', 'FINANCEIRO', null, 0, 1, 'Título de cobrança bancária.'],
+      ['Fatura', 'Fatura Comercial / Serviços', 'FINANCEIRO', null, 0, 1, 'Fatura consolidada de cobrança comercial ou de serviços.'],
+      ['Duplicata', 'Duplicata Mercantil', 'FINANCEIRO', null, 0, 1, 'Título de crédito mercantil.'],
+      ['Nota de Débito', 'Nota de Débito', 'FINANCEIRO', null, 0, 1, 'Documento de cobrança de reembolso ou débito financeiro.'],
+      ['Recibo', 'Recibo de Pagamento / RPA', 'COMERCIAL', null, 0, 1, 'Recibo simples ou Recibo de Pagamento Autônomo.'],
+      ['Romaneio', 'Romaneio de Entrega / Carga', 'COMERCIAL', null, 0, 1, 'Documento de conferência física de recebimento ou expedição.'],
+      ['Contrato', 'Contrato / Pedido Formal', 'COMERCIAL', null, 0, 1, 'Documento contratual de prestação contínua ou compra.'],
+      ['Outros', 'Outros Documentos', 'OUTRO', null, 0, 0, 'Outros tipos de documentos não classificados acima.'],
+    ];
+    for (const [siglaDoc, nomeDoc, catDoc, modDoc, exigeChave, exigeNum, descDoc] of docsPadrao) {
+      const codRes = await run('INSERT INTO tipos_documento_codigos (reservado_em) VALUES (?)', [agoraDoc]);
+      await run(
+        `INSERT INTO tipos_documento
+         (id, codigo, sigla, sigla_normalizada, nome, categoria, modelo_fiscal, exige_chave_acesso, exige_numero, descricao, status, criado_em, atualizado_em)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ATIVO', ?, ?)`,
+        [
+          crypto.randomUUID(),
+          codRes.lastID,
+          siglaDoc,
+          siglaDoc.normalize('NFC').toLocaleLowerCase('pt-BR'),
+          nomeDoc,
+          catDoc,
+          modDoc,
+          exigeChave,
+          exigeNum,
+          descDoc,
+          agoraDoc,
+          agoraDoc,
+        ]
+      );
+    }
+  }
+
   await run(`CREATE TABLE IF NOT EXISTS estoque_parametros (
     id TEXT PRIMARY KEY,
     produto_id TEXT NOT NULL,
@@ -745,9 +823,18 @@ export async function initDb() {
   await run('CREATE INDEX IF NOT EXISTS idx_condicoes_pagamento_status_nome ON condicoes_pagamento(status,nome COLLATE NOCASE)');
   await run(`CREATE TABLE IF NOT EXISTS categorias_despesa (
     id TEXT PRIMARY KEY, nome TEXT NOT NULL, nome_normalizado TEXT NOT NULL UNIQUE,
+    centro_custo_id TEXT,
     status TEXT NOT NULL DEFAULT 'ATIVA' CHECK (status IN ('ATIVA','INATIVA')),
     criado_por TEXT, criado_em TEXT NOT NULL, atualizado_em TEXT NOT NULL
   )`);
+  const colsCatProd = new Set((await all('PRAGMA table_info(categorias_produtos)')).map((c) => c.name));
+  if (!colsCatProd.has('centro_custo_id')) {
+    await run('ALTER TABLE categorias_produtos ADD COLUMN centro_custo_id TEXT');
+  }
+  const colsCatDesp = new Set((await all('PRAGMA table_info(categorias_despesa)')).map((c) => c.name));
+  if (!colsCatDesp.has('centro_custo_id')) {
+    await run('ALTER TABLE categorias_despesa ADD COLUMN centro_custo_id TEXT');
+  }
 
   await run(`CREATE TABLE IF NOT EXISTS solicitacoes_compra_codigos (
     codigo INTEGER PRIMARY KEY AUTOINCREMENT, reservado_em TEXT NOT NULL
@@ -864,6 +951,23 @@ export async function initDb() {
   )`);
   const colunasContasPagar = new Set((await all('PRAGMA table_info(contas_pagar)')).map((c) => c.name));
   if (!colunasContasPagar.has('recebimento_id')) await run('ALTER TABLE contas_pagar ADD COLUMN recebimento_id TEXT');
+  if (!colunasContasPagar.has('situacao_conferencia')) await run("ALTER TABLE contas_pagar ADD COLUMN situacao_conferencia TEXT NOT NULL DEFAULT 'CONFERIDO'");
+  if (!colunasContasPagar.has('conferido_por')) await run('ALTER TABLE contas_pagar ADD COLUMN conferido_por TEXT');
+  if (!colunasContasPagar.has('conferido_por_nome')) await run('ALTER TABLE contas_pagar ADD COLUMN conferido_por_nome TEXT');
+  if (!colunasContasPagar.has('conferido_em')) await run('ALTER TABLE contas_pagar ADD COLUMN conferido_em TEXT');
+  if (!colunasContasPagar.has('conferencia_observacao')) await run('ALTER TABLE contas_pagar ADD COLUMN conferencia_observacao TEXT');
+  if (!colunasContasPagar.has('condicao_pagamento_id')) await run('ALTER TABLE contas_pagar ADD COLUMN condicao_pagamento_id TEXT');
+  await run(`CREATE TABLE IF NOT EXISTS contas_pagar_recebimentos (
+    id TEXT PRIMARY KEY,
+    conta_id TEXT NOT NULL,
+    recebimento_id TEXT NOT NULL UNIQUE,
+    criado_em TEXT NOT NULL,
+    FOREIGN KEY (conta_id) REFERENCES contas_pagar(id) ON DELETE RESTRICT,
+    FOREIGN KEY (recebimento_id) REFERENCES recebimentos_compra(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_recebimentos_conta ON contas_pagar_recebimentos(conta_id)');
+  await run(`INSERT OR IGNORE INTO contas_pagar_recebimentos (id, conta_id, recebimento_id, criado_em)
+    SELECT id || '-rec', id, recebimento_id, criado_em FROM contas_pagar WHERE recebimento_id IS NOT NULL`);
   await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_recebimento ON contas_pagar(recebimento_id) WHERE recebimento_id IS NOT NULL');
   await run(`CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_doc_fornecedor
     ON contas_pagar(fornecedor_id,documento_numero) WHERE fornecedor_id IS NOT NULL AND documento_numero IS NOT NULL AND documento_numero<>''`);
@@ -892,6 +996,28 @@ export async function initDb() {
   )`);
   await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_estorno_unico ON contas_pagar_pagamentos(pagamento_original_id) WHERE tipo="ESTORNO"');
   await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_pagamentos_parcela ON contas_pagar_pagamentos(parcela_id,criado_em)');
+  await run(`CREATE TABLE IF NOT EXISTS contas_pagar_itens (
+    id TEXT PRIMARY KEY,
+    conta_id TEXT NOT NULL,
+    recebimento_id TEXT,
+    recebimento_item_id TEXT,
+    produto_id TEXT,
+    descricao_item TEXT NOT NULL,
+    quantidade_micros INTEGER NOT NULL DEFAULT 0,
+    unidade_medida TEXT,
+    valor_unitario_centavos INTEGER NOT NULL DEFAULT 0,
+    subtotal_centavos INTEGER NOT NULL DEFAULT 0,
+    categoria_produto_id TEXT,
+    centro_custo_id TEXT,
+    tipo_fluxo TEXT NOT NULL DEFAULT 'DEBITO' CHECK (tipo_fluxo IN ('CREDITO', 'DEBITO')),
+    grupo_caixa_id TEXT,
+    criado_em TEXT NOT NULL,
+    FOREIGN KEY (conta_id) REFERENCES contas_pagar(id) ON DELETE RESTRICT,
+    FOREIGN KEY (centro_custo_id) REFERENCES centros_custo(id) ON DELETE RESTRICT,
+    FOREIGN KEY (grupo_caixa_id) REFERENCES grupos_caixa(id) ON DELETE RESTRICT
+  )`);
+  await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_itens_conta ON contas_pagar_itens(conta_id)');
+
   await run(`CREATE TABLE IF NOT EXISTS contas_pagar_historico (
     id TEXT PRIMARY KEY, conta_id TEXT NOT NULL, evento TEXT NOT NULL, registro_tipo TEXT NOT NULL,
     registro_id TEXT, dados_anteriores TEXT, dados_novos TEXT, justificativa TEXT,
@@ -903,6 +1029,30 @@ export async function initDb() {
   await run(`CREATE TRIGGER IF NOT EXISTS trg_contas_pagar_pagamentos_sem_delete BEFORE DELETE ON contas_pagar_pagamentos BEGIN SELECT RAISE(ABORT,'Registros de pagamentos não podem ser excluídos.'); END`);
   await run(`CREATE TRIGGER IF NOT EXISTS trg_contas_pagar_historico_sem_update BEFORE UPDATE ON contas_pagar_historico BEGIN SELECT RAISE(ABORT,'Histórico financeiro é imutável.'); END`);
   await run(`CREATE TRIGGER IF NOT EXISTS trg_contas_pagar_historico_sem_delete BEFORE DELETE ON contas_pagar_historico BEGIN SELECT RAISE(ABORT,'Histórico financeiro não pode ser excluído.'); END`);
+
+  const existentesUsoDocs = await all(
+    `SELECT DISTINCT TRIM(documento_origem) AS sigla FROM contas_pagar WHERE TRIM(COALESCE(documento_origem, '')) <> ''
+     UNION
+     SELECT DISTINCT TRIM(documento_tipo) AS sigla FROM recebimentos_compra WHERE TRIM(COALESCE(documento_tipo, '')) <> ''`
+  );
+  if (existentesUsoDocs.length) {
+    const agoraDocImport = new Date().toISOString();
+    for (const row of existentesUsoDocs) {
+      const s = String(row?.sigla || '').trim();
+      if (!s) continue;
+      const norm = s.normalize('NFC').toLocaleLowerCase('pt-BR');
+      const ja = await get('SELECT id FROM tipos_documento WHERE sigla_normalizada=?', [norm]);
+      if (!ja) {
+        const codRes = await run('INSERT INTO tipos_documento_codigos (reservado_em) VALUES (?)', [agoraDocImport]);
+        await run(
+          `INSERT INTO tipos_documento
+           (id, codigo, sigla, sigla_normalizada, nome, categoria, modelo_fiscal, exige_chave_acesso, exige_numero, descricao, status, criado_em, atualizado_em)
+           VALUES (?, ?, ?, ?, ?, 'OUTRO', NULL, 0, 1, 'Importado de lançamentos existentes.', 'ATIVO', ?, ?)`,
+          [crypto.randomUUID(), codRes.lastID, s, norm, s, agoraDocImport, agoraDocImport]
+        );
+      }
+    }
+  }
 
   const colunasTransacoes = await all("PRAGMA table_info(transacoes)");
   const nomesColunasTransacoes = new Set(colunasTransacoes.map((c) => c.name));
@@ -1026,6 +1176,11 @@ export async function initDb() {
     cadastros_depositos_acessar: 'INTEGER NOT NULL DEFAULT 0',
     cadastros_motivos_estoque_acessar: 'INTEGER NOT NULL DEFAULT 0',
     cadastros_parametros_estoque_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_tipos_documento_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    cadastros_categorias_despesa_acessar: 'INTEGER NOT NULL DEFAULT 0',
+    dashboard_estoque_visualizar: 'INTEGER NOT NULL DEFAULT 0',
+    dashboard_compras_visualizar: 'INTEGER NOT NULL DEFAULT 0',
+    dashboard_financeiro_visualizar: 'INTEGER NOT NULL DEFAULT 0',
     estoque_posicao_visualizar: 'INTEGER NOT NULL DEFAULT 0',
     estoque_movimentacao_registrar: 'INTEGER NOT NULL DEFAULT 0',
     estoque_movimentacao_consultar: 'INTEGER NOT NULL DEFAULT 0',
@@ -1045,6 +1200,8 @@ export async function initDb() {
     financeiro_contas_pagar_estornar: 'INTEGER NOT NULL DEFAULT 0',
     financeiro_contas_pagar_cancelar: 'INTEGER NOT NULL DEFAULT 0',
     financeiro_contas_pagar_relatorios: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_conferir: 'INTEGER NOT NULL DEFAULT 0',
+    financeiro_contas_pagar_exportar: 'INTEGER NOT NULL DEFAULT 0',
   };
   for (const [coluna, tipo] of Object.entries(permissoesAdicionais)) {
     if (!nomesColunasUsuarios.has(coluna)) {

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Categorias de Despesa</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/categorias-despesa/categorias-despesa.css" />
+</head>
+<body data-any-permission="cadastros.categorias_despesa.acessar" data-any-flag="flag_opcoes">
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Cadastro de Categorias de Despesa</h1>
+        <p class="sub">Organize as categorias financeiras vinculando o centro de custo padrão.</p>
+      </div>
+      <nav class="topbar-acoes">
+        <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+        <a class="link-botao sec btn-topo nav-contexto" href="/menu-cadastros.html">Cadastros</a>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2 id="tituloForm">Nova categoria de despesa</h2>
+        <form id="formCatDesp" class="form-grid">
+          <input id="catDespId" type="hidden" />
+          <div><label for="catDespNome">Nome *</label><input id="catDespNome" maxlength="120" required /></div>
+          <div><label for="catDespCentro">Centro de custo padrão *</label><select id="catDespCentro" required><option value="">Selecione...</option></select></div>
+          <div><label for="catDespStatus">Situação</label><select id="catDespStatus"><option value="ATIVA">Ativa</option><option value="INATIVA">Inativa</option></select></div>
+          <div class="acoes-form">
+            <button id="btnSalvar" type="submit">Salvar</button>
+            <button id="btnCancelar" class="sec" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+        <div id="statusForm" class="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Categorias de despesa cadastradas</h2>
+        <div id="statusLista" class="status" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Nome</th><th>Centro de custo padrão</th><th>Situação</th><th>Ações</th></tr></thead>
+            <tbody id="tbodyCatDesp"><tr><td colspan="4" class="muted">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/menu_inicial/cadastros/categorias-despesa/categorias-despesa.js"></script>
+</body>
+</html>

@@ -109,7 +109,7 @@ function renderizarQrCodeVisual(container, cobranca) {
     const quantidade = qr.getModuleCount();
     const tamanho = 520;
     const escala = Math.floor(tamanho / (quantidade + 8));
-    const margem = Math.floor((tamanho - quantidade * escala) / 2);
+    const margemPx = Math.floor((tamanho - quantidade * escala) / 2);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = tamanho;
     canvas.className = 'qr-canvas';
@@ -121,7 +121,7 @@ function renderizarQrCodeVisual(container, cobranca) {
     for (let linha = 0; linha < quantidade; linha += 1) {
       for (let coluna = 0; coluna < quantidade; coluna += 1) {
         if (qr.isDark(linha, coluna)) {
-          contexto.fillRect((coluna + margem) * escala, (linha + margem) * escala, escala, escala);
+          contexto.fillRect(margemPx + coluna * escala, margemPx + linha * escala, escala, escala);
         }
       }
     }
