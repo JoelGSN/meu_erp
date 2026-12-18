@@ -53,17 +53,33 @@
         <input id="usuarioSenha2" type="password" autocomplete="new-password" />
         <fieldset class="permissoes-especiais">
           <legend>PERMISSÕES DE CONTAS A RECEBER</legend>
-          <label><input type="checkbox" id="flagExtrato" style="width:auto"> Extrato</label>
+          <label><input type="checkbox" id="flagExtrato" style="width:auto"> Extrato Bancário</label>
           <label><input type="checkbox" id="flagRecebimento" style="width:auto"> Recebimento Pix</label>
-          <label><input type="checkbox" id="flagConciliacao" style="width:auto"> Conciliação</label>
+          <label><input type="checkbox" id="flagConciliacao" style="width:auto"> Conciliações (Pix, Pagar e Receber)</label>
           <label><input type="checkbox" id="flagValidacaoPix" style="width:auto"> Validação de Pix</label>
+          <label><input type="checkbox" id="permReceberVisualizar" style="width:auto"> Títulos a Receber e Divergências Pix (visualizar)</label>
+          <label><input type="checkbox" id="permReceberCriar" style="width:auto"> Criar títulos a receber</label>
+          <label><input type="checkbox" id="permReceberReceber" style="width:auto"> Registrar recebimentos e baixas</label>
+          <label><input type="checkbox" id="permReceberEstornar" style="width:auto"> Estornar recebimentos</label>
+          <label><input type="checkbox" id="permReceberCancelar" style="width:auto"> Cancelar títulos a receber</label>
+          <label><input type="checkbox" id="permReceberRelatorios" style="width:auto"> Relatórios de Contas a Receber</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>TESOURARIA, BANCOS E FLUXO DE CAIXA</legend>
+          <label><input type="checkbox" id="permBancosMovVisualizar" style="width:auto"> Bancos e Movimentações (visualizar)</label>
+          <label><input type="checkbox" id="permBancosMovCriar" style="width:auto"> Lançar movimentações e saldo inicial</label>
+          <label><input type="checkbox" id="permBancosTransferencia" style="width:auto"> Transferências entre contas próprias</label>
+          <label><input type="checkbox" id="permFluxoCaixaVisualizar" style="width:auto"> Fluxo de Caixa e Relatórios Financeiros</label>
         </fieldset>
         <fieldset class="permissoes-especiais">
           <legend>PERMISSÕES DE CADASTROS</legend>
           <label><input type="checkbox" id="permCadastroGruposCaixa" style="width:auto"> Cadastro de grupos de caixa</label>
           <label><input type="checkbox" id="permCadastroContas" style="width:auto"> Cadastro de contas e chaves Pix</label>
           <label><input type="checkbox" id="permCadastroFornecedores" style="width:auto"> Cadastro de fornecedores</label>
+          <label><input type="checkbox" id="permCadastroClientes" style="width:auto"> Cadastro de clientes</label>
           <label><input type="checkbox" id="permCadastroProdutos" style="width:auto"> Cadastro de produtos e estoque</label>
+          <label><input type="checkbox" id="permCadastroMargemVisualizar" style="width:auto"> Margem de lucro (visualizar)</label>
+          <label><input type="checkbox" id="permCadastroMargemGerenciar" style="width:auto"> Margem de lucro (cadastrar/editar)</label>
           <label><input type="checkbox" id="permCadastroCategorias" style="width:auto"> Cadastro de categorias de produtos</label>
           <label><input type="checkbox" id="permCadastroCentrosCusto" style="width:auto"> Cadastro de centros de custo</label>
           <label><input type="checkbox" id="permCadastroCondicoesPagamento" style="width:auto"> Cadastro de condições de pagamento</label>
@@ -79,6 +95,7 @@
           <label><input type="checkbox" id="permDashboardEstoque" style="width:auto"> Dashboard — Estoque</label>
           <label><input type="checkbox" id="permDashboardCompras" style="width:auto"> Dashboard — Compras e Suprimentos</label>
           <label><input type="checkbox" id="permDashboardFinanceiro" style="width:auto"> Dashboard — Financeiro</label>
+          <label><input type="checkbox" id="permDashboardVendas" style="width:auto"> Dashboard — Vendas</label>
         </fieldset>
         <fieldset class="permissoes-especiais">
           <legend>PERMISSÕES DE ESTOQUE</legend>
@@ -97,8 +114,36 @@
         <fieldset class="permissoes-especiais">
           <legend>PERMISSÕES DE COMPRAS</legend>
           <label><input type="checkbox" id="permComprasSolicitacao" style="width:auto"> Criar solicitações de compra</label>
-          <label><input type="checkbox" id="permComprasOrdem" style="width:auto"> Criar ordens de compra</label>
+          <label><input type="checkbox" id="permComprasOrdemVisualizar" style="width:auto"> Consultar ordens e recebimentos de compra</label>
+          <label><input type="checkbox" id="permComprasOrdem" style="width:auto"> Criar ordens de compra e recebimentos</label>
           <label><input type="checkbox" id="permComprasDireta" style="width:auto"> Criar ordens de compra sem solicitação</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>PERMISSÕES DE VENDAS</legend>
+          <label><input type="checkbox" id="permVendasOrcamentoVisualizar" style="width:auto"> Orçamentos de Venda (visualizar)</label>
+          <label><input type="checkbox" id="permVendasOrcamentoCriar" style="width:auto"> Orçamentos de Venda (criar/editar)</label>
+          <label><input type="checkbox" id="permVendasOrcamentoAprovar" style="width:auto"> Orçamentos de Venda (aprovar)</label>
+          <label><input type="checkbox" id="permVendasOrcamentoReabrir" style="width:auto"> Orçamentos de Venda (reabrir)</label>
+          <label><input type="checkbox" id="permVendasOrcamentoCancelar" style="width:auto"> Orçamentos de Venda (cancelar)</label>
+          <label><input type="checkbox" id="permVendasPedidoVisualizar" style="width:auto"> Pedidos de Venda (visualizar)</label>
+          <label><input type="checkbox" id="permVendasPedidoCriar" style="width:auto"> Pedidos de Venda (criar/editar/converter)</label>
+          <label><input type="checkbox" id="permVendasPedidoConfirmar" style="width:auto"> Pedidos de Venda (confirmar)</label>
+          <label><input type="checkbox" id="permVendasPedidoFaturar" style="width:auto"> Pedidos de Venda (faturar)</label>
+          <label><input type="checkbox" id="permVendasPedidoCancelar" style="width:auto"> Pedidos de Venda (cancelar)</label>
+          <label><input type="checkbox" id="permVendasReservaConsultar" style="width:auto"> Reservas de estoque (consultar)</label>
+          <label><input type="checkbox" id="permVendasReservaCriar" style="width:auto"> Reservas de estoque (criar)</label>
+          <label><input type="checkbox" id="permVendasReservaLiberar" style="width:auto"> Reservas de estoque (liberar)</label>
+          <label><input type="checkbox" id="permVendasRelatoriosVisualizar" style="width:auto"> Relatórios de Vendas (visualizar)</label>
+          <label><input type="checkbox" id="permVendasRelatoriosExportar" style="width:auto"> Relatórios de Vendas (exportar CSV)</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>PERMISSÕES DE PDV</legend>
+          <label><input type="checkbox" id="permVendasPdvOperar" style="width:auto"> Acessar e operar o PDV (Venda Rápida)</label>
+          <label><input type="checkbox" id="permVendasPdvEstornar" style="width:auto"> Estornar vendas no PDV</label>
+        </fieldset>
+        <fieldset class="permissoes-especiais">
+          <legend>FISCAL</legend>
+          <label><input type="checkbox" id="permFiscalLancarNF" style="width:auto"> Lançar Notas Fiscais (módulo Fiscal)</label>
         </fieldset>
         <fieldset class="permissoes-especiais">
           <legend>PERMISSÕES FINANCEIRAS — CONTAS A PAGAR</legend>
@@ -108,7 +153,7 @@
           <label><input type="checkbox" id="permPagarPagar" style="width:auto"> Registrar pagamentos</label>
           <label><input type="checkbox" id="permPagarEstornar" style="width:auto"> Estornar pagamentos</label>
           <label><input type="checkbox" id="permPagarCancelar" style="width:auto"> Cancelar contas a pagar</label>
-          <label><input type="checkbox" id="permPagarConferir" style="width:auto"> Conferir títulos e notas fiscais</label>
+          <label><input type="checkbox" id="permPagarConferir" style="width:auto"> Lançar NF e conferir títulos (libera pagamento)</label>
           <label><input type="checkbox" id="permPagarRelatorios" style="width:auto"> Consultar relatórios financeiros</label>
           <label><input type="checkbox" id="permPagarExportar" style="width:auto"> Exportar relatórios financeiros</label>
         </fieldset>
@@ -147,6 +192,53 @@
             <thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Detalhe</th></tr></thead>
             <tbody id="tabelaAuditoria"><tr><td colspan="4" style="color:var(--muted)">Carregando...</td></tr></tbody>
           </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h3 style="margin:0 0 4px">Governança RBAC — Perfis por Setor, Alçadas e Histórico</h3>
+      <p class="sub" style="margin:0 0 12px">Atribua perfis reutilizáveis aos usuários, defina exceções ou limites de alçada e acompanhe o histórico permanente de alterações.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+        <div>
+          <label for="rbacUsuarioSel">Usuário para governança</label>
+          <select id="rbacUsuarioSel"><option value="">Selecione um usuário...</option></select>
+          <div id="rbacPerfisCheckboxes" style="margin:10px 0;display:flex;flex-direction:column;gap:6px"></div>
+
+          <label for="rbacPermissaoExc">Exceção / Alçada individual (opcional)</label>
+          <select id="rbacPermissaoExc"><option value="">Nenhuma exceção nesta ação</option></select>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+            <div>
+              <label for="rbacEfeitoExc">Efeito</label>
+              <select id="rbacEfeitoExc"><option value="CONCEDER">Conceder</option><option value="REVOGAR">Revogar</option></select>
+            </div>
+            <div>
+              <label for="rbacLimiteExc">Limite alçada (R$)</label>
+              <input id="rbacLimiteExc" type="number" step="0.01" min="0" placeholder="Sem limite"/>
+            </div>
+          </div>
+          <label style="margin-top:8px"><input type="checkbox" id="rbacRequerAprovExc" style="width:auto"> Exigir aprovação gerencial</label>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button id="btnSalvarGovernanca" type="button">Salvar governança</button>
+          </div>
+          <div id="statusGovernanca" class="status"></div>
+        </div>
+
+        <div>
+          <h4 style="margin:0 0 8px">Perfis cadastrados por setor</h4>
+          <div class="table-wrap" style="max-height:190px;margin-bottom:12px">
+            <table>
+              <thead><tr><th>Código</th><th>Nome</th><th>Setor</th><th>Permissões</th></tr></thead>
+              <tbody id="tabelaPerfisRbac"><tr><td colspan="4" style="color:var(--muted)">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+          <h4 style="margin:0 0 8px">Histórico permanente de permissões</h4>
+          <div class="table-wrap" style="max-height:190px">
+            <table>
+              <thead><tr><th>Quando</th><th>Alvo</th><th>Alterado por</th><th>Tipo</th></tr></thead>
+              <tbody id="tabelaHistoricoRbac"><tr><td colspan="4" style="color:var(--muted)">Carregando...</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

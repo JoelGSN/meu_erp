@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Início — Dashboard</title>
+  <link rel="stylesheet" href="/modulos/navegacao/menu/menu.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Início</h1>
+        <p class="sub">Visão geral dos setores autorizados para o seu usuário.</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div id="statusDashboard" class="status" role="status">Carregando indicadores...</div>
+
+    <div id="semDashboard" class="panel dashboard-vazio" hidden>
+      <h2>Bem-vindo ao sistema</h2>
+      <p class="sub" style="margin:0;">Utilize o menu lateral à esquerda para acessar os módulos liberados para o seu perfil.</p>
+    </div>
+
+    <div id="painelDashboard" class="dashboard-setores">
+      <section id="setorEstoque" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Estoque</h2>
+            <p class="sub">Posição, rupturas e inventários</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/estoque.html">Abrir Estoque</a>
+        </div>
+        <div id="kpisEstoque" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Produto</th><th>Depósito</th><th>Saldo</th><th>Situação</th></tr></thead>
+            <tbody id="tbodyDashEstoque"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorCompras" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Compras e Suprimentos</h2>
+            <p class="sub">Solicitações, ordens e recebimentos pendentes de NF</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/ordens-compra.html">Abrir Ordens</a>
+        </div>
+        <div id="kpisCompras" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Ordem</th><th>Fornecedor</th><th>Status</th><th>Emissão</th><th>Prev. entrega</th><th>Tempo aberto</th></tr></thead>
+            <tbody id="tbodyDashCompras"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorFinanceiro" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Financeiro — Contas a Pagar</h2>
+            <p class="sub">Compromissos, vencimentos próximos e conferência fiscal</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/contas-pagar.html">Abrir Contas a Pagar</a>
+        </div>
+        <div id="kpisFinanceiro" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Data de vencimento</th><th>Documentos</th><th>Parcelas</th><th>Total a pagar</th></tr></thead>
+            <tbody id="tbodyDashFinanceiro"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/modulos/navegacao/menu/menu-dashboard.js"></script>
+</body>
+</html>

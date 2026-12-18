@@ -23,43 +23,62 @@
       </div>
     </div>
 
+    <nav class="conc-toolbar" aria-label="Telas de Conciliação" style="margin-bottom:14px;">
+      <button id="tabBtnConcPix" type="button">Conciliação de Pix</button>
+      <button id="tabBtnConcCP" class="sec" type="button">Conciliação Contas a Pagar</button>
+      <button id="tabBtnConcCR" class="sec" type="button">Conciliação Contas a Receber</button>
+    </nav>
+
     <div class="panel" style="margin-bottom:16px;">
       <div class="conc-cabecalho-grid">
         <div>
           <h3 style="margin:0 0 8px">Marcar conciliação</h3>
           <p class="sub" style="margin:0">Selecione uma ou mais linhas em cada lado, informe o número do grupo e clique em Conciliar. Use as datas para filtrar o período.</p>
-          <div class="conc-toolbar" style="margin-top:10px">
-            <label for="filtroBancoConciliacao" style="margin:0">Banco do extrato</label>
-            <select id="filtroBancoConciliacao" style="max-width:260px;margin-top:0"><option value="">Todos os bancos</option></select>
-            <button id="btnAplicarFiltroConciliacao" class="sec" type="button">Aplicar filtro</button>
-            <button id="btnLimparFiltroConciliacao" class="sec" type="button">Limpar datas</button>
+          <div class="conc-box-contexto">
+            <div class="conc-toolbar">
+              <label for="filtroBancoConciliacao" style="margin:0">Banco do extrato</label>
+              <select id="filtroBancoConciliacao" style="max-width:260px;margin-top:0"><option value="">Todos os bancos</option></select>
+              <label for="filtroSituacaoConciliacao" style="margin:0">Situação</label>
+              <select id="filtroSituacaoConciliacao" style="max-width:190px;margin-top:0">
+                <option value="TODOS">Todos</option>
+                <option value="A_CONCILIAR">A conciliar</option>
+                <option value="CONCILIADOS">Conciliados</option>
+              </select>
+              <button id="btnAplicarFiltroConciliacao" class="sec" type="button">Aplicar filtro</button>
+              <button id="btnLimparFiltrosConciliacao" class="sec" type="button">Limpar filtros</button>
+            </div>
           </div>
-          <div class="conc-toolbar">
-            <span style="font-size:12px;color:var(--muted);min-width:96px">Extrato:</span>
-            <label for="filtroDataInicialConciliacao" style="margin:0">Data inicial</label>
-            <input id="filtroDataInicialConciliacao" type="date" style="max-width:155px;margin-top:0" />
-            <label for="filtroDataFinalConciliacao" style="margin:0">Data final</label>
-            <input id="filtroDataFinalConciliacao" type="date" style="max-width:155px;margin-top:0" />
-            <label for="flagMesmaDataExtrato" style="display:inline-flex;align-items:center;gap:6px;margin:0 0 0 6px;cursor:pointer;font-size:12px">
-              <input id="flagMesmaDataExtrato" type="checkbox" checked style="width:auto;margin:0" />
-              Usar mesma data do extrato
-            </label>
+          <div class="conc-box-contexto">
+            <div class="conc-toolbar">
+              <span style="font-size:12px;color:var(--muted);min-width:96px">Extrato:</span>
+              <label for="filtroDataInicialConciliacao" style="margin:0">Data inicial</label>
+              <input id="filtroDataInicialConciliacao" type="date" style="max-width:155px;margin-top:0" />
+              <label for="filtroDataFinalConciliacao" style="margin:0">Data final</label>
+              <input id="filtroDataFinalConciliacao" type="date" style="max-width:155px;margin-top:0" />
+              <label for="flagMesmaDataExtrato" style="display:inline-flex;align-items:center;gap:6px;margin:0 0 0 6px;cursor:pointer;font-size:12px">
+                <input id="flagMesmaDataExtrato" type="checkbox" checked style="width:auto;margin:0" />
+                Usar mesma data do extrato
+              </label>
+            </div>
+            <div class="conc-toolbar">
+              <span style="font-size:12px;color:var(--muted);min-width:96px">Geração do Pix:</span>
+              <label for="filtroPixDataInicialConciliacao" style="margin:0">Data inicial</label>
+              <input id="filtroPixDataInicialConciliacao" type="date" style="max-width:155px;margin-top:0" disabled />
+              <label for="filtroPixDataFinalConciliacao" style="margin:0">Data final</label>
+              <input id="filtroPixDataFinalConciliacao" type="date" style="max-width:155px;margin-top:0" disabled />
+              <button id="btnLimparFiltroConciliacao" class="sec" type="button">Limpar datas</button>
+            </div>
           </div>
-          <div class="conc-toolbar">
-            <span style="font-size:12px;color:var(--muted);min-width:96px">Geração do Pix:</span>
-            <label for="filtroPixDataInicialConciliacao" style="margin:0">Data inicial</label>
-            <input id="filtroPixDataInicialConciliacao" type="date" style="max-width:155px;margin-top:0" disabled />
-            <label for="filtroPixDataFinalConciliacao" style="margin:0">Data final</label>
-            <input id="filtroPixDataFinalConciliacao" type="date" style="max-width:155px;margin-top:0" disabled />
-          </div>
-          <div class="conc-toolbar">
-            <label for="grupoNumero" style="margin:0">Grupo</label>
-            <input id="grupoNumero" type="number" min="1" step="1" value="1" />
-            <button id="btnConciliar" type="button">Conciliar selecionados</button>
-            <button id="btnSalvarGruposCaixa" class="sec" type="button">Salvar grupos</button>
-            <button id="btnAtualizarConciliacao" class="sec" type="button">Atualizar</button>
-            <input id="grupoDesfazer" type="number" min="1" step="1" placeholder="Grupo para desfazer" />
-            <button id="btnDesfazerConciliacao" class="sec" type="button">Desfazer grupo</button>
+          <div class="conc-box-contexto">
+            <div class="conc-toolbar">
+              <label for="grupoNumero" style="margin:0">Grupo</label>
+              <input id="grupoNumero" type="number" min="1" step="1" value="1" readonly title="Número automático do próximo grupo de conciliação" />
+              <button id="btnConciliar" type="button">Conciliar selecionados</button>
+              <button id="btnSalvarGruposCaixa" class="sec" type="button">Salvar grupos</button>
+              <button id="btnAtualizarConciliacao" class="sec" type="button">Atualizar</button>
+              <input id="grupoDesfazer" type="number" min="1" step="1" placeholder="Grupo para desfazer" />
+              <button id="btnDesfazerConciliacao" class="sec" type="button">Desfazer grupo</button>
+            </div>
           </div>
           <div id="statusConciliacao" class="status"></div>
         </div>
@@ -69,7 +88,7 @@
             <div class="v" id="totalExtratoMarcado">R$ 0,00</div>
           </div>
           <div class="conc-total-card">
-            <div class="k">Pix marcado</div>
+            <div class="k" id="labelBaseMarcada">Pix marcado</div>
             <div class="v" id="totalPixMarcado">R$ 0,00</div>
           </div>
           <div class="conc-total-card conc-dif-ok" id="cardDiferencaMarcados">
@@ -80,7 +99,7 @@
       </div>
     </div>
 
-    <div class="conc-grid">
+    <div id="painelConcPix" class="conc-grid">
       <div class="panel conc-col">
         <h3 style="margin:0 0 8px">Extrato</h3>
         <div class="table-wrap" style="max-height:420px">
@@ -96,6 +115,48 @@
           <table>
             <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Cobrar de</th><th>Descrição</th><th>Valor</th><th>Status</th></tr></thead>
             <tbody id="tbodyPix"><tr><td colspan="7" style="color:var(--muted)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="painelConcCP" class="conc-grid" hidden>
+      <div class="panel conc-col">
+        <h3 style="margin:0 0 8px">Extrato (Saídas / Débitos)</h3>
+        <div class="table-wrap" style="max-height:420px">
+          <table>
+            <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Banco</th><th>Descrição</th><th>Grupo de caixa</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyExtratoCP"><tr><td colspan="7" style="color:var(--muted)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel conc-col">
+        <h3 style="margin:0 0 8px">Base de Notas — Contas a Pagar</h3>
+        <div class="table-wrap" style="max-height:420px">
+          <table>
+            <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Título / Nota</th><th>Fornecedor</th><th>Banco</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyCP"><tr><td colspan="7" style="color:var(--muted)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="painelConcCR" class="conc-grid" hidden>
+      <div class="panel conc-col">
+        <h3 style="margin:0 0 8px">Extrato (Entradas / Créditos)</h3>
+        <div class="table-wrap" style="max-height:420px">
+          <table>
+            <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Banco</th><th>Descrição</th><th>Grupo de caixa</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyExtratoCR"><tr><td colspan="7" style="color:var(--muted)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel conc-col">
+        <h3 style="margin:0 0 8px">Base de Notas — Contas a Receber</h3>
+        <div class="table-wrap" style="max-height:420px">
+          <table>
+            <thead><tr><th>Sel.</th><th>Grupo</th><th>Data</th><th>Título / Nota</th><th>Cliente</th><th>Banco</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyCR"><tr><td colspan="7" style="color:var(--muted)">Carregando...</td></tr></tbody>
           </table>
         </div>
       </div>

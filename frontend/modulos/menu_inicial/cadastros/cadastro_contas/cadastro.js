@@ -100,13 +100,39 @@ function limparLogoBancoForm() {
   atualizarPreviewLogoBanco('');
 }
 
+function atualizarCamposProvedor() {
+  const provedor = (el('bancoProvedor')?.value || 'pluggy').toLowerCase();
+  const ehCaixa = provedor === 'caixa';
+  const blocoPluggy = el('blocoCredenciaisPluggy');
+  const blocoMp = el('blocoCredenciaisMercadoPago');
+  const blocoTitulo = el('blocoCredenciaisTitulo');
+  const blocoCaixa = el('blocoInfoCaixa');
+  if (blocoPluggy) blocoPluggy.hidden = provedor !== 'pluggy';
+  if (blocoMp) blocoMp.hidden = provedor !== 'mercadopago';
+  if (blocoTitulo) blocoTitulo.hidden = ehCaixa;
+  if (blocoCaixa) blocoCaixa.hidden = !ehCaixa;
+  if (ehCaixa && !el('bancoIdEdicao')?.value) {
+    if (el('bancoTipoConta')) el('bancoTipoConta').value = 'CAIXA';
+    if (el('bancoNome') && !el('bancoNome').value.trim()) el('bancoNome').value = 'Caixa Interno';
+    if (el('bancoNomeIdentificacao') && !el('bancoNomeIdentificacao').value.trim()) el('bancoNomeIdentificacao').value = 'Caixa (Dinheiro em Mãos)';
+  }
+}
+
 function limparFormBanco() {
   el('bancoIdEdicao').value = '';
-  ['bancoNome','bancoItemId','bancoAgencia','bancoConta','bancoTitular','bancoDocumento','bancoIspb','bancoCidade'].forEach(id => el(id).value = '');
+  ['bancoNome','bancoNomeIdentificacao','bancoItemId','bancoAgencia','bancoConta','bancoTitular','bancoDocumento','bancoIspb','bancoCidade','bancoClientId','bancoClientSecret','bancoAccessToken','bancoWebhookSecret','bancoPublicKey'].forEach(id => { if (el(id)) el(id).value = ''; });
+  if (el('bancoProvedor')) el('bancoProvedor').value = 'pluggy';
+  if (el('bancoAmbiente')) el('bancoAmbiente').value = 'PRODUCAO';
+  if (el('bancoAtiva')) el('bancoAtiva').value = '1';
   el('bancoTipoConta').value = 'CHECKING_ACCOUNT';
   el('bancoCidade').value = 'SAO PAULO';
   el('btnSalvarBanco').textContent = 'Salvar banco';
   el('bancoDocumento').placeholder = 'Somente números (CPF 11 / CNPJ 14)';
+  if (el('bancoClientId')) el('bancoClientId').placeholder = 'Client ID da conta/integração';
+  if (el('bancoClientSecret')) el('bancoClientSecret').placeholder = 'Client Secret da conta/integração';
+  if (el('bancoAccessToken')) el('bancoAccessToken').placeholder = 'APP_USR-... (Access Token)';
+  if (el('bancoWebhookSecret')) el('bancoWebhookSecret').placeholder = 'Assinatura secreta do webhook';
+  atualizarCamposProvedor();
   limparLogoBancoForm();
 }
 
@@ -163,13 +189,15 @@ function renderBancos(bancos) {
   }
   const linhas = bancos.map(banco => {
     const linha = clonarTemplate('templateBanco');
-    definirTexto(linha, 'nome', banco.nomeBanco || '-');
+    const rotuloProv = banco.provedor === 'mercadopago' ? 'Mercado Pago' : (banco.provedor === 'caixa' ? 'Caixa' : 'Pluggy');
+    const rotuloStatus = banco.ativa === false ? ' · Inativa' : '';
+    definirTexto(linha, 'nome', `${banco.nomeIdentificacao || banco.nomeBanco || '-'} [${rotuloProv}${rotuloStatus}]`);
     definirTexto(linha, 'instituicao', banco.instituicaoNomePluggy || '');
-    definirTexto(linha, 'agenciaConta', `Ag ${banco.agencia || '-'} / C ${banco.conta || '-'}`);
+    definirTexto(linha, 'agenciaConta', banco.provedor === 'caixa' ? 'Caixa Interno' : `Ag ${banco.agencia || '-'} / C ${banco.conta || '-'}`);
     definirTexto(linha, 'titular', banco.nomeTitular || '-');
     definirTexto(linha, 'documento', banco.documentoMascarado || '***');
-    definirTexto(linha, 'ispb', `ISPB ${banco.ispb || '-'}`);
-    definirTexto(linha, 'item', `Item: ${banco.itemId || '-'}`);
+    definirTexto(linha, 'ispb', banco.provedor === 'caixa' ? 'CAIXA' : `ISPB ${banco.ispb || '-'}`);
+    definirTexto(linha, 'item', banco.itemId ? `Item: ${banco.itemId}` : (banco.provedor === 'mercadopago' ? 'Mercado Pago' : (banco.provedor === 'caixa' ? 'Dinheiro em Mãos' : '-')));
     const logo = linha.querySelector('[data-field="logo"]');
     const logoVazio = linha.querySelector('.banco-logo-vazio');
     if (banco.logoUrl) {
@@ -189,6 +217,11 @@ function renderBancos(bancos) {
     const id = btn.dataset.id;
     const b = bancos.find(x => x.id === id); if (!b) return;
     el('bancoIdEdicao').value = b.id;
+    if (el('bancoProvedor')) el('bancoProvedor').value = b.provedor || 'pluggy';
+    if (el('bancoAmbiente')) el('bancoAmbiente').value = b.ambiente || 'PRODUCAO';
+    if (el('bancoAtiva')) el('bancoAtiva').value = b.ativa === false ? '0' : '1';
+    if (el('bancoNomeIdentificacao')) el('bancoNomeIdentificacao').value = b.nomeIdentificacao || '';
+    atualizarCamposProvedor();
     el('bancoNome').value = b.nomeBanco || '';
     el('bancoItemId').value = b.itemId || '';
     el('bancoAgencia').value = b.agencia || '';
@@ -199,6 +232,23 @@ function renderBancos(bancos) {
     el('bancoDocumento').placeholder = `Deixe em branco para manter (${b.documentoMascarado || 'documento atual'})`;
     el('bancoIspb').value = b.ispb || '';
     el('bancoCidade').value = b.cidadeRecebedor || 'SAO PAULO';
+    if (el('bancoClientId')) {
+      el('bancoClientId').value = '';
+      el('bancoClientId').placeholder = b.possuiClientId ? 'Deixe em branco para manter (configurado)' : 'Client ID da conta/integração';
+    }
+    if (el('bancoClientSecret')) {
+      el('bancoClientSecret').value = '';
+      el('bancoClientSecret').placeholder = b.possuiClientSecret ? 'Deixe em branco para manter (configurado)' : 'Client Secret da conta/integração';
+    }
+    if (el('bancoAccessToken')) {
+      el('bancoAccessToken').value = '';
+      el('bancoAccessToken').placeholder = b.possuiAccessToken ? 'Deixe em branco para manter (configurado)' : 'Token direto, se aplicável';
+    }
+    if (el('bancoWebhookSecret')) {
+      el('bancoWebhookSecret').value = '';
+      el('bancoWebhookSecret').placeholder = b.possuiWebhookSecret ? 'Deixe em branco para manter (configurado)' : 'Segredo para validar webhooks';
+    }
+    if (el('bancoPublicKey')) el('bancoPublicKey').value = b.publicKey || '';
     logoArquivoSelecionado = null;
     logoUrlAtualEdicao = b.logoUrl || null;
     logoRemovidaNaEdicao = false;
@@ -280,6 +330,10 @@ async function enviarLogoBanco(senha) {
 async function salvarBanco() {
   const id = el('bancoIdEdicao').value.trim();
   const payload = {
+    provedor: el('bancoProvedor')?.value || 'pluggy',
+    ambiente: el('bancoAmbiente')?.value || 'PRODUCAO',
+    ativa: el('bancoAtiva')?.value !== '0',
+    nomeIdentificacao: el('bancoNomeIdentificacao')?.value || '',
     nomeBanco: el('bancoNome').value,
     itemId: el('bancoItemId').value,
     agencia: el('bancoAgencia').value,
@@ -289,6 +343,11 @@ async function salvarBanco() {
     documento: el('bancoDocumento').value,
     ispb: el('bancoIspb').value,
     cidadeRecebedor: el('bancoCidade').value || 'SAO PAULO',
+    clientId: el('bancoClientId')?.value || '',
+    clientSecret: el('bancoClientSecret')?.value || '',
+    accessToken: el('bancoAccessToken')?.value || '',
+    webhookSecret: el('bancoWebhookSecret')?.value || '',
+    publicKey: el('bancoPublicKey')?.value || '',
   };
   const senha = await window.pedirSenhaModal({
     titulo: id ? 'Confirmar edicao de banco' : 'Confirmar cadastro de banco',
@@ -342,6 +401,7 @@ function configurarEventos() {
   el('btnSalvarChavePix').addEventListener('click', salvarChavePix);
   el('btnCancelarEdicaoChave').addEventListener('click', () => { limparFormChave(); setStatus('statusChavePix', 'Edição cancelada.'); });
   el('btnSalvarBanco').addEventListener('click', salvarBanco);
+  el('bancoProvedor')?.addEventListener('change', atualizarCamposProvedor);
   el('btnCancelarEdicaoBanco').addEventListener('click', () => { limparFormBanco(); setStatus('statusBanco', 'Edição cancelada.'); });
   const inputLogo = el('bancoLogo');
   if (inputLogo) inputLogo.addEventListener('change', (e) => {

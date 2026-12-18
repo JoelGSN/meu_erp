@@ -1,0 +1,13 @@
+@import url('/compartilhado/css/base.css');
+.clientes-layout { display:grid; grid-template-columns:minmax(340px,460px) minmax(0,1fr); gap:16px; align-items:start; }
+.campos-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; }
+.campos-grid .campo-largo { grid-column:1 / -1; }
+.linha-consulta { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+.linha-consulta button { width:auto; margin:0; white-space:nowrap; }
+.cliente-status { display:inline-flex; align-items:center; gap:8px; margin:12px 0; cursor:pointer; }
+.cliente-status input { width:auto; margin:0; }
+.botoes-formulario { display:flex; gap:8px; flex-wrap:wrap; }
+.botoes-formulario button { width:auto; margin:0; }
+.filtros-cliente { display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; }
+.status-erro { color:var(--bad); }
+@media (max-width: 980px) { .clientes-layout, .filtros-cliente, .campos-grid { grid-template-columns:1fr; } }

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Relatórios Financeiros</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/relatorios/relatorios-financeiro.css" />
+</head>
+<body data-any-permission="financeiro.contas_receber.relatorios,financeiro.contas_pagar.relatorios,financeiro.fluxo_caixa.visualizar">
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Relatórios Financeiros</h1>
+        <p class="sub">Relatórios gerenciais de Contas a Receber, Contas a Pagar, Posição Bancária e Projeção de Caixa.</p>
+      </div>
+      <div class="topbar-acoes sem-impressao">
+        <button id="btnImprimirRelFin" class="sec btn-topo" type="button">Imprimir / PDF</button>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <nav class="acoes-linha sem-impressao" aria-label="Relatórios Financeiros" style="margin-top:0;margin-bottom:14px;">
+      <button id="tabBtnRelResumo" type="button" data-permissao="financeiro.fluxo_caixa.visualizar">Resumo Executivo</button>
+      <button id="tabBtnRelCR" class="sec" type="button" data-permissao="financeiro.contas_receber.relatorios">Contas a Receber</button>
+      <button id="tabBtnRelCP" class="sec" type="button" data-permissao="financeiro.contas_pagar.relatorios">Contas a Pagar</button>
+    </nav>
+
+    <section id="painelRelResumo" class="panel" data-permissao="financeiro.fluxo_caixa.visualizar">
+      <h2>Posição Financeira Consolidada</h2>
+      <div class="grid-form sem-impressao" style="margin-bottom:12px;">
+        <div>
+          <label for="resFinDataIni">De</label>
+          <input id="resFinDataIni" type="date" />
+        </div>
+        <div>
+          <label for="resFinDataFim">Até</label>
+          <input id="resFinDataFim" type="date" />
+        </div>
+        <div style="display:flex;align-items:end;">
+          <button id="btnAtualizarResFin" type="button">Atualizar Resumo</button>
+        </div>
+      </div>
+      <div class="indicadores-fin">
+        <div class="card"><span>Saldo Atual em Bancos</span><strong id="resFinBancos">R$ 0,00</strong></div>
+        <div class="card"><span>Entradas Realizadas (Período)</span><strong id="resFinEntradas" style="color:var(--ok);">R$ 0,00</strong></div>
+        <div class="card"><span>Saídas Realizadas (Período)</span><strong id="resFinSaidas" style="color:var(--bad);">R$ 0,00</strong></div>
+        <div class="card"><span>A Receber Previsto</span><strong id="resFinRecPrev">R$ 0,00</strong></div>
+        <div class="card"><span>A Pagar Previsto</span><strong id="resFinPagPrev">R$ 0,00</strong></div>
+        <div class="card"><span>Saldo Projetado</span><strong id="resFinProj" style="color:var(--accent);">R$ 0,00</strong></div>
+      </div>
+      <h3 style="margin:8px 0;">Saldos por Conta Bancária</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Conta</th><th>Banco</th><th>Saldo Inicial</th><th>Entradas</th><th>Saídas</th><th>Saldo Atual</th></tr></thead>
+          <tbody id="tbodyResFinBancos"></tbody>
+        </table>
+      </div>
+      <p id="statusResFin" class="status-msg" role="status"></p>
+    </section>
+
+    <section id="painelRelCR" class="panel" hidden>
+      <h2>Relatório Gerencial — Contas a Receber</h2>
+      <div class="grid-form sem-impressao">
+        <div>
+          <label for="crRelTipo">Visão do Relatório</label>
+          <select id="crRelTipo">
+            <option value="EM_ABERTO">Títulos em Aberto</option>
+            <option value="VENCIDAS">Títulos Vencidos (Inadimplência)</option>
+            <option value="RECEBIDAS">Títulos Recebidos</option>
+            <option value="RECEBIMENTOS_PERIODO">Recebimentos Efetivados no Período</option>
+          </select>
+        </div>
+        <div><label for="crRelDataIni">Data Inicial</label><input id="crRelDataIni" type="date" /></div>
+        <div><label for="crRelDataFim">Data Final</label><input id="crRelDataFim" type="date" /></div>
+        <div><label for="crRelBusca">Busca (CR, Sacado, Documento)</label><input id="crRelBusca" type="search" placeholder="Opcional..." /></div>
+      </div>
+      <div class="acoes-linha sem-impressao">
+        <button id="btnConsultarRelCR" type="button">Consultar</button>
+        <button id="btnExportarRelCR" class="sec" type="button">Exportar CSV</button>
+      </div>
+      <div class="indicadores-fin" style="margin-top:12px;">
+        <div class="card"><span>Registros</span><strong id="crRelQtd">0</strong></div>
+        <div class="card"><span>Valor Total</span><strong id="crRelTotal">R$ 0,00</strong></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="theadRelCR"></thead>
+          <tbody id="tbodyRelCR"></tbody>
+        </table>
+      </div>
+      <p id="statusRelCR" class="status-msg" role="status"></p>
+    </section>
+
+    <section id="painelRelCP" class="panel" hidden>
+      <h2>Relatório Gerencial — Contas a Pagar</h2>
+      <div class="grid-form sem-impressao">
+        <div>
+          <label for="cpRelTipo">Visão do Relatório</label>
+          <select id="cpRelTipo">
+            <option value="POR_PERIODO">Obrigações por Período</option>
+            <option value="A_VENCER">A Vencer (Em Aberto)</option>
+            <option value="VENCIDAS">Obrigações Vencidas</option>
+            <option value="PAGAMENTOS_REALIZADOS">Pagamentos Realizados</option>
+            <option value="HISTORICO_ESTORNOS">Histórico de Estornos</option>
+          </select>
+        </div>
+        <div><label for="cpRelDataIni">Data Inicial</label><input id="cpRelDataIni" type="date" /></div>
+        <div><label for="cpRelDataFim">Data Final</label><input id="cpRelDataFim" type="date" /></div>
+        <div><label for="cpRelBusca">Busca (CP, Fornecedor, Descrição)</label><input id="cpRelBusca" type="search" placeholder="Opcional..." /></div>
+      </div>
+      <div class="acoes-linha sem-impressao">
+        <button id="btnConsultarRelCP" type="button">Consultar</button>
+        <button id="btnExportarRelCP" class="sec" type="button" data-permissao="financeiro.contas_pagar.exportar">Exportar CSV</button>
+      </div>
+      <div class="indicadores-fin" style="margin-top:12px;">
+        <div class="card"><span>Registros</span><strong id="cpRelQtd">0</strong></div>
+        <div class="card"><span>Valor Total</span><strong id="cpRelTotal">R$ 0,00</strong></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="theadRelCP"></thead>
+          <tbody id="tbodyRelCP"></tbody>
+        </table>
+      </div>
+      <p id="statusRelCP" class="status-msg" role="status"></p>
+    </section>
+  </div>
+
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/compartilhado/js/sidebar.js"></script>
+  <script src="/modulos/menu_inicial/financeiro/relatorios/relatorios-financeiro.js"></script>
+</body>
+</html>

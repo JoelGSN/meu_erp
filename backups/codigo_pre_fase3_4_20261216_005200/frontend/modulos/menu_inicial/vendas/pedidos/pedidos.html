@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Pedidos de Venda</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/vendas/orcamentos/vendas.css" />
+</head>
+<body data-any-permission="vendas.pedido.visualizar,vendas.pedido.criar,vendas.pedido.confirmar,vendas.pedido.cancelar">
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Pedidos de Venda</h1>
+        <p class="sub">Pedidos diretos ou convertidos de orçamentos aprovados.</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="btnNovoPedido" type="button">Novo Pedido Direto</button>
+        <button id="btnImprimirPedido" class="sec" type="button">Imprimir / PDF</button>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="tituloFormPed">
+      <h2 id="tituloFormPed">Novo Pedido de Venda</h2>
+      <form id="formPedido">
+        <input id="pedidoId" type="hidden" />
+        <div class="grid-form">
+          <div>
+            <label for="pedClienteId">Cliente *</label>
+            <select id="pedClienteId" required></select>
+          </div>
+          <div>
+            <label for="pedCondicaoId">Condição de Pagamento *</label>
+            <select id="pedCondicaoId" required></select>
+          </div>
+          <div>
+            <label for="pedPrevisao">Previsão de Entrega</label>
+            <input id="pedPrevisao" type="date" />
+          </div>
+          <div>
+            <label for="pedDesconto">Desconto geral (R$)</label>
+            <input id="pedDesconto" type="number" min="0" step="0.01" value="0.00" />
+          </div>
+        </div>
+        <div>
+          <label for="pedObservacoes">Observações</label>
+          <textarea id="pedObservacoes" maxlength="1000"></textarea>
+        </div>
+
+        <h2 style="margin-top:14px;">Itens do Pedido</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Produto *</th>
+              <th>Quantidade *</th>
+              <th>Valor unitário (R$) *</th>
+              <th>Desconto item (R$)</th>
+              <th>Total item</th>
+              <th class="sem-impressao">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItensPed"></tbody>
+        </table>
+        <div class="acoes-linha sem-impressao" style="margin-top:10px;">
+          <button id="btnAddItemPed" class="sec" type="button">+ Adicionar Produto</button>
+        </div>
+
+        <div class="resumo-totais">
+          <span>Subtotal: <strong id="pedSubtotalTexto">R$ 0,00</strong></span>
+          <span>Desconto: <strong id="pedDescontoTexto">R$ 0,00</strong></span>
+          <span class="total-destaque">Total do Pedido: <strong id="pedTotalTexto">R$ 0,00</strong></span>
+        </div>
+
+        <div class="acoes-linha sem-impressao" style="margin-top:12px;">
+          <button id="btnSalvarPed" type="submit" data-permissao="vendas.pedido.criar">Salvar Pedido</button>
+          <button id="btnConfirmarPed" class="ok" type="button" data-permissao="vendas.pedido.confirmar" hidden>Confirmar Pedido</button>
+          <button id="btnCancelarPed" class="danger" type="button" data-permissao="vendas.pedido.cancelar" hidden>Cancelar Pedido</button>
+        </div>
+
+        <p id="statusPedido" class="status-msg" role="status"></p>
+      </form>
+
+      <div id="boxHistoricoPed" hidden>
+        <h2>Histórico do Pedido</h2>
+        <ul id="listaHistoricoPed" class="lista-historico"></ul>
+      </div>
+    </section>
+
+    <section class="panel sem-impressao">
+      <h2>Pedidos Registrados</h2>
+      <div class="filtros">
+        <input id="buscaPed" type="search" placeholder="Buscar por número ou cliente..." />
+        <select id="filtroStatusPed">
+          <option value="">Todos os status</option>
+          <option value="ABERTO">ABERTO</option>
+          <option value="CONFIRMADO">CONFIRMADO</option>
+          <option value="CANCELADO">CANCELADO</option>
+        </select>
+        <button id="btnAtualizarPed" class="sec" type="button">Atualizar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Origem</th>
+            <th>Cliente</th>
+            <th>Condição</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyListaPed"></tbody>
+      </table>
+    </section>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/sidebar.js"></script>
+  <script src="/modulos/menu_inicial/vendas/pedidos/pedidos.js"></script>
+</body>
+</html>

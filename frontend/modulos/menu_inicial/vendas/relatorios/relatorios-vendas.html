@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Relatórios de Vendas</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/vendas/relatorios/relatorios-vendas.css" />
+</head>
+<body data-any-permission="vendas.relatorios.visualizar,vendas.relatorios.exportar">
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Relatórios de Vendas</h1>
+        <p class="sub">Pedidos, faturamento por período, filtros consolidados e exportação CSV.</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <section class="panel" data-permissao="vendas.relatorios.visualizar">
+      <h2>Filtros do Relatório</h2>
+      <div class="grid-form">
+        <div>
+          <label for="relDataInicial">Data Inicial</label>
+          <input id="relDataInicial" type="date" />
+        </div>
+        <div>
+          <label for="relDataFinal">Data Final</label>
+          <input id="relDataFinal" type="date" />
+        </div>
+        <div>
+          <label for="relClienteId">Cliente</label>
+          <select id="relClienteId"></select>
+        </div>
+        <div>
+          <label for="relStatusPedido">Situação do Pedido</label>
+          <select id="relStatusPedido">
+            <option value="TODOS">Todos</option>
+            <option value="ABERTO">ABERTO</option>
+            <option value="CONFIRMADO">CONFIRMADO</option>
+            <option value="FATURADO">FATURADO</option>
+            <option value="CANCELADO">CANCELADO</option>
+          </select>
+        </div>
+        <div>
+          <label for="relSituacaoFat">Situação do Faturamento</label>
+          <select id="relSituacaoFat">
+            <option value="TODOS">Todos</option>
+            <option value="FATURADO">Faturado</option>
+            <option value="NAO_FATURADO">Não faturado</option>
+          </select>
+        </div>
+        <div>
+          <label for="relOrigemVenda">Origem da Venda</label>
+          <select id="relOrigemVenda">
+            <option value="TODOS">Todos (Pedidos + PDV)</option>
+            <option value="PEDIDO">Vendas por Pedidos</option>
+            <option value="PDV">Vendas no PDV</option>
+          </select>
+        </div>
+      </div>
+      <div class="acoes-linha">
+        <button id="btnConsultarRelVendas" type="button" data-permissao="vendas.relatorios.visualizar">Consultar</button>
+        <button id="btnExportarCsvVendas" class="sec" type="button" data-permissao="vendas.relatorios.exportar">Exportar CSV</button>
+      </div>
+      <p id="statusRelVendas" class="status-msg" role="status"></p>
+
+      <div class="resumo-totais" style="margin-top:12px;">
+        <span>Pedidos listados: <strong id="resQtdPedidos">0</strong></span>
+        <span>Faturados: <strong id="resQtdFaturados">0</strong> (<strong id="resValorFaturados">R$ 0,00</strong>)</span>
+        <span>Não faturados: <strong id="resQtdNaoFaturados">0</strong> (<strong id="resValorNaoFaturados">R$ 0,00</strong>)</span>
+        <span>Cancelados: <strong id="resQtdCancelados">0</strong></span>
+        <span class="total-destaque">Total ativo: <strong id="resValorTotal">R$ 0,00</strong></span>
+      </div>
+
+      <table style="margin-top:14px;">
+        <thead>
+          <tr>
+            <th>Pedido / PDV</th>
+            <th>Origem</th>
+            <th>Cód. Cliente</th>
+            <th>Cliente</th>
+            <th>Data Pedido</th>
+            <th>Situação</th>
+            <th>Valor Total</th>
+            <th>Data Faturamento</th>
+            <th>Faturamento</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyRelVendas"></tbody>
+      </table>
+    </section>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/compartilhado/js/sidebar.js"></script>
+  <script src="/modulos/menu_inicial/vendas/relatorios/relatorios-vendas.js"></script>
+</body>
+</html>

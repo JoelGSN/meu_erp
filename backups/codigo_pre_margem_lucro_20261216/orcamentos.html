@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Orçamentos de Venda</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/vendas/orcamentos/orcamentos.css" />
+</head>
+<body data-any-permission="vendas.orcamento.visualizar,vendas.orcamento.criar,vendas.orcamento.aprovar,vendas.orcamento.reabrir,vendas.orcamento.cancelar">
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Orçamentos de Venda</h1>
+        <p class="sub">Propostas comerciais para clientes e conversão em Pedido de Venda.</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="btnNovoOrcamento" type="button">Novo Orçamento</button>
+        <button id="btnImprimirOrcamento" class="sec" type="button">Imprimir / PDF</button>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="tituloFormOrc">
+      <h2 id="tituloFormOrc">Novo Orçamento</h2>
+      <form id="formOrcamento">
+        <input id="orcamentoId" type="hidden" />
+        <div class="grid-form">
+          <div>
+            <label for="orcClienteId">Cliente *</label>
+            <select id="orcClienteId" required></select>
+          </div>
+          <div>
+            <label for="orcValidade">Validade</label>
+            <input id="orcValidade" type="date" />
+          </div>
+          <div>
+            <label for="orcDesconto">Desconto geral (R$)</label>
+            <input id="orcDesconto" type="number" min="0" step="0.01" value="0.00" />
+          </div>
+        </div>
+        <div>
+          <label for="orcObservacoes">Observações</label>
+          <textarea id="orcObservacoes" maxlength="1000" placeholder="Condições comerciais ou observações ao cliente..."></textarea>
+        </div>
+
+        <h2 style="margin-top:14px;">Itens do Orçamento</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Produto *</th>
+              <th>Quantidade *</th>
+              <th>Valor unitário (R$) *</th>
+              <th>Desconto item (R$)</th>
+              <th>Total item</th>
+              <th class="sem-impressao">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItensOrc"></tbody>
+        </table>
+        <div class="acoes-linha sem-impressao" style="margin-top:10px;">
+          <button id="btnAddItemOrc" class="sec" type="button">+ Adicionar Produto</button>
+        </div>
+
+        <div class="resumo-totais">
+          <span>Subtotal: <strong id="orcSubtotalTexto">R$ 0,00</strong></span>
+          <span>Desconto: <strong id="orcDescontoTexto">R$ 0,00</strong></span>
+          <span class="total-destaque">Total do Orçamento: <strong id="orcTotalTexto">R$ 0,00</strong></span>
+        </div>
+
+        <div class="acoes-linha sem-impressao" style="margin-top:12px;">
+          <button id="btnSalvarOrc" type="submit" data-permissao="vendas.orcamento.criar">Salvar Orçamento</button>
+          <button id="btnAprovarOrc" class="ok" type="button" data-permissao="vendas.orcamento.aprovar" hidden>Aprovar</button>
+          <button id="btnReabrirOrc" class="warn" type="button" data-permissao="vendas.orcamento.reabrir" hidden>Reabrir para Edição</button>
+          <button id="btnConverterOrc" class="ok" type="button" data-permissao="vendas.pedido.criar" hidden>Converter em Pedido</button>
+          <button id="btnCancelarOrc" class="danger" type="button" data-permissao="vendas.orcamento.cancelar" hidden>Cancelar Orçamento</button>
+        </div>
+
+        <div id="boxConverterPedido" class="panel sem-impressao" hidden style="margin-top:12px;">
+          <h2>Converter Orçamento em Pedido de Venda</h2>
+          <div class="grid-form">
+            <div>
+              <label for="convCondicaoId">Condição de Pagamento *</label>
+              <select id="convCondicaoId"></select>
+            </div>
+            <div>
+              <label for="convPrevisao">Previsão de Entrega</label>
+              <input id="convPrevisao" type="date" />
+            </div>
+          </div>
+          <div class="acoes-linha">
+            <button id="btnConfirmarConversao" class="ok" type="button">Confirmar Conversão</button>
+            <button id="btnFecharConversao" class="sec" type="button">Fechar</button>
+          </div>
+        </div>
+
+        <p id="statusOrcamento" class="status-msg" role="status"></p>
+      </form>
+
+      <div id="boxHistoricoOrc" hidden>
+        <h2>Histórico do Orçamento</h2>
+        <ul id="listaHistoricoOrc" class="lista-historico"></ul>
+      </div>
+    </section>
+
+    <section class="panel sem-impressao">
+      <h2>Orçamentos Registrados</h2>
+      <div class="filtros">
+        <input id="buscaOrc" type="search" placeholder="Buscar por número ou cliente..." />
+        <select id="filtroStatusOrc">
+          <option value="">Todos os status</option>
+          <option value="ABERTO">ABERTO</option>
+          <option value="APROVADO">APROVADO</option>
+          <option value="CONVERTIDO">CONVERTIDO</option>
+          <option value="CANCELADO">CANCELADO</option>
+        </select>
+        <button id="btnAtualizarOrc" class="sec" type="button">Atualizar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Cliente</th>
+            <th>Validade</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Pedido</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyListaOrc"></tbody>
+      </table>
+    </section>
+  </div>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/sidebar.js"></script>
+  <script src="/modulos/menu_inicial/vendas/orcamentos/orcamentos.js"></script>
+</body>
+</html>

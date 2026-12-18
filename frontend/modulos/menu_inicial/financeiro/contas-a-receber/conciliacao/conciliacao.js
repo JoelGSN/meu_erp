@@ -43,8 +43,12 @@ function somarCheckboxesMarcados(selector){
 }
 
 function atualizarSomatoriosSelecionados(){
+  document.querySelectorAll('.ck-extrato, .ck-pix, .ck-cp, .ck-cr').forEach((cb) => {
+    const tr = cb.closest('tr');
+    if (tr) tr.classList.toggle('linha-marcada', Boolean(cb.checked));
+  });
   const somaExtrato = somarCheckboxesMarcados('.ck-extrato');
-  const somaPix = somarCheckboxesMarcados('.ck-pix');
+  const somaPix = somarCheckboxesMarcados('.ck-pix') + somarCheckboxesMarcados('.ck-cp') + somarCheckboxesMarcados('.ck-cr');
   const diferenca = somaExtrato - somaPix;
   const difCentavos = Math.round(diferenca * 100);
   const diferencaExibicao = difCentavos === 0 ? 0 : diferenca;
@@ -89,8 +93,7 @@ function mostrarLinhaVazia(tbody,colunas,mensagem){
   tbody.replaceChildren(linha);
 }
 
-function renderExtrato(lista){
-  const tbody = el('tbodyExtrato');
+function renderExtratoEm(tbody, lista){
   if(!tbody) return;
   if(!lista.length){ mostrarLinhaVazia(tbody,7,'Sem lançamentos.'); atualizarSomatoriosSelecionados(); return; }
   const linhas = lista.map(t=>{
@@ -115,6 +118,13 @@ function renderExtrato(lista){
   });
   tbody.replaceChildren(...linhas);
   atualizarSomatoriosSelecionados();
+}
+
+function renderExtrato(lista){
+  const todas = Array.isArray(lista) ? lista : [];
+  renderExtratoEm(el('tbodyExtrato'), todas);
+  renderExtratoEm(el('tbodyExtratoCP'), todas.filter((t) => Number(t.valor || 0) < 0));
+  renderExtratoEm(el('tbodyExtratoCR'), todas.filter((t) => Number(t.valor || 0) >= 0));
 }
 
 function renderPix(lista){
@@ -210,6 +220,25 @@ function obterFiltrosData(){
   return { dataInicial: di, dataFinal: df, pixDataInicial: pdi, pixDataFinal: pdf };
 }
 
+let dadosConciliacao = { extrato: [], pix: [], pagamentosCp: [], recebimentosCr: [] };
+
+function filtrarPorSituacaoConciliacao(lista) {
+  const sit = el('filtroSituacaoConciliacao')?.value || 'TODOS';
+  const arr = Array.isArray(lista) ? lista : [];
+  if (sit === 'A_CONCILIAR') return arr.filter((x) => !(x?.conciliacoes || []).length);
+  if (sit === 'CONCILIADOS') return arr.filter((x) => (x?.conciliacoes || []).length > 0);
+  return arr;
+}
+
+function renderizarDadosConciliacao() {
+  renderExtrato(filtrarPorSituacaoConciliacao(dadosConciliacao.extrato));
+  renderPix(filtrarPorSituacaoConciliacao(dadosConciliacao.pix));
+  renderCpCr(
+    filtrarPorSituacaoConciliacao(dadosConciliacao.pagamentosCp),
+    filtrarPorSituacaoConciliacao(dadosConciliacao.recebimentosCr)
+  );
+}
+
 async function carregar(){
   setStatus('Carregando conciliação...');
   const itemId = obterItemIdBancoSelecionado();
@@ -222,10 +251,32 @@ async function carregar(){
   params.set('pixDataInicial', pixDataInicial);
   params.set('pixDataFinal', pixDataFinal);
   const r = await api('/api/conciliacao/lancamentos' + '?' + params.toString());
-  renderExtrato(Array.isArray(r.extrato) ? r.extrato : []);
-  renderPix(Array.isArray(r.pix) ? r.pix : []);
+  dadosConciliacao = {
+    extrato: Array.isArray(r.extrato) ? r.extrato : [],
+    pix: Array.isArray(r.pix) ? r.pix : [],
+    pagamentosCp: Array.isArray(r.pagamentosCp) ? r.pagamentosCp : [],
+    recebimentosCr: Array.isArray(r.recebimentosCr) ? r.recebimentosCr : [],
+  };
+  renderizarDadosConciliacao();
   const resumo = await api('/api/conciliacao/resumo');
   const t = (resumo && resumo.resumo && resumo.resumo.totais) ? resumo.resumo.totais : {};
+  let proximoGrupo = Number(t.proximoGrupo || 0);
+  if (!Number.isInteger(proximoGrupo) || proximoGrupo < 1) {
+    let maxGrupo = 0;
+    [
+      ...(Array.isArray(r.extrato) ? r.extrato : []),
+      ...(Array.isArray(r.pix) ? r.pix : []),
+      ...(Array.isArray(r.pagamentosCp) ? r.pagamentosCp : []),
+      ...(Array.isArray(r.recebimentosCr) ? r.recebimentosCr : []),
+    ].forEach((item) => {
+      (Array.isArray(item?.grupos) ? item.grupos : []).forEach((g) => {
+        const n = Number(g?.grupo ?? g);
+        if (Number.isInteger(n) && n > maxGrupo) maxGrupo = n;
+      });
+    });
+    proximoGrupo = maxGrupo + 1;
+  }
+  if (el('grupoNumero')) el('grupoNumero').value = String(proximoGrupo);
   if (el('kpiCriados')) el('kpiCriados').textContent = String(t.pixCriados != null ? t.pixCriados : '-');
   if (el('kpiConciliados')) el('kpiConciliados').textContent = String(t.pixConciliados != null ? t.pixConciliados : '-');
   if (el('kpiPendentes')) el('kpiPendentes').textContent = String(t.pixPendentes != null ? t.pixPendentes : '-');
@@ -236,7 +287,7 @@ async function carregar(){
   const painel = el('painelDivergencias');
   if (painel) {
     const conteudo=clonarTemplate('templatePainelDivergencias');
-    const textoDiferencas=difs.length?difs.map(d=>'Grupo '+d.grupo+': extrato '+fmtMoeda(d.totalExtrato)+' x pix '+fmtMoeda(d.totalPix)+' (dif '+fmtMoeda(d.diferenca)+')').join(' | '):'nenhuma';
+    const textoDiferencas=difs.length?difs.map(d=>'Grupo '+d.grupo+': extrato '+fmtMoeda(d.totalExtrato)+' x financeiro '+fmtMoeda(d.totalFinanceiro!=null?d.totalFinanceiro:d.totalPix)+' (dif '+fmtMoeda(d.diferenca)+')').join(' | '):'nenhuma';
     definirTexto(conteudo,'diferencas',textoDiferencas);
     definirTexto(conteudo,'semCorrespondencia',sem);
     definirTexto(conteudo,'pendentes',pend||'nenhum');
@@ -256,7 +307,7 @@ async function carregarGruposCaixaConciliacao(){
 }
 
 async function salvarGruposCaixa(){
-  const linhas = Array.from(document.querySelectorAll('#tbodyExtrato tr[data-transacao-id]'));
+  const linhas = Array.from(document.querySelectorAll('.conc-grid:not([hidden]) tr[data-transacao-id]'));
   if (!linhas.length) return setStatus('Não há linhas no extrato para salvar.', true);
   const itens = linhas.map(tr => {
     const transacaoId = tr.getAttribute('data-transacao-id') || '';
@@ -278,16 +329,52 @@ async function salvarGruposCaixa(){
   }
 }
 
+function renderListaBaseNotas(tbody, itens, cls, prefixo, msgVazio){
+  if(!tbody) return;
+  const ordenados = (Array.isArray(itens) ? itens : [])
+    .slice()
+    .sort((a,b) => String(b.data||'').localeCompare(String(a.data||'')));
+  if(!ordenados.length){ mostrarLinhaVazia(tbody,7,msgVazio); atualizarSomatoriosSelecionados(); return; }
+  const rows = ordenados.map(it => {
+    const tr = document.createElement('tr');
+    const marcado = (it.conciliacoes||[]).length > 0;
+    const tdSel = document.createElement('td');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.className = cls; cb.value = it.id; cb.dataset.valor = String(Number(it.valor||0));
+    cb.addEventListener('change', atualizarSomatoriosSelecionados);
+    tdSel.appendChild(cb);
+    const tdGrp = document.createElement('td'); mostrarGrupos(tdGrp, it.conciliacoes);
+    const tdData = document.createElement('td'); tdData.textContent = it.data || '-';
+    const tdTit = document.createElement('td'); tdTit.textContent = prefixo + (it.titulo || '');
+    const tdCont = document.createElement('td'); tdCont.textContent = it.contraparte || '-';
+    const tdBan = document.createElement('td'); tdBan.textContent = it.bancoNome || '-';
+    const tdVal = document.createElement('td'); tdVal.textContent = fmtMoeda(it.valor);
+    if (marcado) tr.classList.add('linha-conciliada');
+    tr.append(tdSel, tdGrp, tdData, tdTit, tdCont, tdBan, tdVal);
+    return tr;
+  });
+  tbody.replaceChildren(...rows);
+  atualizarSomatoriosSelecionados();
+}
+
+function renderCpCr(pagamentosCp, recebimentosCr){
+  renderListaBaseNotas(el('tbodyCP'), pagamentosCp, 'ck-cp', 'PAGAMENTO ', 'Sem pagamentos de Contas a Pagar.');
+  renderListaBaseNotas(el('tbodyCR'), recebimentosCr, 'ck-cr', 'RECEBIMENTO ', 'Sem recebimentos de Contas a Receber.');
+}
+
 async function conciliar(){
   const grupoNumero = Number(el('grupoNumero').value || 0);
   const extratoIds = coletarSelecionados('.ck-extrato');
   const cobrancaIds = coletarSelecionados('.ck-pix');
+  const pagamentoCpIds = coletarSelecionados('.ck-cp');
+  const recebimentoCrIds = coletarSelecionados('.ck-cr');
   if(!grupoNumero || grupoNumero < 1) return setStatus('Informe um número de grupo válido (1, 2, 3...).', true);
-  if(!extratoIds.length && !cobrancaIds.length) return setStatus('Selecione ao menos uma linha do extrato ou de cobranças Pix.', true);
+  if(!extratoIds.length && !cobrancaIds.length && !pagamentoCpIds.length && !recebimentoCrIds.length) return setStatus('Selecione ao menos um item para conciliar.', true);
   const ok = window.confirm('Conciliar o grupo ' + grupoNumero + ' com os itens selecionados?');
   if(!ok) return setStatus('Ação cancelada.');
   try{
-    await api('/api/conciliacao/conciliar', { method:'POST', body: JSON.stringify({ grupoNumero, extratoIds, cobrancaIds }) });
+    await api('/api/conciliacao/conciliar', { method:'POST', body: JSON.stringify({ grupoNumero, extratoIds, cobrancaIds, pagamentoCpIds, recebimentoCrIds }) });
+    if (el('grupoNumero')) el('grupoNumero').value = String(grupoNumero + 1);
     setStatus('Grupo ' + grupoNumero + ' conciliado com sucesso.');
     await carregar();
   }catch(e){ setStatus(e.message, true); }
@@ -332,6 +419,16 @@ async function hardRefresh(ev){
   const btnAtualizar = el('btnAtualizarConciliacao'); if (btnAtualizar) btnAtualizar.addEventListener('click', carregar);
   const btnDesfazer = el('btnDesfazerConciliacao'); if (btnDesfazer) btnDesfazer.addEventListener('click', desfazer);
   const btnAplicar = el('btnAplicarFiltroConciliacao'); if (btnAplicar) btnAplicar.addEventListener('click', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
+  const btnLimparFiltros = el('btnLimparFiltrosConciliacao'); if (btnLimparFiltros) btnLimparFiltros.addEventListener('click', function(){
+    if (el('filtroBancoConciliacao')) el('filtroBancoConciliacao').value = '';
+    if (el('filtroSituacaoConciliacao')) el('filtroSituacaoConciliacao').value = 'TODOS';
+    if (el('flagMesmaDataExtrato')) el('flagMesmaDataExtrato').checked = true;
+    const di=el('filtroDataInicialConciliacao'); const df=el('filtroDataFinalConciliacao');
+    const pdi=el('filtroPixDataInicialConciliacao'); const pdf=el('filtroPixDataFinalConciliacao');
+    if(di) di.value=''; if(df) df.value=''; if(pdi) pdi.value=''; if(pdf) pdf.value='';
+    sincronizarDatasPixComExtrato();
+    carregar().catch(function(e){ setStatus(e.message,true); });
+  });
   const btnLimpar = el('btnLimparFiltroConciliacao'); if (btnLimpar) btnLimpar.addEventListener('click', function(){
     const di=el('filtroDataInicialConciliacao'); const df=el('filtroDataFinalConciliacao');
     const pdi=el('filtroPixDataInicialConciliacao'); const pdf=el('filtroPixDataFinalConciliacao');
@@ -346,21 +443,45 @@ async function hardRefresh(ev){
   const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
   const btnHard = el('botaoHardRefresh'); if (btnHard && !btnHard.__hardRefreshBound) { btnHard.__hardRefreshBound = true; btnHard.addEventListener('click', hardRefresh); }
   const selBanco = el('filtroBancoConciliacao'); if (selBanco) selBanco.addEventListener('change', function(){ carregar().catch(function(e){ setStatus(e.message,true); }); });
-  const tbodyExt = el('tbodyExtrato'); if (tbodyExt) tbodyExt.addEventListener('change', function(ev){
-    if (!ev.target) return;
-    if (ev.target.classList.contains('ck-extrato')) { atualizarSomatoriosSelecionados(); return; }
-    if (ev.target.classList.contains('sel-grupo-caixa')) {
-      const tr = ev.target.closest('tr');
-      const inp = tr ? tr.querySelector('.inp-grupo-caixa') : null;
-      const opt = ev.target.options[ev.target.selectedIndex];
-      const texto = opt ? (opt.getAttribute('data-texto') || '') : '';
-      if (inp) {
-        inp.value = texto;
-        inp.setAttribute('data-grupo-id', ev.target.value || '');
-      }
+  const selSituacao = el('filtroSituacaoConciliacao'); if (selSituacao) selSituacao.addEventListener('change', renderizarDadosConciliacao);
+  function ativarAbaConc(aba) {
+    const mapa = {
+      pix: { sec: el('painelConcPix'), btn: el('tabBtnConcPix'), label: 'Pix marcado' },
+      cp: { sec: el('painelConcCP'), btn: el('tabBtnConcCP'), label: 'Contas a Pagar marcado' },
+      cr: { sec: el('painelConcCR'), btn: el('tabBtnConcCR'), label: 'Contas a Receber marcado' },
+    };
+    document.querySelectorAll('.ck-extrato, .ck-pix, .ck-cp, .ck-cr').forEach((cb) => { cb.checked = false; });
+    for (const [chave, obj] of Object.entries(mapa)) {
+      const ativo = chave === aba;
+      if (obj.sec) obj.sec.hidden = !ativo;
+      if (obj.btn) obj.btn.classList.toggle('sec', !ativo);
+      if (ativo && el('labelBaseMarcada')) el('labelBaseMarcada').textContent = obj.label;
     }
+    atualizarSomatoriosSelecionados();
+  }
+  el('tabBtnConcPix')?.addEventListener('click', () => ativarAbaConc('pix'));
+  el('tabBtnConcCP')?.addEventListener('click', () => ativarAbaConc('cp'));
+  el('tabBtnConcCR')?.addEventListener('click', () => ativarAbaConc('cr'));
+
+  ['tbodyExtrato', 'tbodyExtratoCP', 'tbodyExtratoCR'].forEach((idTbody) => {
+    const tbodyExt = el(idTbody);
+    if (tbodyExt) tbodyExt.addEventListener('change', function(ev){
+      if (!ev.target) return;
+      if (ev.target.classList.contains('ck-extrato')) { atualizarSomatoriosSelecionados(); return; }
+      if (ev.target.classList.contains('sel-grupo-caixa')) {
+        const tr = ev.target.closest('tr');
+        const inp = tr ? tr.querySelector('.inp-grupo-caixa') : null;
+        const opt = ev.target.options[ev.target.selectedIndex];
+        const texto = opt ? (opt.getAttribute('data-texto') || '') : '';
+        if (inp) {
+          inp.value = texto;
+          inp.setAttribute('data-grupo-id', ev.target.value || '');
+        }
+      }
+    });
   });
   const tbodyPix = el('tbodyPix'); if (tbodyPix) tbodyPix.addEventListener('change', function(ev){ if (ev.target && ev.target.classList.contains('ck-pix')) atualizarSomatoriosSelecionados(); });
+  ativarAbaConc('pix');
   await carregarBancosConciliacao();
   await carregarGruposCaixaConciliacao();
   try{ await carregar(); }catch(e){ setStatus(e.message,true); }

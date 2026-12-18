@@ -1,4 +1,6 @@
 @import url('/compartilhado/css/base.css');
+input[type="checkbox"] { width: auto; cursor: pointer; }
+input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.5; }
 .erro { color:var(--bad); }
 .btn-detalhe-conta { width:auto; margin:0; padding:4px 7px; }
 .btn-pagar-conta,.btn-pagar-detalhe,.btn-estornar-detalhe,.btn-remover-parcela { width:auto; margin:0; padding:4px 8px; }

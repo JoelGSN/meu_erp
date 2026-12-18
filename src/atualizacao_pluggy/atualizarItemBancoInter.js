@@ -1,4 +1,4 @@
-﻿/*
+/*
   ============================================================
   ARQUIVO: src/atualizacao_pluggy/atualizarItemBancoInter.js
   ============================================================
@@ -22,71 +22,85 @@
 
 import { PluggyClient } from 'pluggy-sdk';
 import {
-  BANCO_INTER_CONFIG,
-  validarCredenciaisPluggyParaSync,
-} from '../config/bancoInterConfig.js';
+  obterCredenciaisBancoPorItemId,
+  obterCredenciaisBancoPadrao,
+} from '../pix/cadastrosPixBancos.js';
 import {
   normalizarIdContaBancoInter,
   ehUuidValido,
 } from '../extrato/pluggy.js';
 
-// Guarda o cliente Pluggy em cache para não criar toda hora.
-let clientePluggyAtualizacao;
+const clientesPluggyAtualizacao = new Map();
 
-/*
-  FUNÇÃO: obterClientePluggyAtualizacao
-  - Cria o cliente Pluggy usando credenciais do .env (via config central).
-  - Só valida credenciais quando esta função é chamada.
-*/
-function obterClientePluggyAtualizacao() {
-  if (!clientePluggyAtualizacao) {
-    const credenciais = validarCredenciaisPluggyParaSync();
-
-    clientePluggyAtualizacao = new PluggyClient({
-      clientId: credenciais.clientId,
-      clientSecret: credenciais.clientSecret,
-    });
+function obterClientePluggyAtualizacao(credenciais) {
+  const clientId = String(credenciais?.clientId || '').trim();
+  const clientSecret = String(credenciais?.clientSecret || '').trim();
+  if (!clientId || !clientSecret) {
+    const err = new Error('Credenciais da conta bancária (Client ID / Client Secret) não configuradas no SQLite.');
+    err.status = 503;
+    throw err;
   }
-
-  return clientePluggyAtualizacao;
+  const cacheKey = `${clientId}:${clientSecret}`;
+  if (!clientesPluggyAtualizacao.has(cacheKey)) {
+    clientesPluggyAtualizacao.set(cacheKey, new PluggyClient({ clientId, clientSecret }));
+  }
+  return clientesPluggyAtualizacao.get(cacheKey);
 }
 
 /*
   FUNÇÃO: atualizarItemBancoInterNaPluggy
-  - Dispara update do Item na Pluggy.
-  - itemId pode vir por parâmetro; se não vier, usa PLUGGY_ITEM_ID do .env.
+  - Dispara update do Item na Pluggy usando credenciais da conta bancária no SQLite.
   - Retorna dados seguros (sem segredos) para a API/frontend.
 */
-export async function atualizarItemBancoInterNaPluggy(itemIdRecebido) {
-  // 1) Valida credenciais e garante que temos config mínima.
-  validarCredenciaisPluggyParaSync();
+function aguardarMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-  // 2) Decide qual itemId será atualizado.
-  const itemId = normalizarIdContaBancoInter(itemIdRecebido) || BANCO_INTER_CONFIG.pluggy.itemId;
+export async function atualizarItemBancoInterNaPluggy(itemIdRecebido, { aguardarConclusao = true, timeoutMs = 45000 } = {}) {
+  const itemRecebidoNorm = normalizarIdContaBancoInter(itemIdRecebido);
+  const credenciais = itemRecebidoNorm
+    ? (await obterCredenciaisBancoPorItemId(itemRecebidoNorm)) || (await obterCredenciaisBancoPadrao())
+    : await obterCredenciaisBancoPadrao();
 
-  // 3) Valida formato UUID para evitar erro "accountId/item id must be UUID" ou chamada inválida.
+  const itemId = itemRecebidoNorm || normalizarIdContaBancoInter(credenciais?.itemId);
+
   if (!itemId || !ehUuidValido(itemId)) {
-    const erro = new Error(`PLUGGY_ITEM_ID inválido para atualização: "${itemId || '<vazio>'}"`);
+    const erro = new Error(`Item ID inválido para atualização: "${itemId || '<vazio>'}"`);
     erro.status = 400;
     throw erro;
   }
 
-  // 4) Obtém cliente Pluggy.
-  const clientePluggy = obterClientePluggyAtualizacao();
+  const clientePluggy = obterClientePluggyAtualizacao(credenciais);
 
   try {
-    // 5) Chama a SDK para atualizar o item.
-    //    Assinatura SDK v0.90.0: updateItem(id, parameters?, options?)
-    const itemAtualizado = await clientePluggy.updateItem(itemId);
+    // 5) Chama a SDK para atualizar o item (PATCH /items/{id}).
+    let itemAtualizado = await clientePluggy.updateItem(itemId);
 
-    // 6) Monta resposta segura e útil para dev júnior entender o resultado.
+    // 6) Segundo a documentação Pluggy, PATCH /items é assíncrono (status UPDATING).
+    //    Fazemos polling a cada 2,5s via GET /items/{id} (fetchItem) até concluir.
+    if (aguardarConclusao && typeof clientePluggy.fetchItem === 'function') {
+      const inicio = Date.now();
+      while (itemAtualizado?.status === 'UPDATING' && (Date.now() - inicio) < timeoutMs) {
+        await aguardarMs(2500);
+        itemAtualizado = await clientePluggy.fetchItem(itemId);
+      }
+    }
+
+    const statusFinal = itemAtualizado?.status || null;
+    const requerAcaoUsuario = ['WAITING_USER_INPUT', 'LOGIN_ERROR', 'OUTDATED'].includes(statusFinal);
+
     return {
-      mensagem: 'Solicitação de atualização enviada para a Pluggy.',
-      observacao:
-        'Se o status exigir ação do usuário (MFA), atualize pelo Pluggy Connect. Depois, execute POST /api/pluggy/sync para gravar no SQLite.',
+      ok: true,
+      mensagem: statusFinal === 'UPDATED'
+        ? 'Item atualizado na Pluggy com sucesso.'
+        : 'Solicitação de atualização enviada para a Pluggy.',
+      observacao: requerAcaoUsuario
+        ? `Status na Pluggy: ${statusFinal}. Pode ser necessário autenticar/MFA pelo Pluggy Connect.`
+        : 'Se o status estiver UPDATED, as transações já podem ser sincronizadas via POST /api/pluggy/sync.',
+      requerAcaoUsuario,
       item: {
         id: itemAtualizado?.id || itemId,
-        status: itemAtualizado?.status || null,
+        status: statusFinal,
         executionStatus: itemAtualizado?.executionStatus || null,
         lastUpdatedAt: itemAtualizado?.lastUpdatedAt || null,
         nextAutoSyncAt: itemAtualizado?.nextAutoSyncAt || null,

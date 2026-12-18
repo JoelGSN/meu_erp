@@ -1,5 +1,5 @@
 :root {
-  --sidebar-largura: 240px;
+  --sidebar-largura: 280px;
   --sidebar-largura-recolhida: 64px;
 }
 
@@ -21,7 +21,7 @@ body.layout-com-sidebar .wrap {
 body.layout-com-sidebar .topbar {
   align-items: center;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(96, 99, 109, 0.35);
+  border-bottom: 1px solid rgba(122, 136, 161, 0.42);
   margin-bottom: 16px;
 }
 
@@ -81,7 +81,7 @@ body.layout-com-sidebar .topbar .btn-topo {
   bottom: 0;
   width: var(--sidebar-largura);
   background: #0b1329;
-  border-right: 1px solid rgba(96, 99, 109, 0.55);
+  border-right: 1px solid rgba(122, 136, 161, 0.6);
   display: flex;
   flex-direction: column;
   z-index: 900;
@@ -99,7 +99,7 @@ body.sidebar-recolhida .app-sidebar {
   justify-content: space-between;
   gap: 8px;
   padding: 14px 12px;
-  border-bottom: 1px solid rgba(96, 99, 109, 0.35);
+  border-bottom: 1px solid rgba(122, 136, 161, 0.42);
   min-height: 58px;
 }
 
@@ -137,7 +137,7 @@ body.sidebar-recolhida .app-sidebar {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--cor-texto-secundario);
-  border: 1px solid rgba(96, 99, 109, 0.4);
+  border: 1px solid rgba(122, 136, 161, 0.45);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -236,7 +236,7 @@ body.sidebar-recolhida .sidebar-marca {
 }
 
 .sidebar-subgrupo {
-  border: 1px solid rgba(96, 99, 109, 0.38);
+  border: 1px solid rgba(122, 136, 161, 0.45);
   border-radius: 10px;
   padding: 6px;
   margin-bottom: 6px;
@@ -347,7 +347,7 @@ body.sidebar-recolhida .sidebar-subgrupo-titulo {
 }
 
 body.sidebar-recolhida .sidebar-grupo {
-  border-top: 1px solid rgba(96, 99, 109, 0.22);
+  border-top: 1px solid rgba(122, 136, 161, 0.35);
   padding-top: 6px;
   margin-top: 6px;
 }
@@ -361,7 +361,7 @@ body.sidebar-recolhida .sidebar-grupo:first-child {
 /* Rodapé da barra lateral */
 .sidebar-rodape {
   padding: 10px 10px 12px;
-  border-top: 1px solid rgba(96, 99, 109, 0.35);
+  border-top: 1px solid rgba(122, 136, 161, 0.35);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -437,7 +437,7 @@ body.sidebar-mobile-aberta .sidebar-backdrop {
   }
 
   body.sidebar-recolhida .sidebar-subgrupo {
-    border: 1px solid rgba(96, 99, 109, 0.38);
+    border: 1px solid rgba(122, 136, 161, 0.45);
     padding: 6px;
     margin-bottom: 6px;
     background: rgba(255, 255, 255, 0.02);
@@ -451,4 +451,31 @@ body.sidebar-mobile-aberta .sidebar-backdrop {
   body.layout-com-sidebar .wrap {
     padding: 14px;
   }
+}
+
+#botaoSair,
+button.sec#botaoSair,
+#btnLogoutOperadorPdv,
+button.sec#btnLogoutOperadorPdv {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+#botaoSair:hover,
+button.sec#botaoSair:hover,
+#btnLogoutOperadorPdv:hover,
+button.sec#btnLogoutOperadorPdv:hover {
+  background: #b91c1c !important;
+  color: #ffffff !important;
+}
+#botaoHardRefresh,
+button.sec#botaoHardRefresh {
+  background: #fef08a !important;
+  color: #111827 !important;
+  border-color: #fde047 !important;
+}
+#botaoHardRefresh:hover,
+button.sec#botaoHardRefresh:hover {
+  background: #fde047 !important;
+  color: #111827 !important;
 }

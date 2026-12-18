@@ -1,0 +1,23 @@
+{
+  "name": "api_banco",
+  "version": "1.0.0",
+  "description": "Integração Pluggy Open Finance com SQLite",
+  "main": "src/core/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/core/server.js",
+    "dev": "node --watch src/core/server.js",
+    "check": "node --check src/core/server.js",
+    "migrate": "node src/core/db/migrate.js",
+    "test": "node --test",
+    "start:clean": "powershell -NoProfile -Command \"$pids = Get-NetTCPConnection -LocalPort 3001 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique; if ($pids) { $pids | ForEach-Object { Stop-Process -Id $_ -Force } }; Start-Sleep -Milliseconds 400; node src/core/server.js\""
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.5.0",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "pluggy-sdk": "^0.90.0",
+    "sqlite3": "^6.0.1"
+  }
+}

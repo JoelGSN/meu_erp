@@ -1,10 +1,12 @@
-﻿/*
+/*
   ARQUIVO: src/cadastrosPixBancos.js
   Cadastro de Chaves Pix e Bancos/Contas (SQLite) + resolução Pluggy antes de salvar banco.
   Segurança: nunca logar/retornar documento completo, senha, token ou segredo.
 */
 import crypto from 'node:crypto';
 import { all, get, run } from '../core/db.js';
+import { criptografarSegredo, descriptografarSegredo } from '../core/criptoCredenciais.js';
+import { normalizarProvedorBanco, obterAdapterProvedor } from './provedores/index.js';
 import { autenticarPluggyPagamentos } from './bancoInterPix.js';
 
 const PLUGGY_API_BASE = 'https://api.pluggy.ai';
@@ -222,39 +224,56 @@ async function consultarInstituicaoPorIspb(ispb, apiKey) {
 }
 
 function normalizarDadosBancoEntrada(dados, atual = null) {
-  const nomeBanco = texto(dados?.nomeBanco ?? dados?.nome_banco);
-  const itemId = texto(dados?.itemId ?? dados?.item_id);
-  const agencia = soDigitos(dados?.agencia);
-  const conta = texto(dados?.conta).replace(/\s+/g, '').replace(/[^0-9A-Za-z-]/g, '');
-  const tipoConta = texto(dados?.tipoConta ?? dados?.tipo_conta ?? atual?.tipo_conta ?? 'CHECKING_ACCOUNT').toUpperCase();
-  const nomeTitular = texto(dados?.nomeTitular ?? dados?.nome_titular);
+  const provedor = normalizarProvedorBanco(dados?.provedor ?? atual?.provedor ?? 'pluggy');
+  const ehCaixa = provedor === 'caixa';
+  const adapter = obterAdapterProvedor(provedor);
+  const nomeBanco = texto(dados?.nomeBanco ?? dados?.nome_banco) || (ehCaixa ? 'Caixa Interno' : '');
+  const nomeIdentificacao = texto(dados?.nomeIdentificacao ?? dados?.nome_identificacao ?? atual?.nome_identificacao) || nomeBanco;
+  const ambienteRaw = texto(dados?.ambiente ?? atual?.ambiente ?? 'PRODUCAO').toUpperCase();
+  const ambiente = ['SANDBOX', 'PRODUCAO'].includes(ambienteRaw) ? ambienteRaw : 'PRODUCAO';
+  const ativa = dados?.ativa !== undefined
+    ? (dados.ativa === false || dados.ativa === 0 || dados.ativa === '0' ? 0 : 1)
+    : Number(atual?.ativa ?? 1);
+  const { itemId } = adapter.validarEntrada(dados, atual);
+  const agencia = soDigitos(dados?.agencia) || (ehCaixa ? '0000' : '');
+  const conta = texto(dados?.conta).replace(/\s+/g, '').replace(/[^0-9A-Za-z-]/g, '') || (ehCaixa ? 'CAIXA' : '');
+  const tipoConta = texto(dados?.tipoConta ?? dados?.tipo_conta ?? atual?.tipo_conta ?? (ehCaixa ? 'CAIXA' : 'CHECKING_ACCOUNT')).toUpperCase();
+  const nomeTitular = texto(dados?.nomeTitular ?? dados?.nome_titular) || (ehCaixa ? nomeIdentificacao : '');
   const cidadeRecebedor = texto(dados?.cidadeRecebedor ?? dados?.cidade_recebedor ?? atual?.cidade_recebedor ?? 'SAO PAULO');
-  const ispb = soDigitos(dados?.ispb).padStart(8, '0');
+  const ispbDigitos = soDigitos(dados?.ispb);
+  const ispb = ispbDigitos ? ispbDigitos.padStart(8, '0') : (ehCaixa ? '00000000' : '00000000');
   const documentoEntrada = dados?.documento ?? dados?.documento_titular;
-  const documento = texto(documentoEntrada) ? soDigitos(documentoEntrada) : (atual?.documento || '');
+  const documento = texto(documentoEntrada) ? soDigitos(documentoEntrada) : (atual?.documento || (ehCaixa ? '00000000000' : ''));
 
   if (!nomeBanco) throw criarErro('Informe o nome do banco.', 400);
-  if (!itemId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(itemId)) {
-    throw criarErro('Item ID inválido. Informe um UUID válido da conexão Pluggy.', 400);
-  }
   if (!agencia || agencia.length < 1 || agencia.length > 10) throw criarErro('Agência inválida. Informe apenas números (1 a 10 dígitos).', 400);
   if (!conta || conta.length < 1 || conta.length > 20) throw criarErro('Conta inválida. Informe a conta (até 20 caracteres).', 400);
   if (!nomeTitular || nomeTitular.length < 2) throw criarErro('Informe o nome do titular.', 400);
-  if (!documento) throw criarErro('Informe o documento do titular (CPF ou CNPJ).', 400);
-  const docVal = validarDocumento(documento);
-  if (!docVal.ok) throw criarErro(docVal.erro, 400);
-  if (!/^\d{8}$/.test(ispb)) throw criarErro('ISPB inválido. Informe 8 dígitos numéricos.', 400);
-  if (!['CHECKING_ACCOUNT', 'SAVINGS_ACCOUNT'].includes(tipoConta)) throw criarErro('Tipo de conta inválido. Use CHECKING_ACCOUNT ou SAVINGS_ACCOUNT.', 400);
+  if (!ehCaixa) {
+    if (!documento) throw criarErro('Informe o documento do titular (CPF ou CNPJ).', 400);
+    const docVal = validarDocumento(documento);
+    if (!docVal.ok) throw criarErro(docVal.erro, 400);
+    if (!/^\d{8}$/.test(ispb)) throw criarErro('ISPB inválido. Informe 8 dígitos numéricos.', 400);
+  }
+  if (!['CHECKING_ACCOUNT', 'SAVINGS_ACCOUNT', 'CAIXA'].includes(tipoConta)) throw criarErro('Tipo de conta inválido. Use CHECKING_ACCOUNT, SAVINGS_ACCOUNT ou CAIXA.', 400);
+
+  const docNormalizado = ehCaixa && documento === '00000000000' ? '00000000000' : validarDocumento(documento).normalizado;
+  const docMascarado = ehCaixa && docNormalizado === '00000000000' ? 'Caixa Interno' : mascararDocumento(docNormalizado);
 
   return {
+    provedor,
+    adapter,
+    nomeIdentificacao: nomeIdentificacao.slice(0, 80),
+    ambiente,
+    ativa,
     nomeBanco: nomeBanco.slice(0, 80),
     itemId,
     agencia,
     conta,
     tipoConta,
     nomeTitular: nomeTitular.slice(0, 100),
-    documento: docVal.normalizado,
-    documentoMascarado: mascararDocumento(docVal.normalizado),
+    documento: docNormalizado,
+    documentoMascarado: docMascarado,
     ispb,
     cidadeRecebedor: (cidadeRecebedor || 'SAO PAULO').slice(0, 40),
   };
@@ -264,8 +283,12 @@ function sanitizarBanco(linha) {
   if (!linha) return null;
   return {
     id: linha.id,
+    provedor: linha.provedor || 'pluggy',
+    nomeIdentificacao: linha.nome_identificacao || linha.nome_banco,
+    ambiente: linha.ambiente || 'PRODUCAO',
+    ativa: Number(linha.ativa ?? 1) === 1,
     nomeBanco: linha.nome_banco,
-    itemId: linha.item_id,
+    itemId: linha.item_id || null,
     agencia: linha.agencia,
     conta: linha.conta,
     tipoConta: linha.tipo_conta,
@@ -277,9 +300,87 @@ function sanitizarBanco(linha) {
     instituicaoNomePluggy: linha.instituicao_nome_pluggy,
     recipientId: linha.recipient_id,
     logoUrl: linha.logo_url || null,
+    publicKey: linha.public_key || null,
+    possuiClientId: Boolean(linha.client_id_enc),
+    possuiClientSecret: Boolean(linha.client_secret_enc),
+    possuiAccessToken: Boolean(linha.access_token_enc),
+    possuiWebhookSecret: Boolean(linha.webhook_secret_enc),
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
   };
+}
+
+function normalizarCredenciaisBancoEntrada(dados, atual = null) {
+  const clientIdLimpo = texto(dados?.clientId ?? dados?.client_id);
+  const clientSecretLimpo = texto(dados?.clientSecret ?? dados?.client_secret);
+  const accessTokenLimpo = texto(dados?.accessToken ?? dados?.access_token);
+  const webhookSecretLimpo = texto(dados?.webhookSecret ?? dados?.webhook_secret);
+  const publicKeyEntrada = dados?.publicKey !== undefined ? dados.publicKey : dados?.public_key;
+
+  const clientIdEnc = clientIdLimpo
+    ? criptografarSegredo(clientIdLimpo)
+    : (atual?.client_id_enc || null);
+  const clientSecretEnc = clientSecretLimpo
+    ? criptografarSegredo(clientSecretLimpo)
+    : (atual?.client_secret_enc || null);
+  const accessTokenEnc = accessTokenLimpo
+    ? criptografarSegredo(accessTokenLimpo)
+    : (atual?.access_token_enc || null);
+  const webhookSecretEnc = webhookSecretLimpo
+    ? criptografarSegredo(webhookSecretLimpo)
+    : (atual?.webhook_secret_enc || null);
+  const publicKey = publicKeyEntrada !== undefined
+    ? (texto(publicKeyEntrada).slice(0, 4000) || null)
+    : (atual?.public_key || null);
+
+  return {
+    clientIdEnc,
+    clientSecretEnc,
+    accessTokenEnc,
+    webhookSecretEnc,
+    publicKey,
+    emMemoria: {
+      id: atual?.id || null,
+      clientId: clientIdLimpo || (atual?.client_id_enc ? descriptografarSegredo(atual.client_id_enc) : null),
+      clientSecret: clientSecretLimpo || (atual?.client_secret_enc ? descriptografarSegredo(atual.client_secret_enc) : null),
+      accessToken: accessTokenLimpo || (atual?.access_token_enc ? descriptografarSegredo(atual.access_token_enc) : null),
+      webhookSecret: webhookSecretLimpo || (atual?.webhook_secret_enc ? descriptografarSegredo(atual.webhook_secret_enc) : null),
+      publicKey,
+    },
+  };
+}
+
+export function descriptografarCredenciaisBanco(linha) {
+  if (!linha) return null;
+  const adapter = obterAdapterProvedor(linha.provedor || 'pluggy');
+  return adapter.extrairCredenciais(linha);
+}
+
+export async function obterCredenciaisBancoPorId(id) {
+  const linha = await get('SELECT * FROM bancos_cadastrados WHERE id = ?', [texto(id)]);
+  return descriptografarCredenciaisBanco(linha);
+}
+
+export async function obterCredenciaisBancoPorItemId(itemId) {
+  const idLimpo = texto(itemId);
+  if (!idLimpo) return null;
+  const linha = await get('SELECT * FROM bancos_cadastrados WHERE LOWER(item_id) = LOWER(?) LIMIT 1', [idLimpo]);
+  return descriptografarCredenciaisBanco(linha);
+}
+
+export async function obterCredenciaisBancoPadrao() {
+  const linha = await get(
+    `SELECT * FROM bancos_cadastrados
+     WHERE COALESCE(ativa, 1) = 1
+     ORDER BY CASE WHEN access_token_enc IS NOT NULL OR (client_id_enc IS NOT NULL AND client_secret_enc IS NOT NULL) THEN 0 ELSE 1 END,
+              datetime(atualizado_em) DESC LIMIT 1`
+  );
+  return descriptografarCredenciaisBanco(linha);
+}
+
+export async function listarCredenciaisWebhookBancos() {
+  const linhas = await all('SELECT * FROM bancos_cadastrados WHERE COALESCE(ativa, 1) = 1 AND webhook_secret_enc IS NOT NULL');
+  return linhas.map((l) => descriptografarCredenciaisBanco(l));
 }
 
 async function resolverOuCriarRecebedorParaBanco(bancoNormalizado, apiKey) {
@@ -340,20 +441,28 @@ export async function obterBancoCadastradoPorId(id) {
 
 export async function criarBancoCadastrado(dados) {
   const normalizado = normalizarDadosBancoEntrada(dados);
+  const credenciais = normalizarCredenciaisBancoEntrada(dados);
   const logoUrl = texto(dados?.logoUrl) || null;
-  const apiKey = await autenticarPluggyPagamentos();
-  const resolvido = await resolverOuCriarRecebedorParaBanco(normalizado, apiKey);
+  const resolvido = await normalizado.adapter.prepararBanco(normalizado, credenciais.emMemoria, {
+    autenticarPluggy: autenticarPluggyPagamentos,
+    resolverRecebedor: resolverOuCriarRecebedorParaBanco,
+  });
   const agora = new Date().toISOString();
   const id = crypto.randomUUID();
   await run(`
     INSERT INTO bancos_cadastrados (
-      id, nome_banco, item_id, agencia, conta, tipo_conta, nome_titular, documento, documento_mascarado,
-      ispb, cidade_recebedor, payment_institution_id, instituicao_nome_pluggy, recipient_id, logo_url, criado_em, atualizado_em
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      id, provedor, nome_identificacao, ambiente, ativa,
+      nome_banco, item_id, agencia, conta, tipo_conta, nome_titular, documento, documento_mascarado,
+      ispb, cidade_recebedor, payment_institution_id, instituicao_nome_pluggy, recipient_id, logo_url,
+      client_id_enc, client_secret_enc, access_token_enc, public_key, webhook_secret_enc, criado_em, atualizado_em
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
-    id, normalizado.nomeBanco, normalizado.itemId, normalizado.agencia, normalizado.conta, normalizado.tipoConta,
+    id, normalizado.provedor, normalizado.nomeIdentificacao, normalizado.ambiente, normalizado.ativa,
+    normalizado.nomeBanco, normalizado.itemId, normalizado.agencia, normalizado.conta, normalizado.tipoConta,
     normalizado.nomeTitular, normalizado.documento, normalizado.documentoMascarado, normalizado.ispb,
-    normalizado.cidadeRecebedor, resolvido.paymentInstitutionId, resolvido.instituicaoNomePluggy, resolvido.recipientId, logoUrl, agora, agora,
+    normalizado.cidadeRecebedor, resolvido.paymentInstitutionId, resolvido.instituicaoNomePluggy, resolvido.recipientId, logoUrl,
+    credenciais.clientIdEnc, credenciais.clientSecretEnc, credenciais.accessTokenEnc, credenciais.publicKey, credenciais.webhookSecretEnc,
+    agora, agora,
   ]);
   return sanitizarBanco(await get('SELECT * FROM bancos_cadastrados WHERE id = ?', [id]));
 }
@@ -361,19 +470,27 @@ export async function criarBancoCadastrado(dados) {
 export async function atualizarBancoCadastrado(id, dados) {
   const atual = await obterBancoCadastradoPorId(id);
   const normalizado = normalizarDadosBancoEntrada(dados, atual);
+  const credenciais = normalizarCredenciaisBancoEntrada(dados, atual);
   const logoUrl = dados?.logoUrl !== undefined ? (texto(dados?.logoUrl) || null) : (atual.logo_url || null);
-  const apiKey = await autenticarPluggyPagamentos();
-  const resolvido = await resolverOuCriarRecebedorParaBanco(normalizado, apiKey);
+  const resolvido = await normalizado.adapter.prepararBanco(normalizado, credenciais.emMemoria, {
+    autenticarPluggy: autenticarPluggyPagamentos,
+    resolverRecebedor: resolverOuCriarRecebedorParaBanco,
+  });
   const agora = new Date().toISOString();
   await run(`
     UPDATE bancos_cadastrados SET
+      provedor = ?, nome_identificacao = ?, ambiente = ?, ativa = ?,
       nome_banco = ?, item_id = ?, agencia = ?, conta = ?, tipo_conta = ?, nome_titular = ?, documento = ?, documento_mascarado = ?,
-      ispb = ?, cidade_recebedor = ?, payment_institution_id = ?, instituicao_nome_pluggy = ?, recipient_id = ?, logo_url = ?, atualizado_em = ?
+      ispb = ?, cidade_recebedor = ?, payment_institution_id = ?, instituicao_nome_pluggy = ?, recipient_id = ?, logo_url = ?,
+      client_id_enc = ?, client_secret_enc = ?, access_token_enc = ?, public_key = ?, webhook_secret_enc = ?, atualizado_em = ?
     WHERE id = ?
   `, [
+    normalizado.provedor, normalizado.nomeIdentificacao, normalizado.ambiente, normalizado.ativa,
     normalizado.nomeBanco, normalizado.itemId, normalizado.agencia, normalizado.conta, normalizado.tipoConta,
     normalizado.nomeTitular, normalizado.documento, normalizado.documentoMascarado, normalizado.ispb,
-    normalizado.cidadeRecebedor, resolvido.paymentInstitutionId, resolvido.instituicaoNomePluggy, resolvido.recipientId, logoUrl, agora, atual.id,
+    normalizado.cidadeRecebedor, resolvido.paymentInstitutionId, resolvido.instituicaoNomePluggy, resolvido.recipientId, logoUrl,
+    credenciais.clientIdEnc, credenciais.clientSecretEnc, credenciais.accessTokenEnc, credenciais.publicKey, credenciais.webhookSecretEnc,
+    agora, atual.id,
   ]);
   return sanitizarBanco(await get('SELECT * FROM bancos_cadastrados WHERE id = ?', [atual.id]));
 }

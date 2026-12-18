@@ -28,7 +28,7 @@
     select.replaceChildren(...options);
   }
 
-  const tem = (p) => state.usuario?.perfil === 'PROPRIETARIO' || state.usuario?.flags?.[p] === true || Number(state.usuario?.flags?.[p]) === 1;
+  const tem = (p) => ['PROPRIETARIO', 'ADMIN'].includes(state.usuario?.perfil) || state.usuario?.flags?.[p] === true || Number(state.usuario?.flags?.[p]) === 1;
 
   async function api(url, opt = {}) {
     const r = await fetch(url, { ...opt, headers: { 'Content-Type': 'application/json', 'x-session-token': token(), ...(opt.headers || {}) } });
@@ -301,6 +301,15 @@
       chk.disabled = !pagavel;
       chk.dataset.conta = p.conta_id;
       chk.dataset.parcela = p.id;
+      if (!pagavel) {
+        chk.title = !podePagar
+          ? 'Sem permissão para pagar.'
+          : p.situacao_conferencia !== 'CONFERIDO'
+            ? 'Título pendente de conferência financeira/fiscal. Confira antes de pagar.'
+            : 'Parcela sem saldo em aberto.';
+      } else {
+        chk.title = 'Selecionar para pagamento em lote';
+      }
 
       const detalhe = tr.querySelector('.btn-detalhe-conta');
       detalhe.textContent = `CP${String(p.conta_codigo).padStart(6, '0')} · ${p.fornecedor || p.favorecido}`;
@@ -330,6 +339,26 @@
       pagar.dataset.conta = p.conta_id;
       pagar.dataset.parcela = p.id;
       pagar.dataset.saldo = p.saldoAberto;
+
+      if (pendConf && p.situacao !== 'CANCELADO' && tem('financeiro.contas_pagar.conferir')) {
+        const btnConfLinha = document.createElement('button');
+        btnConfLinha.type = 'button';
+        btnConfLinha.className = 'sec btn-conferir-linha';
+        btnConfLinha.textContent = 'Conferir';
+        btnConfLinha.addEventListener('click', async () => {
+          if (!window.confirm(`Confirmar conferência do título CP${String(p.conta_codigo).padStart(6, '0')} para liberar pagamento?`)) return;
+          try {
+            await api(`/api/financeiro/contas-pagar/${encodeURIComponent(p.conta_id)}/conferir`, {
+              method: 'POST',
+              body: JSON.stringify({ observacoes: 'Conferido na listagem de Contas a Pagar.' }),
+            });
+            await carregarContas();
+          } catch (e) {
+            alert(e.message);
+          }
+        });
+        tr.querySelector('.acoes-tabela').prepend(btnConfLinha);
+      }
       return row;
     });
     tb.replaceChildren(...rows);
@@ -389,6 +418,27 @@
     setStatus('statusConta', `Geradas ${lista.length} parcela(s) conforme a condição "${cond.nome}".`);
   }
 
+  function aplicarPermissoesOrigemFormulario() {
+    const podeCriarManual = tem('financeiro.contas_pagar.criar');
+    const podeLancarNF = tem('financeiro.contas_pagar.conferir');
+    const sel = $('origemConta');
+    if (!sel) return;
+    [...sel.options].forEach((opt) => {
+      if (opt.value === 'ORDEM_DE_COMPRA') {
+        opt.hidden = !podeLancarNF;
+        opt.disabled = !podeLancarNF;
+      } else {
+        opt.hidden = !podeCriarManual;
+        opt.disabled = !podeCriarManual;
+      }
+    });
+    if (!podeCriarManual && podeLancarNF) {
+      sel.value = 'ORDEM_DE_COMPRA';
+    } else if (!podeLancarNF && sel.value === 'ORDEM_DE_COMPRA') {
+      sel.value = 'MANUAL';
+    }
+  }
+
   function resetForm() {
     state.conta = null;
     state.editando = false;
@@ -398,6 +448,7 @@
     $('btnSalvarConta').textContent = 'Salvar obrigação';
     $('origemConta').disabled = false;
     $('origemConta').value = 'MANUAL';
+    aplicarPermissoesOrigemFormulario();
     $('fornecedorConta').value = '';
     $('fornecedorConta').disabled = false;
     $('favorecidoConta').value = '';
@@ -434,6 +485,9 @@
   }
 
   function alternarOrigem() {
+    if ($('origemConta').value === 'ORDEM_DE_COMPRA' && !state.editando && !tem('financeiro.contas_pagar.conferir')) {
+      $('origemConta').value = 'MANUAL';
+    }
     const compra = $('origemConta').value === 'ORDEM_DE_COMPRA' && !state.editando;
     $('blocoRecebimentosNF').hidden = !compra;
   }
@@ -907,6 +961,9 @@
   api('/api/auth/me').then((x) => {
     state.usuario = x.usuario;
     if (!tem('financeiro.contas_pagar.visualizar')) $('painelListaContas').hidden = true;
+    const btnNovo = $('btnNovoTitulo');
+    if (btnNovo) btnNovo.hidden = !(tem('financeiro.contas_pagar.criar') || tem('financeiro.contas_pagar.conferir'));
+    aplicarPermissoesOrigemFormulario();
     carregarReferencias().then(carregarContas).catch((e) => setStatus('statusConta', e.message, true));
   }).catch(() => location.replace('/login.html'));
 })();

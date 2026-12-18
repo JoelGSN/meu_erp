@@ -58,6 +58,23 @@
       ],
     },
     {
+      id: 'vendas',
+      titulo: 'Vendas por Pedido',
+      itens: [
+        { label: 'Orçamentos de Venda', href: '/vendas-orcamentos.html', icone: 'clipboard', anyPerm: ['vendas.orcamento.visualizar', 'vendas.orcamento.criar', 'vendas.orcamento.aprovar', 'vendas.orcamento.reabrir', 'vendas.orcamento.cancelar'] },
+        { label: 'Pedidos de Venda', href: '/vendas-pedidos.html', icone: 'cart', anyPerm: ['vendas.pedido.visualizar', 'vendas.pedido.criar', 'vendas.pedido.confirmar', 'vendas.pedido.faturar', 'vendas.pedido.cancelar', 'vendas.reserva.consultar', 'vendas.reserva.criar', 'vendas.reserva.liberar'] },
+        { label: 'PDV (Venda Rápida)', href: '/vendas-pdv.html', icone: 'cart', anyPerm: ['vendas.pdv.operar'] },
+        { label: 'Relatórios de Vendas', href: '/vendas-relatorios.html', icone: 'chart', anyPerm: ['vendas.relatorios.visualizar', 'vendas.relatorios.exportar'] },
+      ],
+    },
+    {
+      id: 'fiscal',
+      titulo: 'Fiscal',
+      itens: [
+        { label: 'Lançamento de NF', href: '/fiscal-lancamento-nf.html', icone: 'file', anyPerm: ['fiscal.nf.lancar', 'financeiro.contas_pagar.conferir'] },
+      ],
+    },
+    {
       id: 'financeiro',
       titulo: 'Financeiro',
       subgrupos: [
@@ -70,10 +87,20 @@
         {
           titulo: 'Contas a Receber',
           itens: [
+            { label: 'Títulos a Receber', href: '/contas-receber.html', icone: 'dollar', anyPerm: ['financeiro.contas_receber.visualizar', 'financeiro.contas_receber.criar'] },
             { label: 'Extrato Bancário', href: '/index.html', aliases: ['/extrato.html', '/'], icone: 'file', anyFlag: ['flag_extrato'] },
             { label: 'Recebimento Pix', href: '/recebimento-pix.html', icone: 'dollar', anyFlag: ['flag_recebimento'] },
-            { label: 'Conciliação', href: '/conciliacao.html', icone: 'check', anyFlag: ['flag_conciliacao'] },
+            { label: 'Conciliações', href: '/conciliacao.html', icone: 'check', anyFlag: ['flag_conciliacao'] },
             { label: 'Validação de Pix', href: '/validacao-pix.html', icone: 'check', anyFlag: ['flag_validacao_pix'] },
+            { label: 'Divergências Pix', href: '/pix-divergencias.html', icone: 'file', anyPerm: ['financeiro.contas_receber.visualizar', 'financeiro.contas_receber.receber'] },
+          ],
+        },
+        {
+          titulo: 'Tesouraria e Caixa',
+          itens: [
+            { label: 'Bancos e Movimentações', href: '/bancos-movimentacoes.html', icone: 'bank', anyPerm: ['financeiro.bancos.movimentacoes.visualizar'] },
+            { label: 'Fluxo de Caixa', href: '/fluxo-caixa.html', icone: 'sliders', anyPerm: ['financeiro.fluxo_caixa.visualizar'] },
+            { label: 'Relatórios Financeiros', href: '/relatorios-financeiro.html', icone: 'file', anyPerm: ['financeiro.contas_receber.relatorios', 'financeiro.contas_pagar.relatorios', 'financeiro.fluxo_caixa.visualizar'] },
           ],
         },
       ],
@@ -94,6 +121,7 @@
           itens: [
             { label: 'Categorias de Produtos', href: '/categorias-produtos.html', icone: 'tag', anyPerm: ['cadastros.categorias_produtos.acessar'] },
             { label: 'Produtos', href: '/produtos.html', icone: 'box', anyPerm: ['cadastros.produtos.acessar'] },
+            { label: 'Margem de Lucro', href: '/cadastros-margens-lucro.html', icone: 'dollar', anyPerm: ['cadastros.margem_lucro.visualizar', 'cadastros.margem_lucro.gerenciar'] },
             { label: 'Depósitos', href: '/cadastros-depositos.html', icone: 'warehouse', anyPerm: ['cadastros.depositos.acessar'] },
             { label: 'Parâmetros de Estoque', href: '/cadastros-parametros-estoque.html', icone: 'sliders', anyPerm: ['cadastros.parametros_estoque.acessar'] },
             { label: 'Motivos de Movimentação', href: '/cadastros-motivos-estoque.html', icone: 'file', anyPerm: ['cadastros.motivos_estoque.acessar'] },
@@ -104,6 +132,12 @@
           itens: [
             { label: 'Fornecedores', href: '/fornecedores.html', icone: 'truck', anyPerm: ['cadastros.fornecedores.acessar'] },
             { label: 'Condições de Pagamento', href: '/condicoes-pagamento.html', icone: 'calendar', anyPerm: ['cadastros.condicoes_pagamento.acessar'] },
+          ],
+        },
+        {
+          titulo: 'Comercial',
+          itens: [
+            { label: 'Clientes', href: '/clientes.html', icone: 'users', anyPerm: ['cadastros.clientes.acessar'] },
           ],
         },
         {

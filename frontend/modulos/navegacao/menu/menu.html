@@ -56,7 +56,7 @@
         <div id="kpisCompras" class="dash-kpis"></div>
         <div class="table-wrap dash-tabela-wrap">
           <table>
-            <thead><tr><th>Ordem</th><th>Fornecedor</th><th>Status</th><th>Data</th></tr></thead>
+            <thead><tr><th>Ordem</th><th>Fornecedor</th><th>Status</th><th>Emissão</th><th>Prev. entrega</th><th>Tempo aberto</th></tr></thead>
             <tbody id="tbodyDashCompras"></tbody>
           </table>
         </div>
@@ -73,8 +73,42 @@
         <div id="kpisFinanceiro" class="dash-kpis"></div>
         <div class="table-wrap dash-tabela-wrap">
           <table>
-            <thead><tr><th>Título</th><th>Fornecedor</th><th>Parcela</th><th>Vencimento</th><th>Saldo</th><th>Conferência</th></tr></thead>
+            <thead><tr><th>Data de vencimento</th><th>Documentos</th><th>Parcelas</th><th>Total a pagar</th></tr></thead>
             <tbody id="tbodyDashFinanceiro"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorContasReceber" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Financeiro — Contas a Receber</h2>
+            <p class="sub">Parcelas vencidas, vencimentos próximos e recebimentos do mês</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/contas-receber.html">Abrir Contas a Receber</a>
+        </div>
+        <div id="kpisContasReceber" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Data de vencimento</th><th>Documentos</th><th>Parcelas</th><th>Total a receber</th></tr></thead>
+            <tbody id="tbodyDashContasReceber"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorVendas" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Vendas e Faturamento</h2>
+            <p class="sub">Orçamentos, pedidos aguardando faturamento e faturamento mensal</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/vendas-pedidos.html">Abrir Pedidos</a>
+        </div>
+        <div id="kpisVendas" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Pedido</th><th>Cliente</th><th>Emissão</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyDashVendas"></tbody>
           </table>
         </div>
       </section>

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>Contas a Receber</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/titulos/contas-receber.css"/>
+</head>
+<body data-any-permission="financeiro.contas_receber.visualizar,financeiro.contas_receber.criar">
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <h1>Contas a Receber</h1>
+      <p class="sub">Títulos, parcelas, vencimentos, recebimentos parciais/totais e estornos.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <nav class="linha-acoes" aria-label="Seções de Contas a Receber" style="margin-top:0;margin-bottom:14px;">
+    <button id="tabBtnCRLista" type="button" data-permissao="financeiro.contas_receber.visualizar">Títulos a Receber</button>
+    <button id="tabBtnCRNovo" class="sec" type="button" data-permissao="financeiro.contas_receber.criar">Novo Título</button>
+    <button id="tabBtnCRDetalhe" class="sec" type="button" hidden>Detalhes do Título</button>
+  </nav>
+
+  <section id="painelListaCR" class="panel" data-permissao="financeiro.contas_receber.visualizar">
+    <div class="indicadores-fin">
+      <div class="card">Títulos<strong id="indTotalTitulos">0</strong></div>
+      <div class="card">Em aberto<strong id="indEmAberto">R$ 0,00</strong></div>
+      <div class="card">Vencido<strong id="indVencido">R$ 0,00</strong></div>
+      <div class="card">Recebido<strong id="indRecebido">R$ 0,00</strong></div>
+    </div>
+
+    <div class="grade-campos">
+      <div><label for="filtroTitulo">Título</label><input id="filtroTitulo" placeholder="Ex: CR000001 ou 1"/></div>
+      <div><label for="filtroBusca">Busca</label><input id="filtroBusca" placeholder="Sacado, descrição ou documento"/></div>
+      <div>
+        <label for="filtroStatus">Status</label>
+        <select id="filtroStatus">
+          <option value="TODOS">Todos</option>
+          <option value="EM_ABERTO">Em aberto</option>
+          <option value="PARCIALMENTE_RECEBIDO">Parcialmente recebido</option>
+          <option value="VENCIDO">Vencido</option>
+          <option value="RECEBIDO">Recebido</option>
+          <option value="CANCELADO">Cancelado</option>
+        </select>
+      </div>
+      <div>
+        <label for="filtroOrigem">Origem</label>
+        <select id="filtroOrigem">
+          <option value="">Todas</option>
+          <option value="MANUAL">Manual</option>
+          <option value="PEDIDO_VENDA">Pedido de Venda</option>
+          <option value="COBRANCA_PIX">Cobrança Pix</option>
+          <option value="OUTRA_ORIGEM">Outra origem</option>
+        </select>
+      </div>
+      <div><label for="filtroDataInicial">Vencimento de</label><input id="filtroDataInicial" type="date"/></div>
+      <div><label for="filtroDataFinal">Vencimento até</label><input id="filtroDataFinal" type="date"/></div>
+    </div>
+    <div class="linha-acoes">
+      <button id="btnAtualizar" type="button">Aplicar filtros</button>
+      <button id="btnLimparFiltros" class="sec" type="button">Limpar</button>
+      <button id="btnExportarCsvCR" class="sec" type="button" data-permissao="financeiro.contas_receber.relatorios">Exportar CSV (Em aberto)</button>
+    </div>
+    <p id="statusContasReceber" class="status-msg" role="status"></p>
+
+    <div class="table-wrap" style="margin-top:14px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Título</th>
+            <th>Parcela</th>
+            <th>Sacado</th>
+            <th>Descrição</th>
+            <th>Vencimento</th>
+            <th>Valor</th>
+            <th>Recebido</th>
+            <th>Saldo</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyContasReceber"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="painelNovoCR" class="panel" hidden>
+    <h2>Novo Título a Receber</h2>
+    <form id="formNovoTitulo" class="grade-campos">
+      <div><label for="sacado">Sacado / Pagador *</label><input id="sacado" required/></div>
+      <div><label for="descricao">Descrição *</label><input id="descricao" required/></div>
+      <div>
+        <label for="origem">Origem</label>
+        <select id="origem">
+          <option value="MANUAL">Manual</option>
+          <option value="COBRANCA_PIX">Cobrança Pix</option>
+          <option value="OUTRA_ORIGEM">Outra origem</option>
+        </select>
+      </div>
+      <div><label for="valorOriginal">Valor (R$) *</label><input id="valorOriginal" placeholder="0,00" required/></div>
+      <div><label for="dataEmissao">Data de emissão *</label><input id="dataEmissao" type="date" required/></div>
+      <div><label for="primeiroVencimento">1º Vencimento *</label><input id="primeiroVencimento" type="date" required/></div>
+      <div><label for="quantidadeParcelas">Parcelas (1 a 120)</label><input id="quantidadeParcelas" type="number" min="1" max="120" value="1"/></div>
+      <div><label for="intervaloDias">Intervalo (dias)</label><input id="intervaloDias" type="number" min="0" max="365" value="30"/></div>
+      <div><label for="numeroDocumento">Nº Documento</label><input id="numeroDocumento"/></div>
+      <div class="campo-largo">
+        <button type="submit">Lançar Título</button>
+        <span id="msgNovoTitulo" class="sub" style="margin-left:10px;"></span>
+      </div>
+    </form>
+  </section>
+
+  <section id="painelDetalheCR" class="panel" hidden>
+    <div class="painel-topo">
+      <div>
+        <h2>Detalhes do Título <span id="detNumero"></span></h2>
+        <p id="detResumo" class="sub"></p>
+      </div>
+      <div class="linha-acoes" style="margin-top:0;">
+        <button id="btnCancelarTituloCR" class="sec" type="button" data-permissao="financeiro.contas_receber.cancelar" hidden>Cancelar Título</button>
+        <button id="btnFecharDetalheCR" class="sec" type="button">Fechar</button>
+      </div>
+    </div>
+
+    <div class="grid-detalhes" style="margin:12px 0 16px;">
+      <div><span class="sub">Origem</span><strong id="detOrigem">—</strong></div>
+      <div><span class="sub">Emissão</span><strong id="detEmissao">—</strong></div>
+      <div><span class="sub">Valor Original</span><strong id="detValorOriginal">—</strong></div>
+      <div><span class="sub">Saldo em Aberto</span><strong id="detSaldo">—</strong></div>
+      <div><span class="sub">Centro de Custo</span><strong id="detCentroCusto">—</strong></div>
+      <div><span class="sub">Grupo de Caixa</span><strong id="detGrupoCaixa">—</strong></div>
+      <div><span class="sub">Condição de Pagamento</span><strong id="detCondicao">—</strong></div>
+      <div><span class="sub">Pedido de Venda</span><strong id="detPedidoVenda">—</strong></div>
+      <div><span class="sub">Cobrança Pix</span><strong id="detCobrancaPix">—</strong></div>
+      <div><span class="sub">Nº Documento</span><strong id="detNumeroDocumento">—</strong></div>
+      <div id="boxDetCancelamento" style="grid-column:1 / -1;" hidden><span class="sub">Justificativa do Cancelamento</span><strong id="detJustificativaCancelamento">—</strong></div>
+    </div>
+
+    <h3>Parcelas</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Vencimento</th><th>Original</th><th>Recebido</th><th>Saldo</th><th>Status</th><th>Baixa</th></tr></thead>
+        <tbody id="tbodyParcelas"></tbody>
+      </table>
+    </div>
+    <h3 style="margin-top:16px;">Recebimentos e Estornos</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Data</th><th>Tipo</th><th>Parcela</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Usuário</th><th>Ação</th></tr></thead>
+        <tbody id="tbodyRecebimentos"></tbody>
+      </table>
+    </div>
+    <h3 style="margin-top:16px;">Histórico de Auditoria</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Data / Hora</th><th>Evento</th><th>Usuário</th><th>Justificativa / Detalhe</th></tr></thead>
+        <tbody id="tbodyHistoricoCR"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<dialog id="dialogRecebimento">
+  <form method="dialog" id="formRecebimento">
+    <h2>Registrar Recebimento</h2>
+    <p id="recResumo" class="sub" style="margin-bottom:10px;"></p>
+    <div class="grid-detalhes" style="margin-bottom:12px;">
+      <div><span class="sub">Saldo da Parcela</span><strong id="recSaldoAtual">R$ 0,00</strong></div>
+      <div><span class="sub">Prévia c/ Encargos</span><strong id="recPreviaSaldo">R$ 0,00</strong></div>
+      <div><span class="sub">Valor a Receber</span><strong id="recPreviaValor">R$ 0,00</strong></div>
+    </div>
+    <div class="grade-campos" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+      <div><label for="recValor">Valor recebido (R$) *</label><input id="recValor" type="number" min="0.01" step="0.01" required/></div>
+      <div><label for="recData">Data efetiva *</label><input id="recData" type="date" required/></div>
+      <div><label for="recJuros">Juros (R$)</label><input id="recJuros" type="number" min="0" step="0.01" value="0.00"/></div>
+      <div><label for="recMulta">Multa (R$)</label><input id="recMulta" type="number" min="0" step="0.01" value="0.00"/></div>
+      <div><label for="recDesconto">Desconto (R$)</label><input id="recDesconto" type="number" min="0" step="0.01" value="0.00"/></div>
+      <div>
+        <label for="recForma">Forma de pagamento *</label>
+        <select id="recForma" required>
+          <option value="PIX">PIX</option>
+          <option value="TRANSFERENCIA">Transferência</option>
+          <option value="BOLETO">Boleto</option>
+          <option value="CARTAO">Cartão</option>
+          <option value="DINHEIRO">Dinheiro</option>
+          <option value="OUTRO">Outro</option>
+        </select>
+      </div>
+      <div>
+        <label for="recBanco">Conta bancária (ativa)</label>
+        <select id="recBanco"><option value="">Não vinculada</option></select>
+      </div>
+      <div><label for="recDocumento">Documento / comprovante</label><input id="recDocumento" maxlength="120"/></div>
+    </div>
+    <div style="margin-top:8px;">
+      <label for="recObservacoes">Observações</label>
+      <textarea id="recObservacoes" rows="2" maxlength="1000"></textarea>
+    </div>
+    <div class="linha-acoes">
+      <button id="btnConfirmarRecebimento" type="button" data-permissao="financeiro.contas_receber.receber">Confirmar recebimento</button>
+      <button id="btnFecharDialogRec" class="sec" type="button">Cancelar</button>
+    </div>
+    <p id="statusDialogRec" class="status-msg" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="dialogEstorno">
+  <form method="dialog" id="formEstorno">
+    <h2>Estornar Recebimento</h2>
+    <p id="estResumo" class="sub" style="margin-bottom:10px;"></p>
+    <div>
+      <label for="estJustificativa">Justificativa do estorno *</label>
+      <textarea id="estJustificativa" rows="3" maxlength="1000" required placeholder="Informe o motivo do estorno..."></textarea>
+    </div>
+    <div class="linha-acoes">
+      <button id="btnConfirmarEstorno" type="button" data-permissao="financeiro.contas_receber.estornar">Confirmar estorno</button>
+      <button id="btnFecharDialogEst" class="sec" type="button">Fechar</button>
+    </div>
+    <p id="statusDialogEst" class="status-msg" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="dialogCancelarCR">
+  <form method="dialog" id="formCancelarCR">
+    <h2>Cancelar Título a Receber</h2>
+    <p id="cancResumo" class="sub" style="margin-bottom:10px;"></p>
+    <div class="grid-detalhes" style="margin-bottom:12px;">
+      <div><span class="sub">Número</span><strong id="cancNumero">—</strong></div>
+      <div><span class="sub">Cliente / Sacado</span><strong id="cancSacado">—</strong></div>
+      <div><span class="sub">Status Atual</span><strong id="cancStatus">—</strong></div>
+      <div><span class="sub">Origem</span><strong id="cancOrigem">—</strong></div>
+      <div><span class="sub">Valor Original</span><strong id="cancValorOriginal">R$ 0,00</strong></div>
+      <div><span class="sub">Valor Recebido</span><strong id="cancValorRecebido">R$ 0,00</strong></div>
+      <div><span class="sub">Saldo Pendente</span><strong id="cancSaldo">R$ 0,00</strong></div>
+    </div>
+    <div id="cancAlertas"></div>
+    <div class="aviso-irreversivel">
+      <strong>Atenção:</strong> o cancelamento é irreversível pela funcionalidade atual, cancelará também as parcelas vinculadas, não estorna recebimentos automaticamente e registrará a justificativa no histórico financeiro.
+    </div>
+    <div style="margin-top:10px;">
+      <label for="cancJustificativa">Justificativa do cancelamento (mín. 5 caracteres) *</label>
+      <textarea id="cancJustificativa" rows="3" minlength="5" maxlength="1000" required placeholder="Informe o motivo do cancelamento..."></textarea>
+    </div>
+    <label class="check-confirmacao" for="cancConfirmarCiencia">
+      <input id="cancConfirmarCiencia" type="checkbox"/>
+      <span>Confirmo que desejo cancelar este título de forma irreversível.</span>
+    </label>
+    <div class="linha-acoes">
+      <button id="btnConfirmarCancelamentoCR" type="button" data-permissao="financeiro.contas_receber.cancelar">Confirmar cancelamento</button>
+      <button id="btnReconsultarCancelamentoCR" class="sec" type="button" hidden>Reconsultar título</button>
+      <button id="btnFecharDialogCancCR" class="sec" type="button">Voltar</button>
+    </div>
+    <p id="statusDialogCancCR" class="status-msg" role="status"></p>
+  </form>
+</dialog>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
+<script src="/modulos/menu_inicial/financeiro/contas-a-receber/titulos/contas-receber.js"></script>
+</body>
+</html>

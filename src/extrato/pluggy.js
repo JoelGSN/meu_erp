@@ -1,4 +1,4 @@
-﻿/*
+/*
   ============================================================
   ARQUIVO: src/pluggy.js
   ============================================================
@@ -12,32 +12,39 @@
   - Nunca expor clientId/clientSecret no frontend.
 */
 
-import 'dotenv/config';
 import { PluggyClient } from 'pluggy-sdk';
-import { validarCredenciaisPluggyParaSync } from '../config/bancoInterConfig.js';
+import {
+  obterCredenciaisBancoPorItemId,
+  obterCredenciaisBancoPadrao,
+} from '../pix/cadastrosPixBancos.js';
 
 // Expressão regular (regex) para validar UUID.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// Guardamos o cliente Pluggy em cache para não recriar toda hora.
-let clientePluggy;
+// Guardamos o cliente Pluggy em cache por credencial para não recriar toda hora.
+const clientesPluggyPorCredencial = new Map();
 
 /*
   FUNÇÃO: obterClientePluggy
-  - Cria o cliente Pluggy apenas quando necessário (lazy).
-  - Antes de criar, valida se as credenciais existem no .env.
+  - Cria o cliente Pluggy usando credenciais salvas na conta bancária (SQLite).
+  - Nunca lê clientId/clientSecret do .env nem expõe ao frontend.
 */
-function obterClientePluggy() {
-  if (!clientePluggy) {
-    const credenciais = validarCredenciaisPluggyParaSync();
-
-    clientePluggy = new PluggyClient({
-      clientId: credenciais.clientId,
-      clientSecret: credenciais.clientSecret,
-    });
+async function obterClientePluggy(itemId = null) {
+  const credenciais = itemId
+    ? (await obterCredenciaisBancoPorItemId(itemId)) || (await obterCredenciaisBancoPadrao())
+    : await obterCredenciaisBancoPadrao();
+  const clientId = String(credenciais?.clientId || '').trim();
+  const clientSecret = String(credenciais?.clientSecret || '').trim();
+  if (!clientId || !clientSecret) {
+    const err = new Error('Credenciais da conta bancária (Client ID / Client Secret) não configuradas no cadastro do banco.');
+    err.status = 503;
+    throw err;
   }
-
-  return clientePluggy;
+  const cacheKey = `${clientId}:${clientSecret}`;
+  if (!clientesPluggyPorCredencial.has(cacheKey)) {
+    clientesPluggyPorCredencial.set(cacheKey, new PluggyClient({ clientId, clientSecret }));
+  }
+  return clientesPluggyPorCredencial.get(cacheKey);
 }
 
 /*
@@ -81,7 +88,7 @@ export function garantirIdContaBancoInterValido(accountId, contexto = 'accountId
   - Retorna sempre um array.
 */
 export async function buscarContasBancoInterNoPluggy(itemId) {
-  const pluggy = obterClientePluggy();
+  const pluggy = await obterClientePluggy(itemId);
   const resultado = await pluggy.fetchAccounts(itemId);
 
   // A SDK pode retornar { results: [...] } ou diretamente um array.
@@ -96,8 +103,8 @@ export async function buscarContasBancoInterNoPluggy(itemId) {
     2) fetchTransactionsCursor
     3) fetchTransactions (legado, page/pageSize)
 */
-export async function buscarTodasTransacoesBancoInter(accountId, { dateFrom, dateTo } = {}) {
-  const pluggy = obterClientePluggy();
+export async function buscarTodasTransacoesBancoInter(accountId, { dateFrom, dateTo, itemId = null } = {}) {
+  const pluggy = await obterClientePluggy(itemId);
   const idConta = garantirIdContaBancoInterValido(accountId, 'accountId');
 
   // Opções para métodos novos (cursor/v2)

@@ -66,13 +66,24 @@
       if (data.estoque) {
         algum = true;
         $('setorEstoque').hidden = false;
+        const idadeTxt = data.estoque.idadeMediaDias === null || data.estoque.idadeMediaDias === undefined
+          ? '—'
+          : `${data.estoque.idadeMediaDias} ${data.estoque.idadeMediaDias === 1 ? 'dia' : 'dias'}`;
         renderKpis($('kpisEstoque'), [
           { label: 'Produtos ativos', valor: String(data.estoque.produtosAtivos) },
           { label: 'Sem saldo', valor: String(data.estoque.semSaldo), classe: data.estoque.semSaldo > 0 ? 'alerta' : '' },
           { label: 'Abaixo do mínimo', valor: String(data.estoque.abaixoMinimo), classe: data.estoque.abaixoMinimo > 0 ? 'perigo' : '' },
-          { label: 'Sem depósito', valor: String(data.estoque.semDeposito) },
+          { label: 'Acima do máximo', valor: String(data.estoque.acimaMaximo || 0), classe: (data.estoque.acimaMaximo || 0) > 0 ? 'alerta' : '' },
+          { label: 'Sem depósito', valor: String(data.estoque.semDeposito), classe: data.estoque.semDeposito > 0 ? 'alerta' : '' },
+          { label: 'Idade média do estoque', valor: idadeTxt },
+          { label: 'Precificação do estoque', valor: money(data.estoque.valorTotalEstoque || 0), classe: 'sucesso' },
           { label: 'Inventários realizados', valor: String(data.estoque.inventariosRealizados) },
         ]);
+        const labelSituacao = (s) => (
+          s === 'ACIMA_MAXIMO' ? 'Acima do máximo'
+            : s === 'ABAIXO_MINIMO' ? 'Abaixo do mínimo'
+              : 'Sem saldo'
+        );
         renderTabela(
           $('tbodyDashEstoque'),
           (data.estoque.itensAtencao || []).map((i) => [
@@ -80,7 +91,7 @@
             i.nome,
             i.deposito,
             `${i.saldo} ${i.unidade || ''}`.trim(),
-            i.situacao === 'ABAIXO_MINIMO' ? 'Abaixo do mínimo' : 'Sem saldo',
+            labelSituacao(i.situacao),
           ]),
           5,
           'Nenhum item crítico no momento.'
@@ -98,13 +109,19 @@
         ]);
         renderTabela(
           $('tbodyDashCompras'),
-          (data.compras.ordensPendentes || []).map((o) => [
-            o.numero,
-            o.fornecedor,
-            o.status === 'PARCIALMENTE_RECEBIDA' ? 'Parcialmente recebida' : 'Confirmada',
-            dataBR(o.criado_em),
-          ]),
-          4,
+          (data.compras.ordensPendentes || []).map((o) => {
+            const dias = Number(o.diasAberto ?? 0);
+            const tempoAberto = dias === 0 ? 'Hoje' : `${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+            return [
+              o.numero,
+              o.fornecedor,
+              o.status === 'PARCIALMENTE_RECEBIDA' ? 'Parcialmente recebida' : 'Confirmada',
+              dataBR(o.criado_em),
+              dataBR(o.previsao_entrega),
+              tempoAberto,
+            ];
+          }),
+          6,
           'Nenhuma ordem pendente de recebimento.'
         );
       }
@@ -115,22 +132,70 @@
         renderKpis($('kpisFinanceiro'), [
           { label: 'Total em aberto', valor: money(data.financeiro.totalEmAberto) },
           { label: 'Total vencido', valor: money(data.financeiro.totalVencido), classe: data.financeiro.totalVencido > 0 ? 'perigo' : '' },
-          { label: 'A vencer (7 dias)', valor: money(data.financeiro.totalAVencer7d), classe: data.financeiro.totalAVencer7d > 0 ? 'alerta' : '' },
+          { label: 'Docs. em atraso', valor: String(data.financeiro.qtdDocumentosAtraso || 0), classe: (data.financeiro.qtdDocumentosAtraso || 0) > 0 ? 'perigo' : '' },
+          { label: 'Hoje a +10 dias', valor: money(data.financeiro.totalAVencer10d || 0), classe: (data.financeiro.totalAVencer10d || 0) > 0 ? 'alerta' : '' },
+          { label: '+11 a +20 dias', valor: money(data.financeiro.totalAVencer20d || 0), classe: (data.financeiro.totalAVencer20d || 0) > 0 ? 'alerta' : '' },
+          { label: '+21 a +30 dias', valor: money(data.financeiro.totalAVencer30d || 0), classe: (data.financeiro.totalAVencer30d || 0) > 0 ? 'alerta' : '' },
           { label: 'Pago no mês', valor: money(data.financeiro.totalPagoMes), classe: 'sucesso' },
-          { label: 'Pendentes conferência', valor: String(data.financeiro.pendentesConferencia), classe: data.financeiro.pendentesConferencia > 0 ? 'alerta' : '' },
         ]);
         renderTabela(
           $('tbodyDashFinanceiro'),
-          (data.financeiro.proximosVencimentos || []).map((p) => [
-            p.codigo,
-            p.fornecedor,
-            p.parcela,
-            dataBR(p.vencimento) + (p.vencida ? ' (Vencida)' : ''),
-            money(p.saldo),
-            p.conferencia === 'CONFERIDO' ? 'Conferido' : 'Pendente',
+          (data.financeiro.compromissosPorData || []).map((d) => [
+            dataBR(d.vencimento) + (d.vencida ? ' (Vencida)' : ''),
+            String(d.qtdDocumentos),
+            String(d.qtdParcelas),
+            money(d.total),
           ]),
-          6,
-          'Nenhuma parcela em aberto.'
+          4,
+          'Nenhum compromisso em aberto.'
+        );
+      }
+
+      if (data.contasReceber) {
+        algum = true;
+        $('setorContasReceber').hidden = false;
+        renderKpis($('kpisContasReceber'), [
+          { label: 'Total em atraso', valor: money(data.contasReceber.totalAtraso || 0), classe: (data.contasReceber.totalAtraso || 0) > 0 ? 'perigo' : '' },
+          { label: 'Parcelas vencidas', valor: String(data.contasReceber.qtdParcelasVencidas || 0), classe: (data.contasReceber.qtdParcelasVencidas || 0) > 0 ? 'perigo' : '' },
+          { label: 'Hoje a +10 dias', valor: money(data.contasReceber.aReceber10d || 0), classe: (data.contasReceber.aReceber10d || 0) > 0 ? 'alerta' : '' },
+          { label: '+11 a +20 dias', valor: money(data.contasReceber.aReceber20d || 0), classe: (data.contasReceber.aReceber20d || 0) > 0 ? 'alerta' : '' },
+          { label: '+21 a +30 dias', valor: money(data.contasReceber.aReceber30d || 0), classe: (data.contasReceber.aReceber30d || 0) > 0 ? 'alerta' : '' },
+          { label: 'Recebido no mês', valor: money(data.contasReceber.totalRecebidoMes || 0), classe: 'sucesso' },
+        ]);
+        renderTabela(
+          $('tbodyDashContasReceber'),
+          (data.contasReceber.recebimentosPorData || []).map((d) => [
+            dataBR(d.vencimento) + (d.vencida ? ' (Vencida)' : ''),
+            String(d.qtdDocumentos),
+            String(d.qtdParcelas),
+            money(d.total),
+          ]),
+          4,
+          'Nenhum recebimento previsto em aberto.'
+        );
+      }
+
+      if (data.vendas) {
+        algum = true;
+        $('setorVendas').hidden = false;
+        renderKpis($('kpisVendas'), [
+          { label: 'Orçamentos abertos', valor: String(data.vendas.orcamentosAbertos || 0) },
+          { label: 'Orç. aprovados (pendentes)', valor: String(data.vendas.orcamentosAprovadosNaoConvertidos || 0), classe: (data.vendas.orcamentosAprovadosNaoConvertidos || 0) > 0 ? 'alerta' : '' },
+          { label: 'Pedidos em aberto', valor: String(data.vendas.pedidosAbertos || 0) },
+          { label: 'Aguardando faturamento', valor: String(data.vendas.pedidosAguardandoFaturamento || 0), classe: (data.vendas.pedidosAguardandoFaturamento || 0) > 0 ? 'alerta' : '' },
+          { label: 'Faturados no mês', valor: String(data.vendas.pedidosFaturadosMes || 0), classe: 'sucesso' },
+          { label: 'Faturamento no mês', valor: money(data.vendas.valorFaturadoMes || 0), classe: 'sucesso' },
+        ]);
+        renderTabela(
+          $('tbodyDashVendas'),
+          (data.vendas.pedidosAguardandoLista || []).map((p) => [
+            p.numero,
+            p.cliente,
+            dataBR(p.criadoEm),
+            money(p.valorTotal),
+          ]),
+          4,
+          'Nenhum pedido confirmado aguardando faturamento.'
         );
       }
 

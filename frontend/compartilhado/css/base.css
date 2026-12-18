@@ -30,7 +30,7 @@
   --cor-aviso: #ffcc66;
 
   /* Bordas, sobreposições e neutros */
-  --cor-borda: #60636d;
+  --cor-borda: #7a88a1;
   --cor-sobreposicao-modal: rgba(0, 0, 0, 0.55);
   --cor-sombra-forte: rgba(0, 0, 0, 0.35);
   --cor-sombra-media: rgba(0, 0, 0, 0.25);
@@ -152,6 +152,33 @@ button.sec.nav-contexto:hover {
 }
 .nav-telas .nav-ativo { outline: 2px solid var(--cor-destaque); outline-offset: 1px; }
 
+#botaoSair,
+button.sec#botaoSair,
+#btnLogoutOperadorPdv,
+button.sec#btnLogoutOperadorPdv {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+#botaoSair:hover,
+button.sec#botaoSair:hover,
+#btnLogoutOperadorPdv:hover,
+button.sec#btnLogoutOperadorPdv:hover {
+  background: #b91c1c !important;
+  color: #ffffff !important;
+}
+#botaoHardRefresh,
+button.sec#botaoHardRefresh {
+  background: #fef08a !important;
+  color: #111827 !important;
+  border-color: #fde047 !important;
+}
+#botaoHardRefresh:hover,
+button.sec#botaoHardRefresh:hover {
+  background: #fde047 !important;
+  color: #111827 !important;
+}
+
 .menu-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 320px)); gap:16px; margin-top:14px; align-items:start; }
 .menu-card { border:1px solid var(--cor-borda); border-radius:14px; padding:18px 18px 16px; background:rgba(255,255,255,.02); text-align:center; display:flex; flex-direction:column; align-items:center; }
 .menu-card p { margin:0 0 10px; color:var(--cor-texto-secundario); font-size:13px; line-height:1.45; min-height:36px; max-width:280px; }
@@ -178,7 +205,7 @@ button.sec.nav-contexto:hover {
 
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 10px 8px; border-bottom: 1px solid var(--cor-borda); text-align: left; vertical-align: top; }
-th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top: 0; background: var(--cor-fundo-painel); }
+th { color: var(--cor-texto-secundario); font-weight: 600; position: sticky; top: 0; z-index: 3; background: var(--cor-fundo-painel); box-shadow: inset 0 -1px 0 var(--cor-borda); }
 .table-wrap { max-height: 65vh; overflow: auto; border: 1px solid var(--cor-borda); border-radius: 12px; }
 .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--cor-fundo-pill); color: var(--cor-texto-pill); }
 .contador { font-size: 13px; color: var(--cor-texto-secundario); margin: 0 0 10px; }

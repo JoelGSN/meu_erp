@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>Contas a Receber</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/titulos/contas-receber.css"/>
+</head>
+<body data-any-permission="financeiro.contas_receber.visualizar,financeiro.contas_receber.criar">
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <h1>Contas a Receber</h1>
+      <p class="sub">Títulos, parcelas, vencimentos, recebimentos parciais/totais e estornos.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel" data-permissao="financeiro.contas_receber.visualizar">
+    <div class="indicadores-fin">
+      <div class="card">Títulos<strong id="indTotalTitulos">0</strong></div>
+      <div class="card">Em aberto<strong id="indEmAberto">R$ 0,00</strong></div>
+      <div class="card">Vencido<strong id="indVencido">R$ 0,00</strong></div>
+      <div class="card">Recebido<strong id="indRecebido">R$ 0,00</strong></div>
+    </div>
+
+    <div class="grade-campos">
+      <div><label for="filtroBusca">Busca</label><input id="filtroBusca" placeholder="CR, sacado, descrição ou documento"/></div>
+      <div>
+        <label for="filtroStatus">Status</label>
+        <select id="filtroStatus">
+          <option value="TODOS">Todos</option>
+          <option value="EM_ABERTO">Em aberto</option>
+          <option value="PARCIALMENTE_RECEBIDO">Parcialmente recebido</option>
+          <option value="VENCIDO">Vencido</option>
+          <option value="RECEBIDO">Recebido</option>
+          <option value="CANCELADO">Cancelado</option>
+        </select>
+      </div>
+      <div><label for="filtroDataInicial">Vencimento de</label><input id="filtroDataInicial" type="date"/></div>
+      <div><label for="filtroDataFinal">Vencimento até</label><input id="filtroDataFinal" type="date"/></div>
+    </div>
+    <div class="linha-acoes">
+      <button id="btnAtualizar" type="button">Atualizar</button>
+      <a class="link-botao sec" href="/api/financeiro/contas-receber/relatorios/exportar?tipo=EM_ABERTO" target="_blank">Exportar CSV (Em aberto)</a>
+    </div>
+
+    <div class="table-wrap" style="margin-top:14px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Título</th>
+            <th>Sacado</th>
+            <th>Descrição</th>
+            <th>Próx. Venc.</th>
+            <th>Valor</th>
+            <th>Recebido</th>
+            <th>Saldo</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyContasReceber"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" data-permissao="financeiro.contas_receber.criar">
+    <h2>Novo Título a Receber</h2>
+    <form id="formNovoTitulo" class="grade-campos">
+      <div><label for="sacado">Sacado / Pagador *</label><input id="sacado" required/></div>
+      <div><label for="descricao">Descrição *</label><input id="descricao" required/></div>
+      <div>
+        <label for="origem">Origem</label>
+        <select id="origem">
+          <option value="MANUAL">Manual</option>
+          <option value="COBRANCA_PIX">Cobrança Pix</option>
+          <option value="OUTRA_ORIGEM">Outra origem</option>
+        </select>
+      </div>
+      <div><label for="valorOriginal">Valor (R$) *</label><input id="valorOriginal" placeholder="0,00" required/></div>
+      <div><label for="dataEmissao">Data de emissão *</label><input id="dataEmissao" type="date" required/></div>
+      <div><label for="primeiroVencimento">1º Vencimento *</label><input id="primeiroVencimento" type="date" required/></div>
+      <div><label for="quantidadeParcelas">Parcelas (1 a 120)</label><input id="quantidadeParcelas" type="number" min="1" max="120" value="1"/></div>
+      <div><label for="intervaloDias">Intervalo (dias)</label><input id="intervaloDias" type="number" min="0" max="365" value="30"/></div>
+      <div><label for="numeroDocumento">Nº Documento</label><input id="numeroDocumento"/></div>
+      <div class="campo-largo">
+        <button type="submit">Lançar Título</button>
+        <span id="msgNovoTitulo" class="sub" style="margin-left:10px;"></span>
+      </div>
+    </form>
+  </section>
+
+  <section id="painelDetalheCR" class="panel" hidden>
+    <h2>Detalhes do Título <span id="detNumero"></span></h2>
+    <p id="detResumo" class="sub"></p>
+    <h3>Parcelas</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Vencimento</th><th>Original</th><th>Recebido</th><th>Saldo</th><th>Status</th><th>Baixa</th></tr></thead>
+        <tbody id="tbodyParcelas"></tbody>
+      </table>
+    </div>
+    <h3 style="margin-top:16px;">Recebimentos e Estornos</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Data</th><th>Tipo</th><th>Parcela</th><th>Banco</th><th>Forma</th><th>Valor</th><th>Usuário</th><th>Ação</th></tr></thead>
+        <tbody id="tbodyRecebimentos"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/modulos/menu_inicial/financeiro/contas-a-receber/titulos/contas-receber.js"></script>
+</body>
+</html>

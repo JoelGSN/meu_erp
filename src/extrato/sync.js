@@ -1,4 +1,4 @@
-﻿/*
+/*
   ============================================================
   ARQUIVO: src/sync.js
   ============================================================
@@ -23,8 +23,11 @@ import {
 import {
   BANCO_INTER_CONFIG,
   obterIdsContasBancoInter,
-  validarCredenciaisPluggyParaSync,
 } from '../config/bancoInterConfig.js';
+import {
+  obterCredenciaisBancoPorItemId,
+  obterCredenciaisBancoPadrao,
+} from '../pix/cadastrosPixBancos.js';
 
 function criarErroSyncBancoInter(mensagem, status = 400, detalhesPublicos = null) {
   const erro = new Error(mensagem);
@@ -253,16 +256,16 @@ export async function salvarTransacaoBancoInter(transacao) {
     6) Retorna resumo para a API/frontend
 */
 export async function sincronizarBancoInter({ itemId, dateFrom, dateTo } = {}) {
-  // 1) Valida credenciais necessárias para chamar a Pluggy.
-  validarCredenciaisPluggyParaSync();
+  const credenciaisBanco = normalizarIdContaBancoInter(itemId)
+    ? (await obterCredenciaisBancoPorItemId(itemId)) || (await obterCredenciaisBancoPadrao())
+    : await obterCredenciaisBancoPadrao();
 
-  // 2) Define qual itemId usar: parâmetro recebido ou valor do .env/config.
-  const itemIdFinal = normalizarIdContaBancoInter(itemId) || BANCO_INTER_CONFIG.pluggy.itemId;
+  const itemIdFinal = normalizarIdContaBancoInter(itemId) || normalizarIdContaBancoInter(credenciaisBanco?.itemId);
   if (!itemIdFinal) {
-    throw criarErroSyncBancoInter('PLUGGY_ITEM_ID não configurado. Defina no .env para sincronizar o Banco Inter.');
+    throw criarErroSyncBancoInter('Item ID não configurado. Cadastre uma conta bancária com Item ID e credenciais no SQLite.');
   }
   if (!ehUuidValido(itemIdFinal)) {
-    throw criarErroSyncBancoInter('PLUGGY_ITEM_ID inválido. Verifique o valor configurado no .env.');
+    throw criarErroSyncBancoInter('Item ID inválido. Verifique o UUID cadastrado na conta bancária.');
   }
 
   // 3) Valida período antes de chamar a Pluggy.

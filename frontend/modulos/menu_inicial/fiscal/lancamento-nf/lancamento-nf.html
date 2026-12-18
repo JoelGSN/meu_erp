@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>Fiscal — Lançamento de NF</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.css"/>
+</head>
+<body data-any-permission="fiscal.nf.lancar,financeiro.contas_pagar.conferir">
+<div class="wrap">
+  <header class="topbar compras-topo">
+    <div>
+      <h1>Lançamento de Nota Fiscal</h1>
+      <p class="sub">Vincule recebimentos físicos de compras à Nota Fiscal para envio à conferência do Contas a Pagar.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section id="painelLancamentoNF" class="panel">
+    <div class="fiscal-header-acoes">
+      <div>
+        <h2>Nova Nota Fiscal de Compra</h2>
+        <p class="sub">Selecione um ou mais recebimentos físicos ainda não faturados para gerar o título em Contas a Pagar como <strong>Pendente de conferência</strong>.</p>
+      </div>
+      <div class="fiscal-resumo-badges">
+        <span class="badge badge-pendente">Recebimentos pendentes: <strong id="qtdRecebimentosPendentes">0</strong></span>
+      </div>
+    </div>
+
+    <div class="bloco-form">
+      <h3>1. Recebimentos físicos aguardando Nota Fiscal</h3>
+      <div id="listaRecebimentosNF" class="lista-recebimentos-nf">
+        <p class="sub">Carregando recebimentos pendentes...</p>
+      </div>
+    </div>
+
+    <div id="blocoItensNF" class="bloco-form" hidden>
+      <h3>2. Classificação dos produtos da NF</h3>
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th>Qtd.</th>
+              <th>Valor unit.</th>
+              <th>Subtotal</th>
+              <th>Categoria despesa</th>
+              <th>Centro de custo</th>
+              <th>Crédito / Débito</th>
+              <th>Grupo de fluxo</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItensNF"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bloco-form">
+      <h3>3. Dados fiscais e financeiros</h3>
+      <div class="grade-campos">
+        <div>
+          <label for="documentoOrigem">Tipo de documento</label>
+          <select id="documentoOrigem"></select>
+        </div>
+        <div>
+          <label for="documentoNumero">Número da NF</label>
+          <input id="documentoNumero" placeholder="Ex.: NF 001234"/>
+        </div>
+        <div>
+          <label for="fornecedorNF">Fornecedor</label>
+          <select id="fornecedorNF"><option value="">Selecione...</option></select>
+        </div>
+        <div>
+          <label for="descricaoNF">Descrição da obrigação</label>
+          <input id="descricaoNF" placeholder="Ex.: Compra de mercadorias conforme NF"/>
+        </div>
+        <div>
+          <label for="dataEmissao">Data de emissão</label>
+          <input id="dataEmissao" type="date"/>
+        </div>
+        <div>
+          <label for="dataCompetencia">Competência</label>
+          <input id="dataCompetencia" type="date"/>
+        </div>
+        <div>
+          <label for="condicaoPagamentoNF">Condição de pagamento</label>
+          <select id="condicaoPagamentoNF"><option value="">Manual</option></select>
+        </div>
+      </div>
+
+      <div class="fiscal-valores-coluna">
+        <div>
+          <label for="valorOriginal">Valor original (R$)</label>
+          <input id="valorOriginal" type="number" step="0.01" min="0.01"/>
+        </div>
+        <div>
+          <label for="descontoNF">Desconto (R$)</label>
+          <input id="descontoNF" type="number" step="0.01" min="0" value="0"/>
+        </div>
+        <div>
+          <label for="acrescimosNF">Acréscimos (R$)</label>
+          <input id="acrescimosNF" type="number" step="0.01" min="0" value="0"/>
+        </div>
+        <div>
+          <label for="valorReconhecido">Valor reconhecido (R$)</label>
+          <input id="valorReconhecido" type="number" step="0.01" min="0.01"/>
+        </div>
+      </div>
+
+      <div id="alertaDivergenciaNF" class="alerta-divergencia" hidden>
+        <p id="textoDivergenciaNF"></p>
+        <label for="justificativaDivergencia">Justificativa da divergência (obrigatória quando o valor difere do recebimento)</label>
+        <input id="justificativaDivergencia" placeholder="Explique a diferença entre o valor da NF e o recebimento"/>
+      </div>
+
+      <div class="campo-largura">
+        <label for="observacoesNF">Observações fiscais</label>
+        <textarea id="observacoesNF" rows="2" placeholder="Informações adicionais sobre a Nota Fiscal..."></textarea>
+      </div>
+    </div>
+
+    <div class="bloco-form">
+      <div class="fiscal-header-acoes">
+        <h3>4. Parcelamento</h3>
+        <button id="btnAdicionarParcelaNF" class="sec" type="button">+ Adicionar parcela</button>
+      </div>
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Parcela</th>
+              <th>Vencimento</th>
+              <th>Valor (R$)</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyParcelasForm"></tbody>
+        </table>
+      </div>
+      <p id="somaParcelas" class="sub">Soma das parcelas: R$ 0,00</p>
+    </div>
+
+    <div class="grade-acoes">
+      <button id="btnLancarNF" type="button">Lançar Nota Fiscal</button>
+      <button id="btnLimparNF" class="sec" type="button">Limpar</button>
+    </div>
+    <p id="statusLancamentoNF" class="status" role="status"></p>
+  </section>
+
+  <section id="painelNotasLancadas" class="panel">
+    <div class="fiscal-header-acoes">
+      <div>
+        <h2>Notas Fiscais Lançadas</h2>
+        <p class="sub">Acompanhe o status de conferência financeira no Contas a Pagar.</p>
+      </div>
+      <div class="grade-acoes">
+        <input id="filtroBuscaNF" placeholder="Buscar por Nº NF, fornecedor ou CP..."/>
+        <select id="filtroConferenciaNF">
+          <option value="">Todas</option>
+          <option value="PENDENTE_CONFERENCIA">Pendente de conferência</option>
+          <option value="CONFERIDO">Conferido</option>
+        </select>
+        <button id="btnAtualizarNFs" class="sec" type="button">Atualizar</button>
+      </div>
+    </div>
+
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Título CP</th>
+            <th>Nº NF</th>
+            <th>Fornecedor</th>
+            <th>Emissão</th>
+            <th>Valor reconhecido</th>
+            <th>Conferência</th>
+            <th>Situação título</th>
+            <th>Lançado por</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyNotasLancadas"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.js"></script>
+</body>
+</html>

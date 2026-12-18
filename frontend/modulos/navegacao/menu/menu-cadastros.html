@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,7 +8,10 @@
   <title>Cadastros</title>
   <link rel="stylesheet" href="/modulos/navegacao/menu/menu.css" />
 </head>
-<body data-any-permission="cadastros.grupos_caixa.acessar,cadastros.contas.acessar,cadastros.fornecedores.acessar,cadastros.produtos.acessar,cadastros.categorias_produtos.acessar,cadastros.centros_custo.acessar,cadastros.condicoes_pagamento.acessar,cadastros.depositos.acessar,cadastros.motivos_estoque.acessar,cadastros.parametros_estoque.acessar,cadastros.tipos_documento.acessar,cadastros.categorias_despesa.acessar" data-any-flag="flag_opcoes">
+
+<body
+  data-any-permission="cadastros.grupos_caixa.acessar,cadastros.contas.acessar,cadastros.fornecedores.acessar,cadastros.produtos.acessar,cadastros.categorias_produtos.acessar,cadastros.centros_custo.acessar,cadastros.condicoes_pagamento.acessar,cadastros.depositos.acessar,cadastros.motivos_estoque.acessar,cadastros.parametros_estoque.acessar,cadastros.tipos_documento.acessar,cadastros.categorias_despesa.acessar"
+  data-any-flag="flag_opcoes">
   <div class="wrap">
     <div class="topbar">
       <div>
@@ -21,20 +25,27 @@
       </div>
     </div>
 
-    <section class="panel bloco-cadastro" data-any-permissao="cadastros.centros_custo.acessar,cadastros.categorias_despesa.acessar,cadastros.grupos_caixa.acessar,cadastros.contas.acessar" data-any-flag="flag_opcoes">
+    <section class="panel bloco-cadastro"
+      data-any-permissao="cadastros.centros_custo.acessar,cadastros.categorias_despesa.acessar,cadastros.grupos_caixa.acessar,cadastros.contas.acessar"
+      data-any-flag="flag_opcoes">
       <h2>1. Estrutura Base e Financeiro</h2>
       <div class="menu-grid">
         <div class="menu-card" data-menu-card="centros-custo">
           <p><strong>1º</strong> — Organize setores e atividades (base para categorias, compras e despesas).</p>
-          <a class="link-botao" href="/centros-custo.html" data-permissao="cadastros.centros_custo.acessar">Centros de custo</a>
+          <a class="link-botao" href="/centros-custo.html" data-permissao="cadastros.centros_custo.acessar">Centros de
+            custo</a>
         </div>
-        <div class="menu-card" data-menu-card="categorias-despesa" data-any-permissao="cadastros.categorias_despesa.acessar" data-any-flag="flag_opcoes">
+        <div class="menu-card" data-menu-card="categorias-despesa"
+          data-any-permissao="cadastros.categorias_despesa.acessar" data-any-flag="flag_opcoes">
           <p><strong>2º</strong> — Categorias de despesas financeiras vinculadas ao centro de custo.</p>
-          <a class="link-botao" href="/categorias-despesa.html" data-any-permissao="cadastros.categorias_despesa.acessar" data-any-flag="flag_opcoes">Categorias de Despesa</a>
+          <a class="link-botao" href="/categorias-despesa.html"
+            data-any-permissao="cadastros.categorias_despesa.acessar" data-any-flag="flag_opcoes">Categorias de
+            Despesa</a>
         </div>
         <div class="menu-card" data-menu-card="grupos-caixa">
           <p><strong>3º</strong> — Grupos de fluxo de caixa (Crédito e Débito) para NF e conciliação.</p>
-          <a class="link-botao" href="/grupos-caixa.html" data-permissao="cadastros.grupos_caixa.acessar">Cadastro de Grupos de Caixa</a>
+          <a class="link-botao" href="/grupos-caixa.html" data-permissao="cadastros.grupos_caixa.acessar">Cadastro de
+            Grupos de Caixa</a>
         </div>
         <div class="menu-card" data-menu-card="cadastro-contas">
           <p><strong>4º</strong> — Bancos/contas e chaves Pix utilizados nos pagamentos e recebimentos.</p>
@@ -43,42 +54,55 @@
       </div>
     </section>
 
-    <section class="panel bloco-cadastro" data-any-permissao="cadastros.categorias_produtos.acessar,cadastros.produtos.acessar,cadastros.depositos.acessar,cadastros.parametros_estoque.acessar,cadastros.motivos_estoque.acessar">
+    <section class="panel bloco-cadastro"
+      data-any-permissao="cadastros.categorias_produtos.acessar,cadastros.produtos.acessar,cadastros.depositos.acessar,cadastros.parametros_estoque.acessar,cadastros.motivos_estoque.acessar">
       <h2>2. Produtos e Estoque</h2>
       <div class="menu-grid">
         <div class="menu-card" data-menu-card="categorias-produtos">
           <p><strong>1º</strong> — Categorias de produtos com centro de custo padrão.</p>
-          <a class="link-botao" href="/categorias-produtos.html" data-permissao="cadastros.categorias_produtos.acessar">Cadastro de categorias</a>
+          <a class="link-botao" href="/categorias-produtos.html"
+            data-permissao="cadastros.categorias_produtos.acessar">Cadastro de categorias</a>
         </div>
         <div class="menu-card" data-menu-card="produtos">
           <p><strong>2º</strong> — Cadastro e consulta de produtos vinculados à categoria.</p>
           <a class="link-botao" href="/produtos.html" data-permissao="cadastros.produtos.acessar">Produtos</a>
         </div>
+        <div class="menu-card" data-menu-card="margens-lucro">
+          <p>Definição de margem de lucro (%) sobre a média das últimas 3 notas de entrada.</p>
+          <a class="link-botao" href="/cadastros-margens-lucro.html"
+            data-any-permissao="cadastros.margem_lucro.visualizar,cadastros.margem_lucro.gerenciar">Margem de Lucro</a>
+        </div>
         <div class="menu-card" data-menu-card="depositos">
           <p><strong>3º</strong> — Depósitos e almoxarifados onde o estoque será armazenado.</p>
-          <a class="link-botao" href="/cadastros-depositos.html" data-permissao="cadastros.depositos.acessar">Depósitos</a>
+          <a class="link-botao" href="/cadastros-depositos.html"
+            data-permissao="cadastros.depositos.acessar">Depósitos</a>
         </div>
         <div class="menu-card" data-menu-card="parametros-estoque">
           <p><strong>4º</strong> — Estoque mínimo, ponto de reposição e máximo por produto e depósito.</p>
-          <a class="link-botao" href="/cadastros-parametros-estoque.html" data-permissao="cadastros.parametros_estoque.acessar">Parâmetros de Estoque</a>
+          <a class="link-botao" href="/cadastros-parametros-estoque.html"
+            data-permissao="cadastros.parametros_estoque.acessar">Parâmetros de Estoque</a>
         </div>
         <div class="menu-card" data-menu-card="motivos-estoque">
           <p><strong>5º</strong> — Motivos padronizados para entradas, saídas e ajustes de estoque.</p>
-          <a class="link-botao" href="/cadastros-motivos-estoque.html" data-permissao="cadastros.motivos_estoque.acessar">Motivos de Movimentação</a>
+          <a class="link-botao" href="/cadastros-motivos-estoque.html"
+            data-permissao="cadastros.motivos_estoque.acessar">Motivos de Movimentação</a>
         </div>
       </div>
     </section>
 
-    <section class="panel bloco-cadastro" data-any-permissao="cadastros.fornecedores.acessar,cadastros.condicoes_pagamento.acessar">
+    <section class="panel bloco-cadastro"
+      data-any-permissao="cadastros.fornecedores.acessar,cadastros.condicoes_pagamento.acessar">
       <h2>3. Compras e Suprimentos</h2>
       <div class="menu-grid">
         <div class="menu-card" data-menu-card="fornecedores">
           <p><strong>1º</strong> — Cadastro e consulta de fornecedores para ordens de compra e títulos.</p>
-          <a class="link-botao" href="/fornecedores.html" data-permissao="cadastros.fornecedores.acessar">Fornecedores</a>
+          <a class="link-botao" href="/fornecedores.html"
+            data-permissao="cadastros.fornecedores.acessar">Fornecedores</a>
         </div>
         <div class="menu-card" data-menu-card="condicoes-pagamento">
           <p><strong>2º</strong> — Condições e prazos de pagamento usados nas ordens e notas fiscais.</p>
-          <a class="link-botao" href="/condicoes-pagamento.html" data-permissao="cadastros.condicoes_pagamento.acessar">Condições de pagamento</a>
+          <a class="link-botao" href="/condicoes-pagamento.html"
+            data-permissao="cadastros.condicoes_pagamento.acessar">Condições de pagamento</a>
         </div>
       </div>
     </section>
@@ -88,7 +112,8 @@
       <div class="menu-grid">
         <div class="menu-card" data-menu-card="tipos-documento">
           <p>Tipos de documento fiscais, tributários, financeiros e comerciais.</p>
-          <a class="link-botao" href="/cadastros-tipos-documento.html" data-permissao="cadastros.tipos_documento.acessar">Tipos de Documento</a>
+          <a class="link-botao" href="/cadastros-tipos-documento.html"
+            data-permissao="cadastros.tipos_documento.acessar">Tipos de Documento</a>
         </div>
       </div>
     </section>
@@ -106,4 +131,5 @@
   <script src="/compartilhado/js/permissoesUi.js"></script>
   <script src="/compartilhado/js/menuNavegacao.js"></script>
 </body>
+
 </html>

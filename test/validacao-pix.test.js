@@ -15,6 +15,7 @@ let closeDb;
 before(async () => {
   const banco = await import('../src/core/db.js');
   ({ run, closeDb } = banco);
+  await banco.aplicarMigracoesTeste();
   await banco.initDb();
   ({ listarCobrancasParaValidacaoPix: executarConsulta } = await import('../src/pix/bancoInterPix.js'));
 

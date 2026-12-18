@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Pedidos de Venda</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/vendas/pedidos/pedidos.css" />
+</head>
+<body data-any-permission="vendas.pedido.visualizar,vendas.pedido.criar,vendas.pedido.confirmar,vendas.pedido.faturar,vendas.pedido.cancelar,vendas.reserva.consultar,vendas.reserva.criar,vendas.reserva.liberar">
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Pedidos de Venda</h1>
+        <p class="sub">Pedidos diretos ou convertidos de orçamentos aprovados.</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="btnNovoPedido" type="button">Novo Pedido Direto</button>
+        <button id="btnImprimirPedido" class="sec" type="button">Imprimir / PDF</button>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <nav class="acoes-linha sem-impressao" aria-label="Seções de Pedidos de Venda" style="margin-bottom:14px;">
+      <button id="tabBtnPedForm" type="button">Dados do Pedido</button>
+      <button id="tabBtnPedLista" class="sec" type="button">Pedidos Registrados</button>
+      <button id="tabBtnPedReservas" class="sec" type="button" data-permissao="vendas.reserva.consultar" style="display:none;" hidden>Reservas de Estoque</button>
+      <button id="tabBtnPedFinanceiro" class="sec" type="button">Financeiro</button>
+      <button id="tabBtnPedHistorico" class="sec" type="button">Histórico</button>
+    </nav>
+
+    <section id="painelFormularioPed" class="panel" aria-labelledby="tituloFormPed">
+      <h2 id="tituloFormPed">Novo Pedido de Venda</h2>
+      <form id="formPedido">
+        <input id="pedidoId" type="hidden" />
+        <div class="grid-form">
+          <div>
+            <label for="pedClienteId">Cliente *</label>
+            <select id="pedClienteId" required></select>
+          </div>
+          <div>
+            <label for="pedCondicaoId">Condição de Pagamento *</label>
+            <select id="pedCondicaoId" required></select>
+          </div>
+          <div>
+            <label for="pedPrevisao">Previsão de Entrega *</label>
+            <input id="pedPrevisao" type="date" required />
+          </div>
+          <div>
+            <label for="pedDesconto">Desconto geral (R$)</label>
+            <input id="pedDesconto" type="number" min="0" step="0.01" value="0.00" />
+          </div>
+          <div>
+            <label for="pedDescontoPct">Desconto geral (%)</label>
+            <input id="pedDescontoPct" type="number" min="0" max="100" step="0.01" value="0.00" />
+          </div>
+        </div>
+        <div>
+          <label for="pedObservacoes">Observações</label>
+          <textarea id="pedObservacoes" maxlength="1000"></textarea>
+        </div>
+
+        <h2 style="margin-top:14px;">Itens do Pedido</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Produto *</th>
+              <th>Quantidade *</th>
+              <th class="sem-impressao">Estoque</th>
+              <th class="sem-impressao">Custo (R$)</th>
+              <th class="sem-impressao">Margem</th>
+              <th>Valor unitário (R$) *</th>
+              <th>Desconto (%)</th>
+              <th>Desconto item (R$)</th>
+              <th>Total item</th>
+              <th class="sem-impressao">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItensPed"></tbody>
+        </table>
+        <div class="acoes-linha sem-impressao" style="margin-top:10px;">
+          <button id="btnAddItemPed" class="sec" type="button">+ Adicionar Produto</button>
+        </div>
+
+        <div class="resumo-totais">
+          <span>Subtotal: <strong id="pedSubtotalTexto">R$ 0,00</strong></span>
+          <span>Desconto: <strong id="pedDescontoTexto">R$ 0,00</strong></span>
+          <span class="total-destaque">Total do Pedido: <strong id="pedTotalTexto">R$ 0,00</strong></span>
+        </div>
+
+        <div class="acoes-linha sem-impressao" style="margin-top:12px;">
+          <button id="btnSalvarPed" type="submit" data-permissao="vendas.pedido.criar">Salvar Pedido</button>
+          <button id="btnFaturarPed" class="ok" type="button" data-permissao="vendas.pedido.faturar" hidden>Faturar Pedido</button>
+          <button id="btnCancelarPed" class="danger" type="button" data-permissao="vendas.pedido.cancelar" hidden>Cancelar Pedido</button>
+        </div>
+
+        <p id="statusPedido" class="status-msg" role="status"></p>
+      </form>
+    </section>
+
+    <section id="painelReservasPed" class="panel sem-impressao" hidden>
+      <div class="filtros" style="margin-bottom:10px;">
+        <select id="selPedidoReservaPed" style="min-width:340px;">
+          <option value="">Selecione um pedido confirmado para reservar...</option>
+        </select>
+        <button id="btnAtualizarPedidosReserva" class="sec" type="button">Atualizar Pedidos</button>
+      </div>
+      <p id="msgSemReservasPed" class="sub">Selecione um pedido confirmado acima (ou abra um pedido em "Pedidos Registrados") para gerenciar as reservas de estoque.</p>
+      <div id="boxReservasPed" class="painel-sub" hidden>
+        <div class="topbar" style="margin-bottom:8px;">
+          <h2 style="margin:0;">Reservas de Estoque do Pedido</h2>
+          <div class="acoes-linha sem-impressao" style="margin:0;">
+            <button id="btnCancelarTodasReservasPed" class="warn" type="button" data-permissao="vendas.reserva.liberar" hidden>Cancelar Todas as Reservas</button>
+            <button id="btnAtualizarReservasPed" class="sec" type="button" data-permissao="vendas.reserva.consultar">Atualizar Reservas</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Item / Produto</th>
+              <th>Solicitada</th>
+              <th>Reservada (ATIVA)</th>
+              <th>Consumida</th>
+              <th>Pendente</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyCoberturaReservas"></tbody>
+        </table>
+
+        <div id="boxFormReservaPed" class="sem-impressao" style="margin-top:12px;" data-permissao="vendas.reserva.criar" hidden>
+          <div class="grid-form">
+            <div>
+              <label for="resItemId">Item do Pedido *</label>
+              <select id="resItemId"></select>
+            </div>
+            <div>
+              <label for="resDepositoId">Depósito *</label>
+              <select id="resDepositoId"></select>
+            </div>
+            <div>
+              <label for="resQuantidade">Quantidade *</label>
+              <input id="resQuantidade" type="number" min="0.000001" step="any" placeholder="Ex: 1" />
+            </div>
+          </div>
+          <div class="acoes-linha">
+            <button id="btnReservarEstoque" type="button" data-permissao="vendas.reserva.criar">Reservar Estoque</button>
+          </div>
+        </div>
+
+        <table style="margin-top:12px;">
+          <thead>
+            <tr>
+              <th>Reserva</th>
+              <th>Produto</th>
+              <th>Depósito</th>
+              <th>Quantidade</th>
+              <th>Status</th>
+              <th>Criada em</th>
+              <th class="sem-impressao">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyReservasPed"></tbody>
+        </table>
+        <p id="statusReservasPed" class="status-msg sem-impressao" role="status"></p>
+      </div>
+    </section>
+
+    <section id="painelFinanceiroPed" class="panel sem-impressao" hidden>
+      <h2>Pedidos Faturados — Financeiro</h2>
+      <div class="filtros">
+        <input id="buscaPedidosFin" type="search" placeholder="Buscar por código do pedido ou cliente..." />
+        <select id="filtroVendedorFin" style="max-width:260px;">
+          <option value="">Todos os vendedores</option>
+        </select>
+        <button id="btnAtualizarPedidosFin" class="sec" type="button">Atualizar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Cliente</th>
+            <th>Vendedor</th>
+            <th>Condição</th>
+            <th>Próx. Vencimento</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyPedidosFin"></tbody>
+      </table>
+      <p id="statusPedidosFin" class="status-msg" role="status"></p>
+      <p id="msgSemFinanceiroPed" class="sub" style="margin-top:12px;">Clique em "Ver Parcelas" na tabela acima para abrir os detalhes do título e do pedido.</p>
+      <div id="boxFinanceiroPed" class="painel-sub" hidden>
+        <h2>Conta a Receber Vinculada</h2>
+        <div class="grid-fin">
+          <div><span class="sub">Número do Título</span><strong id="finTituloNumero">—</strong></div>
+          <div><span class="sub">Status Financeiro</span><strong id="finTituloStatus">—</strong></div>
+          <div><span class="sub">Valor Líquido</span><strong id="finTituloValor">—</strong></div>
+          <div><span class="sub">Emissão</span><strong id="finTituloEmissao">—</strong></div>
+          <div><span class="sub">Pedido Vinculado</span><strong id="finPedidoCodigo">—</strong></div>
+        </div>
+        <h3 style="margin:14px 0 8px;font-size:0.96rem;">Parcelas do Título</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Parcela</th>
+              <th>Vencimento</th>
+              <th>Valor original</th>
+              <th>Valor recebido</th>
+              <th>Saldo pendente</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyParcelasFinPed"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="painelHistoricoPed" class="panel sem-impressao" hidden>
+      <h2>Histórico de Pedidos</h2>
+      <div class="filtros">
+        <select id="tipoBuscaHistoricoPed" style="max-width:250px;">
+          <option value="">Todos (código, pedido, cliente)</option>
+          <option value="cliente">Código do Cliente (CLI...)</option>
+          <option value="pedido">Número do Pedido (PV...)</option>
+        </select>
+        <input id="buscaHistoricoPed" type="search" placeholder="Digite o código do cliente, nº do pedido..." />
+        <button id="btnFiltrarHistoricoPed" class="sec" type="button">Filtrar</button>
+        <button id="btnLimparHistoricoPed" class="sec" type="button">Limpar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Data / Hora</th>
+            <th>Pedido</th>
+            <th>Cód. Cliente</th>
+            <th>Cliente</th>
+            <th>Evento</th>
+            <th>Detalhes</th>
+            <th>Usuário</th>
+            <th>Permissão</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyHistoricoPed"></tbody>
+      </table>
+      <p id="statusHistoricoPed" class="status-msg" role="status"></p>
+    </section>
+
+    <section id="painelListaPed" class="panel sem-impressao" hidden>
+      <h2>Pedidos Registrados</h2>
+      <div class="filtros">
+        <input id="buscaPed" type="search" placeholder="Buscar por número ou cliente..." />
+        <select id="filtroStatusPed">
+          <option value="">Todos os status</option>
+          <option value="ABERTO">ABERTO</option>
+          <option value="CONFIRMADO">CONFIRMADO</option>
+          <option value="FATURADO">FATURADO</option>
+          <option value="CANCELADO">CANCELADO</option>
+        </select>
+        <button id="btnAtualizarPed" class="sec" type="button">Atualizar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Origem</th>
+            <th>Cliente</th>
+            <th>Produtos</th>
+            <th>Qtd. Pedido</th>
+            <th>Disp. Estoque</th>
+            <th>Condição</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Faturamento</th>
+            <th>Usuário Pedido</th>
+            <th>Usuário Orçamento</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyListaPed"></tbody>
+      </table>
+      <p id="statusListaPed" class="status-msg" role="status"></p>
+    </section>
+  </div>
+
+  <dialog id="dlgConfirmarExclusaoPed" style="max-width:440px;width:92%;border-radius:10px;border:1px solid #3b475f;background:#111827;color:#e5e7eb;padding:18px;">
+    <h3 style="margin-top:0;">Confirmar exclusão do pedido</h3>
+    <p id="pedResumoExclusao" class="sub" style="margin-bottom:12px;"></p>
+    <p id="statusDlgExclusaoPed" class="status-msg" role="status" style="min-height:18px;margin-bottom:12px;"></p>
+    <div class="acoes-linha" style="justify-content:flex-end;">
+      <button id="btnCancelarExclusaoPed" type="button" class="sec">Cancelar</button>
+      <button id="btnConfirmarExclusaoPed" type="button" class="danger">Confirmar Exclusão</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgCancelarPed" style="max-width:460px;width:92%;border-radius:10px;border:1px solid #3b475f;background:#111827;color:#e5e7eb;padding:18px;">
+    <form method="dialog" id="formCancelarPedDlg">
+      <h3 style="margin-top:0;">Cancelar Pedido de Venda</h3>
+      <p id="pedResumoCancelar" class="sub" style="margin-bottom:10px;"></p>
+      <div style="margin-bottom:10px;">
+        <label for="pedJustificativaCancelar">Justificativa do cancelamento (mínimo 5 caracteres) *</label>
+        <textarea id="pedJustificativaCancelar" minlength="5" maxlength="400" required placeholder="Informe o motivo do cancelamento..."></textarea>
+      </div>
+      <p id="statusDlgCancelarPed" class="status-msg" role="status" style="min-height:18px;margin-bottom:12px;"></p>
+      <div class="acoes-linha" style="justify-content:flex-end;">
+        <button id="btnFecharDlgCancelarPed" type="button" class="sec">Voltar</button>
+        <button id="btnConfirmarCancelarPed" type="submit" class="danger">Confirmar Cancelamento</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dlgFaturarPed" style="max-width:460px;width:92%;border-radius:10px;border:1px solid #3b475f;background:#111827;color:#e5e7eb;padding:18px;">
+    <h3 style="margin-top:0;">Faturar Pedido de Venda</h3>
+    <p id="pedResumoFaturar" class="sub" style="margin-bottom:10px;"></p>
+    <p class="sub" style="margin-bottom:10px;">O faturamento confirmará o pedido (se aberto), reservará o estoque pendente e gerará o título no Contas a Receber.</p>
+    <div id="boxDepositoFaturar" style="margin-bottom:10px;">
+      <label for="pedDepositoFaturar">Depósito para reserva e baixa de estoque *</label>
+      <select id="pedDepositoFaturar" style="width:100%;"></select>
+    </div>
+    <p id="statusDlgFaturarPed" class="status-msg" role="status" style="min-height:18px;margin-bottom:12px;"></p>
+    <div class="acoes-linha" style="justify-content:flex-end;">
+      <button id="btnCancelarFaturarPed" type="button" class="sec">Voltar</button>
+      <button id="btnConfirmarFaturarPed" type="button" class="ok">Confirmar Faturamento</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgFinanceiroPed" style="max-width:860px;width:95%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.7);">
+    <div class="topbar" style="margin-bottom:10px;">
+      <h3 id="dlgFinTituloCabecalho" style="margin:0;">Detalhes Financeiros do Pedido</h3>
+      <button id="btnFecharDlgFinPed" type="button" class="sec">Fechar</button>
+    </div>
+    <div class="grid-fin" style="margin-bottom:12px;">
+      <div><span class="sub">Número do Título</span><strong id="dlgFinTituloNumero">—</strong></div>
+      <div><span class="sub">Status Financeiro</span><strong id="dlgFinTituloStatus">—</strong></div>
+      <div><span class="sub">Valor Líquido</span><strong id="dlgFinTituloValor">—</strong></div>
+      <div><span class="sub">Emissão</span><strong id="dlgFinTituloEmissao">—</strong></div>
+      <div><span class="sub">Total Vencido</span><strong id="dlgFinTotalVencido" style="color:#f87171;">R$ 0,00</strong></div>
+    </div>
+    <div class="painel-sub" style="margin-bottom:12px;padding:10px;border:1px solid #334155;border-radius:8px;">
+      <h4 style="margin:0 0 8px;font-size:0.95rem;">Informações do Pedido</h4>
+      <div class="grid-fin" style="margin-bottom:8px;">
+        <div><span class="sub">Pedido</span><strong id="dlgFinPedCodigo">—</strong></div>
+        <div><span class="sub">Cliente</span><strong id="dlgFinPedCliente">—</strong></div>
+        <div><span class="sub">Vendedor</span><strong id="dlgFinPedVendedor">—</strong></div>
+        <div><span class="sub">Condição</span><strong id="dlgFinPedCondicao">—</strong></div>
+        <div><span class="sub">Previsão Entrega</span><strong id="dlgFinPedEntrega">—</strong></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Qtd.</th>
+            <th>Unitário</th>
+            <th>Desconto</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyDlgFinItensPed"></tbody>
+      </table>
+    </div>
+    <h4 style="margin:0 0 8px;font-size:0.95rem;">Parcelas do Título</h4>
+    <table>
+      <thead>
+        <tr>
+          <th>Parcela</th>
+          <th>Vencimento</th>
+          <th>Valor original</th>
+          <th>Valor recebido</th>
+          <th>Saldo pendente</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyDlgFinParcelas"></tbody>
+    </table>
+  </dialog>
+
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/compartilhado/js/sidebar.js"></script>
+  <script src="/modulos/menu_inicial/vendas/pedidos/pedidos.js"></script>
+</body>
+</html>

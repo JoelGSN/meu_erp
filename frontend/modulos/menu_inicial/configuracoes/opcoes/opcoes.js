@@ -1,12 +1,33 @@
 const CHAVE_SESSAO = 'api_banco_sessao_token';
 const PERMISSOES_NOVAS = {
   'compras.solicitacao.criar':'permComprasSolicitacao',
+  'compras.ordem.visualizar':'permComprasOrdemVisualizar',
   'compras.ordem.criar':'permComprasOrdem',
   'compras.ordem.criar_sem_solicitacao':'permComprasDireta',
+  'vendas.orcamento.visualizar':'permVendasOrcamentoVisualizar',
+  'vendas.orcamento.criar':'permVendasOrcamentoCriar',
+  'vendas.orcamento.aprovar':'permVendasOrcamentoAprovar',
+  'vendas.orcamento.reabrir':'permVendasOrcamentoReabrir',
+  'vendas.orcamento.cancelar':'permVendasOrcamentoCancelar',
+  'vendas.pedido.visualizar':'permVendasPedidoVisualizar',
+  'vendas.pedido.criar':'permVendasPedidoCriar',
+  'vendas.pedido.confirmar':'permVendasPedidoConfirmar',
+  'vendas.pedido.faturar':'permVendasPedidoFaturar',
+  'vendas.pedido.cancelar':'permVendasPedidoCancelar',
+  'vendas.pdv.operar':'permVendasPdvOperar',
+  'vendas.pdv.estornar':'permVendasPdvEstornar',
+  'vendas.reserva.consultar':'permVendasReservaConsultar',
+  'vendas.reserva.criar':'permVendasReservaCriar',
+  'vendas.reserva.liberar':'permVendasReservaLiberar',
+  'vendas.relatorios.visualizar':'permVendasRelatoriosVisualizar',
+  'vendas.relatorios.exportar':'permVendasRelatoriosExportar',
   'cadastros.grupos_caixa.acessar':'permCadastroGruposCaixa',
   'cadastros.contas.acessar':'permCadastroContas',
   'cadastros.fornecedores.acessar':'permCadastroFornecedores',
+  'cadastros.clientes.acessar':'permCadastroClientes',
   'cadastros.produtos.acessar':'permCadastroProdutos',
+  'cadastros.margem_lucro.visualizar':'permCadastroMargemVisualizar',
+  'cadastros.margem_lucro.gerenciar':'permCadastroMargemGerenciar',
   'cadastros.categorias_produtos.acessar':'permCadastroCategorias',
   'cadastros.centros_custo.acessar':'permCadastroCentrosCusto',
   'cadastros.condicoes_pagamento.acessar':'permCadastroCondicoesPagamento',
@@ -18,6 +39,8 @@ const PERMISSOES_NOVAS = {
   'dashboard.estoque.visualizar':'permDashboardEstoque',
   'dashboard.compras.visualizar':'permDashboardCompras',
   'dashboard.financeiro.visualizar':'permDashboardFinanceiro',
+  'dashboard.vendas.visualizar':'permDashboardVendas',
+  'fiscal.nf.lancar':'permFiscalLancarNF',
   'estoque.posicao.visualizar':'permEstoquePosicao',
   'estoque.movimentacao.registrar':'permEstoqueMovimentar',
   'estoque.movimentacao.consultar':'permEstoqueHistorico',
@@ -38,6 +61,16 @@ const PERMISSOES_NOVAS = {
   'financeiro.contas_pagar.conferir':'permPagarConferir',
   'financeiro.contas_pagar.relatorios':'permPagarRelatorios',
   'financeiro.contas_pagar.exportar':'permPagarExportar',
+  'financeiro.contas_receber.visualizar':'permReceberVisualizar',
+  'financeiro.contas_receber.criar':'permReceberCriar',
+  'financeiro.contas_receber.receber':'permReceberReceber',
+  'financeiro.contas_receber.estornar':'permReceberEstornar',
+  'financeiro.contas_receber.cancelar':'permReceberCancelar',
+  'financeiro.contas_receber.relatorios':'permReceberRelatorios',
+  'financeiro.bancos.movimentacoes.visualizar':'permBancosMovVisualizar',
+  'financeiro.bancos.movimentacoes.criar':'permBancosMovCriar',
+  'financeiro.bancos.transferencia':'permBancosTransferencia',
+  'financeiro.fluxo_caixa.visualizar':'permFluxoCaixaVisualizar',
 };
 let usuarioAtual = null;
 function el(id){ return document.getElementById(id); }
@@ -112,9 +145,15 @@ async function carregarUsuarios(){
       const permissoes = u.flags || {};
       const qtdCadastros=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('cadastros.')&&permissoes[k]).length+Number(!!permissoes.flag_opcoes);
       const qtdEstoque=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('estoque.')&&permissoes[k]).length;
+      const qtdCompras=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('compras.')&&permissoes[k]).length;
+      const qtdVendas=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('vendas.')&&permissoes[k]).length;
+      const qtdFin=Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('financeiro.')&&permissoes[k]).length;
       const totalCad = Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('cadastros.')).length + 1;
       const totalEst = Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('estoque.')).length;
-      const flags = `E:${permissoes.flag_extrato ? '1' : '0'} R:${permissoes.flag_recebimento ? '1' : '0'} K:${permissoes.flag_conciliacao ? '1' : '0'} V:${permissoes.flag_validacao_pix ? '1' : '0'} | Cadastros:${qtdCadastros}/${totalCad} | Compras:${Number(!!permissoes['compras.solicitacao.criar'])+Number(!!permissoes['compras.ordem.criar'])+Number(!!permissoes['compras.ordem.criar_sem_solicitacao'])}/3 | Estoque:${qtdEstoque}/${totalEst} | Pagar:${Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('financeiro.')&&permissoes[k]).length}/7`;
+      const totalComp = Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('compras.')).length;
+      const totalVend = Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('vendas.')).length;
+      const totalFin = Object.keys(PERMISSOES_NOVAS).filter(k=>k.startsWith('financeiro.')).length;
+      const flags = `E:${permissoes.flag_extrato ? '1' : '0'} R:${permissoes.flag_recebimento ? '1' : '0'} K:${permissoes.flag_conciliacao ? '1' : '0'} V:${permissoes.flag_validacao_pix ? '1' : '0'} | Cad:${qtdCadastros}/${totalCad} | Comp:${qtdCompras}/${totalComp} | Est:${qtdEstoque}/${totalEst} | Vend:${qtdVendas}/${totalVend} | Fin:${qtdFin}/${totalFin}`;
       const ativo = u.ativo ? 'Sim' : 'Não';
       const podeEditar = !(u.perfil === 'ADMIN' && !ehProprietario()) && !(u.perfil === 'PROPRIETARIO' && !ehProprietario());
       const podeAlterarStatus = podeAdministrarUsuarios() && u.perfil !== 'PROPRIETARIO' && u.id !== usuarioAtual?.id;
@@ -293,8 +332,141 @@ async function hardRefresh(){ try{ if('caches' in window){ const ks=await caches
   el('btnLimparUsuario').addEventListener('click', ()=>{ limparForm(); setStatus('statusUsuario',''); });
   el('btnSalvarPluggyPix').addEventListener('click', salvarConfiguracaoPix);
   el('btnEncerrarTodasSessoes').addEventListener('click', encerrarTodas);
+  el('rbacUsuarioSel')?.addEventListener('change', carregarGovernancaSelecionada);
+  el('btnSalvarGovernanca')?.addEventListener('click', salvarGovernanca);
   const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }
   el('botaoHardRefresh').addEventListener('click', hardRefresh);
   limparForm();
-  await Promise.all([carregarUsuarios(), carregarConfiguracoes(), carregarAuditoria()]);
+  await Promise.all([carregarUsuarios(), carregarConfiguracoes(), carregarAuditoria(), carregarRbacPainel()]);
 })();
+
+const rbacState = { perfis: [], permissoes: [], excecoesAtuais: [] };
+
+async function carregarRbacPainel() {
+  try {
+    const [rPerms, rPerfis, rUsers, rHist] = await Promise.all([
+      api('/api/opcoes/rbac/permissoes'),
+      api('/api/opcoes/rbac/perfis'),
+      api('/api/opcoes/usuarios'),
+      api('/api/opcoes/rbac/historico?limite=40'),
+    ]);
+    rbacState.permissoes = rPerms.permissoes || [];
+    rbacState.perfis = rPerfis.perfis || [];
+
+    const selUser = el('rbacUsuarioSel');
+    if (selUser) {
+      const atual = selUser.value;
+      selUser.replaceChildren(new Option('Selecione um usuário...', ''), ...(rUsers.usuarios || []).map((u) => new Option(`${u.username} (${u.perfil})`, u.id)));
+      if (atual) selUser.value = atual;
+    }
+
+    const selPerm = el('rbacPermissaoExc');
+    if (selPerm) {
+      selPerm.replaceChildren(
+        new Option('Nenhuma exceção nesta ação', ''),
+        ...rbacState.permissoes.map((p) => new Option(`[${p.modulo}] ${p.codigo}`, p.codigo))
+      );
+    }
+
+    const boxPerfis = el('rbacPerfisCheckboxes');
+    if (boxPerfis) {
+      boxPerfis.replaceChildren(...rbacState.perfis.map((p) => {
+        const lbl = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = p.id;
+        cb.style.width = 'auto';
+        cb.className = 'rbac-perfil-cb';
+        lbl.append(cb, ` ${p.nome} (${p.setor})`);
+        return lbl;
+      }));
+    }
+
+    const tbPerfis = el('tabelaPerfisRbac');
+    if (tbPerfis) {
+      tbPerfis.replaceChildren(...rbacState.perfis.map((p) => {
+        const tr = document.createElement('tr');
+        [p.codigo, p.nome, p.setor, String((p.permissoes || []).length)].forEach((txt) => {
+          const td = document.createElement('td');
+          td.textContent = txt;
+          tr.appendChild(td);
+        });
+        return tr;
+      }));
+    }
+
+    const tbHist = el('tabelaHistoricoRbac');
+    if (tbHist) {
+      const lista = rHist.historico || [];
+      if (!lista.length) {
+        tbHist.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">Sem alterações registradas.</td></tr>';
+      } else {
+        tbHist.replaceChildren(...lista.map((h) => {
+          const tr = document.createElement('tr');
+          [String(h.criado_em || '').slice(0, 19).replace('T', ' '), h.usuario_username, h.alterado_por_username || 'sistema', h.tipo_alteracao].forEach((txt) => {
+            const td = document.createElement('td');
+            td.textContent = txt;
+            tr.appendChild(td);
+          });
+          return tr;
+        }));
+      }
+    }
+  } catch (e) {
+    setStatus('statusGovernanca', e.message, true);
+  }
+}
+
+async function carregarGovernancaSelecionada() {
+  const uid = el('rbacUsuarioSel')?.value;
+  document.querySelectorAll('.rbac-perfil-cb').forEach((cb) => { cb.checked = false; });
+  rbacState.excecoesAtuais = [];
+  if (!uid) return;
+  try {
+    const r = await api(`/api/opcoes/rbac/usuarios/${encodeURIComponent(uid)}`);
+    const ids = new Set(r.governanca?.perfisIds || []);
+    document.querySelectorAll('.rbac-perfil-cb').forEach((cb) => { cb.checked = ids.has(cb.value); });
+    rbacState.excecoesAtuais = r.governanca?.excecoes || [];
+  } catch (e) {
+    setStatus('statusGovernanca', e.message, true);
+  }
+}
+
+async function salvarGovernanca() {
+  const uid = el('rbacUsuarioSel')?.value;
+  if (!uid) return setStatus('statusGovernanca', 'Selecione um usuário.', true);
+  const perfisIds = [...document.querySelectorAll('.rbac-perfil-cb:checked')].map((cb) => cb.value);
+  const excecoes = [...rbacState.excecoesAtuais];
+  const permExc = el('rbacPermissaoExc')?.value;
+  if (permExc) {
+    const limReais = el('rbacLimiteExc')?.value;
+    const limCent = limReais !== '' && limReais !== null ? Math.round(Number(limReais) * 100) : null;
+    const idx = excecoes.findIndex((e) => e.permissaoCodigo === permExc);
+    const novo = {
+      permissaoCodigo: permExc,
+      efeito: el('rbacEfeitoExc').value,
+      limiteValorCentavos: limCent,
+      requerAprovacao: el('rbacRequerAprovExc').checked,
+    };
+    if (idx >= 0) excecoes[idx] = novo;
+    else excecoes.push(novo);
+  }
+  const senhaMov = typeof window.pedirSenhaModal === 'function'
+    ? await window.pedirSenhaModal({ titulo: 'Confirmar governança', descricao: 'Digite sua senha para salvar perfis e alçadas.', textoConfirmar: 'Salvar' })
+    : window.prompt('Digite sua senha para confirmar:');
+  if (!senhaMov) return setStatus('statusGovernanca', 'Ação cancelada.');
+
+  try {
+    await api(`/api/opcoes/rbac/usuarios/${encodeURIComponent(uid)}/governanca`, {
+      method: 'PUT',
+      body: JSON.stringify({ perfisIds, excecoes, senhaConfirmacao: senhaMov }),
+    });
+    setStatus('statusGovernanca', 'Governança RBAC atualizada com sucesso.');
+    el('rbacPermissaoExc').value = '';
+    el('rbacLimiteExc').value = '';
+    el('rbacRequerAprovExc').checked = false;
+    await Promise.all([carregarGovernancaSelecionada(), carregarRbacPainel(), carregarAuditoria()]);
+  } catch (e) {
+    setStatus('statusGovernanca', e.message, true);
+  }
+}

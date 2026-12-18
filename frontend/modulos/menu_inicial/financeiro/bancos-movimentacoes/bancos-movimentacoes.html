@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>Bancos e Movimentações</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/bancos-movimentacoes/bancos-movimentacoes.css"/>
+</head>
+<body data-any-permission="financeiro.bancos.movimentacoes.visualizar">
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <h1>Bancos e Movimentações</h1>
+      <p class="sub">Saldos bancários, lançamentos manuais e transferências entre contas próprias.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <h2>Saldos das Contas Bancárias</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Conta</th><th>Banco</th><th>Saldo Inicial</th><th>Entradas</th><th>Saídas</th><th>Saldo Atual</th><th>Ação</th></tr>
+        </thead>
+        <tbody id="tbodyBancos"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" data-permissao="financeiro.bancos.transferencia">
+    <h2>Transferência entre Contas Próprias</h2>
+    <form id="formTransferencia" class="grade-campos">
+      <div><label for="trOrigem">Conta Origem *</label><select id="trOrigem" required></select></div>
+      <div><label for="trDestino">Conta Destino *</label><select id="trDestino" required></select></div>
+      <div><label for="trValor">Valor (R$) *</label><input id="trValor" placeholder="0,00" required/></div>
+      <div><label for="trData">Data *</label><input id="trData" type="date" required/></div>
+      <div><label for="trDescricao">Descrição</label><input id="trDescricao" value="Transferência entre contas próprias"/></div>
+      <div class="campo-largo"><button type="submit">Transferir</button><span id="msgTransf" class="sub"></span></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Histórico de Movimentações</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Data</th><th>Banco</th><th>Tipo</th><th>Descrição</th><th>Origem</th><th>Valor</th></tr></thead>
+        <tbody id="tbodyMovs"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/modulos/menu_inicial/financeiro/bancos-movimentacoes/bancos-movimentacoes.js"></script>
+</body>
+</html>

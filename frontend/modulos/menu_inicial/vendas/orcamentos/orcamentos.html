@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Orçamentos de Venda</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/vendas/orcamentos/orcamentos.css" />
+</head>
+<body data-any-permission="vendas.orcamento.visualizar,vendas.orcamento.criar,vendas.orcamento.aprovar,vendas.orcamento.reabrir,vendas.orcamento.cancelar">
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Orçamentos de Venda</h1>
+        <p class="sub">Propostas comerciais para clientes e conversão em Pedido de Venda.</p>
+      </div>
+      <div class="topbar-acoes">
+        <button id="btnNovoOrcamento" type="button">Novo Orçamento</button>
+        <button id="btnImprimirOrcamento" class="sec" type="button">Imprimir / PDF</button>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <nav class="acoes-linha sem-impressao" aria-label="Seções de Orçamentos de Venda" style="margin-bottom:14px;">
+      <button id="tabBtnOrcForm" type="button">Dados do Orçamento</button>
+      <button id="tabBtnOrcAprovar" class="sec" type="button" data-permissao="vendas.orcamento.aprovar">Aprovar Orçamentos</button>
+      <button id="tabBtnOrcLista" class="sec" type="button">Orçamentos Registrados</button>
+      <button id="tabBtnOrcHistorico" class="sec" type="button">Histórico</button>
+    </nav>
+
+    <section id="painelFormularioOrc" class="panel" aria-labelledby="tituloFormOrc">
+      <h2 id="tituloFormOrc">Novo Orçamento</h2>
+      <form id="formOrcamento">
+        <input id="orcamentoId" type="hidden" />
+        <div class="grid-form">
+          <div>
+            <label for="orcClienteId">Cliente *</label>
+            <select id="orcClienteId" required></select>
+          </div>
+          <div>
+            <label for="orcValidade">Validade</label>
+            <input id="orcValidade" type="date" />
+          </div>
+          <div>
+            <label for="orcDesconto">Desconto geral (R$)</label>
+            <input id="orcDesconto" type="number" min="0" step="0.01" value="0.00" />
+          </div>
+          <div>
+            <label for="orcDescontoPct">Desconto geral (%)</label>
+            <input id="orcDescontoPct" type="number" min="0" max="100" step="0.01" value="0.00" />
+          </div>
+        </div>
+        <div>
+          <label for="orcObservacoes">Observações</label>
+          <textarea id="orcObservacoes" maxlength="1000" placeholder="Condições comerciais ou observações ao cliente..."></textarea>
+        </div>
+
+        <h2 style="margin-top:14px;">Itens do Orçamento</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Produto *</th>
+              <th>Quantidade *</th>
+              <th class="sem-impressao">Custo (R$)</th>
+              <th class="sem-impressao">Margem</th>
+              <th>Valor unitário (R$) *</th>
+              <th>Desconto (%)</th>
+              <th>Desconto item (R$)</th>
+              <th>Total item</th>
+              <th class="sem-impressao">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItensOrc"></tbody>
+        </table>
+        <div class="acoes-linha sem-impressao" style="margin-top:10px;">
+          <button id="btnAddItemOrc" class="sec" type="button">+ Adicionar Produto</button>
+        </div>
+
+        <div class="resumo-totais">
+          <span>Subtotal: <strong id="orcSubtotalTexto">R$ 0,00</strong></span>
+          <span>Desconto: <strong id="orcDescontoTexto">R$ 0,00</strong></span>
+          <span class="total-destaque">Total do Orçamento: <strong id="orcTotalTexto">R$ 0,00</strong></span>
+        </div>
+
+        <div class="acoes-linha sem-impressao" style="margin-top:12px;">
+          <button id="btnSalvarOrc" type="submit" data-permissao="vendas.orcamento.criar">Salvar Orçamento</button>
+          <button id="btnLimparOrc" class="sec" type="button">Limpar</button>
+          <button id="btnReabrirOrc" class="warn" type="button" data-permissao="vendas.orcamento.reabrir" hidden>Reabrir para Edição</button>
+          <button id="btnCancelarOrc" class="danger" type="button" data-permissao="vendas.orcamento.cancelar" hidden>Cancelar Orçamento</button>
+        </div>
+
+        <p id="statusOrcamento" class="status-msg" role="status"></p>
+      </form>
+    </section>
+
+    <section id="painelAprovarOrc" class="panel sem-impressao" data-permissao="vendas.orcamento.aprovar" hidden>
+      <h2>Aprovar Orçamentos Pendentes</h2>
+      <div class="filtros">
+        <input id="buscaAprovarOrc" type="search" placeholder="Buscar por número ou cliente..." />
+        <button id="btnAtualizarAprovarOrc" class="sec" type="button">Atualizar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Cód. Cliente</th>
+            <th>Cliente</th>
+            <th>Produtos</th>
+            <th>Validade</th>
+            <th>Desc. Médio (%)</th>
+            <th>Total Desconto</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyAprovarOrc"></tbody>
+      </table>
+      <p id="statusAprovarOrc" class="status-msg" role="status"></p>
+    </section>
+
+    <section id="painelHistoricoOrc" class="panel sem-impressao" hidden>
+      <h2>Histórico de Orçamentos</h2>
+      <div class="filtros">
+        <select id="tipoBuscaHistoricoOrc" style="max-width:250px;">
+          <option value="">Todos (código, orçamento, cliente)</option>
+          <option value="cliente">Código do Cliente (CLI...)</option>
+          <option value="orcamento">Número do Orçamento (OR...)</option>
+        </select>
+        <input id="buscaHistoricoOrc" type="search" placeholder="Digite o código do cliente, nº do orçamento..." />
+        <button id="btnFiltrarHistoricoOrc" class="sec" type="button">Filtrar</button>
+        <button id="btnLimparHistoricoOrc" class="sec" type="button">Limpar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Data / Hora</th>
+            <th>Orçamento</th>
+            <th>Cód. Cliente</th>
+            <th>Cliente</th>
+            <th>Evento</th>
+            <th>Detalhes</th>
+            <th>Usuário</th>
+            <th>Permissão</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyHistoricoOrc"></tbody>
+      </table>
+      <p id="statusHistoricoOrc" class="status-msg" role="status"></p>
+    </section>
+
+    <section id="painelListaOrc" class="panel sem-impressao" hidden>
+      <h2>Orçamentos Registrados</h2>
+      <div class="filtros">
+        <input id="buscaOrc" type="search" placeholder="Buscar por número ou cliente..." />
+        <select id="filtroStatusOrc">
+          <option value="">Todos os status</option>
+          <option value="ABERTO">ABERTO</option>
+          <option value="APROVADO">APROVADO</option>
+          <option value="CONVERTIDO">CONVERTIDO</option>
+          <option value="CANCELADO">CANCELADO</option>
+        </select>
+        <button id="btnAtualizarOrc" class="sec" type="button">Atualizar</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Cód. Cliente</th>
+            <th>Cliente</th>
+            <th>Produtos</th>
+            <th>Validade</th>
+            <th>Total Desconto</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Pedido</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyListaOrc"></tbody>
+      </table>
+      <p id="statusListaOrc" class="status-msg" role="status"></p>
+    </section>
+  </div>
+
+  <dialog id="dlgCancelarOrc" style="max-width:460px;width:92%;border-radius:10px;border:1px solid #3b475f;background:#111827;color:#e5e7eb;padding:18px;">
+    <form method="dialog" id="formCancelarOrcDlg">
+      <h3 style="margin-top:0;">Cancelar Orçamento</h3>
+      <p id="orcResumoCancelar" class="sub" style="margin-bottom:10px;"></p>
+      <div style="margin-bottom:10px;">
+        <label for="orcJustificativaCancelar">Justificativa do cancelamento (mínimo 5 caracteres) *</label>
+        <textarea id="orcJustificativaCancelar" minlength="5" maxlength="500" required placeholder="Informe o motivo do cancelamento..."></textarea>
+      </div>
+      <p id="statusDlgCancelarOrc" class="status-msg" role="status" style="min-height:18px;margin-bottom:12px;"></p>
+      <div class="acoes-linha" style="justify-content:flex-end;">
+        <button id="btnFecharDlgCancelarOrc" type="button" class="sec">Voltar</button>
+        <button id="btnConfirmarCancelarOrc" type="submit" class="danger">Confirmar Cancelamento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgConcluirVendaOrc" style="max-width:460px;width:92%;border-radius:10px;border:1px solid #3b475f;background:#111827;color:#e5e7eb;padding:18px;">
+    <h3 style="margin-top:0;">Concluir Venda</h3>
+    <p id="orcResumoConcluir" class="sub" style="margin-bottom:14px;"></p>
+    <div class="acoes-linha" style="justify-content:flex-end;">
+      <button id="btnFecharDlgConcluirOrc" type="button" class="sec">Cancelar</button>
+      <button id="btnConfirmarConcluirOrc" type="button" class="ok">Sim, Concluir Venda</button>
+    </div>
+  </dialog>
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/compartilhado/js/sidebar.js"></script>
+  <script src="/modulos/menu_inicial/vendas/orcamentos/orcamentos.js"></script>
+</body>
+</html>

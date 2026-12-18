@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>Tabela de Margem de Lucro</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/cadastros/margens-lucro/margens-lucro.css"/>
+</head>
+<body data-any-permission="cadastros.margem_lucro.visualizar,cadastros.margem_lucro.gerenciar">
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <h1>Tabela de Margem de Lucro</h1>
+      <p class="sub">Definição da margem percentual por produto com base na média das últimas 3 notas de entrada no estoque.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <nav class="linha-acoes" aria-label="Seções de Margem de Lucro" style="margin-top:0; margin-bottom:14px;">
+    <button id="tabBtnEdicao" type="button" style="width:auto;" data-permissao="cadastros.margem_lucro.gerenciar">Editar Margem</button>
+    <button id="tabBtnTabela" type="button" class="sec" style="width:auto;">Margens e Preços Tabelados</button>
+    <button id="tabBtnHistorico" type="button" class="sec" style="width:auto;">Histórico de Alterações</button>
+  </nav>
+
+  <section id="painelEdicaoMargem" class="panel" data-permissao="cadastros.margem_lucro.gerenciar">
+    <h2>Editar Margem de Lucro do Produto</h2>
+    <div class="grade-campos">
+      <div class="campo-largo">
+        <label for="mlProdutoSelect">Produto *</label>
+        <select id="mlProdutoSelect" required>
+          <option value="">Selecione um produto...</option>
+        </select>
+      </div>
+      <div>
+        <label for="mlMargemPercentual">Margem de Lucro (%) *</label>
+        <input id="mlMargemPercentual" type="number" min="0" max="10000" step="0.01" value="0.00" required/>
+      </div>
+      <div>
+        <label for="mlPrecoBaseManual">Preço Base Manual (R$) <span class="sub">(usado se não houver NF)</span></label>
+        <input id="mlPrecoBaseManual" type="number" min="0.01" step="0.01" placeholder="Opcional se houver NF"/>
+      </div>
+      <div>
+        <label for="mlDataVigencia">Data de vigência <span class="sub">(opcional — em branco vale agora)</span></label>
+        <input id="mlDataVigencia" type="date"/>
+      </div>
+    </div>
+
+    <div class="grid-detalhes" style="margin-top:12px;">
+      <div><span class="sub">Custo Médio (Últimas 3 NFs)</span><strong id="mlCustoMedio">—</strong></div>
+      <div><span class="sub">Origem do Custo</span><strong id="mlOrigemCusto">—</strong></div>
+      <div><span class="sub">Preço de Venda Tabelado (Prévia)</span><strong id="mlPrecoVendaPreview" class="total-destaque">—</strong></div>
+      <div id="mlBoxProgramada" hidden><span class="sub">Margem Programada</span><strong id="mlProgramadaInfo">—</strong></div>
+    </div>
+
+    <div id="mlBoxNotas" style="margin-top:10px;" hidden>
+      <span class="sub">Últimas notas de entrada consideradas na média:</span>
+      <ul id="mlNotasLista" class="lista-notas"></ul>
+    </div>
+
+    <div class="linha-acoes">
+      <button id="btnSalvarMargem" type="button">Salvar Margem</button>
+      <span id="statusFormMargem" class="status-msg" role="status"></span>
+    </div>
+  </section>
+
+  <section id="painelTabelaMargens" class="panel" style="margin-top:0;" hidden>
+    <h2>Margens e Preços Tabelados</h2>
+    <div class="linha-acoes" style="margin-top:0; margin-bottom:12px;">
+      <input id="mlFiltroBusca" placeholder="Buscar por código ou nome do produto..." style="max-width:340px;"/>
+      <button id="btnBuscarMargens" class="sec" type="button">Atualizar</button>
+      <span id="statusListaMargens" class="status-msg" role="status"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Produto</th>
+            <th>UN</th>
+            <th>Custo Médio / Base</th>
+            <th>Origem</th>
+            <th>Margem (%)</th>
+            <th>Preço de Venda</th>
+            <th>Programada</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyMargens"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="painelHistoricoMargem" class="panel" style="margin-top:0;" hidden>
+    <h2>Histórico de Alterações</h2>
+    <div class="linha-acoes" style="margin-top:0; margin-bottom:12px;">
+      <select id="histFiltroProduto" style="max-width:300px;">
+        <option value="">Todos os produtos</option>
+      </select>
+      <input id="histFiltroBusca" placeholder="Filtrar por código ou nome do produto..." style="max-width:280px;"/>
+      <button id="btnFiltrarHistorico" class="sec" type="button">Filtrar</button>
+      <button id="btnLimparFiltroHistorico" class="sec" type="button">Limpar</button>
+      <span id="statusHistoricoMargens" class="status-msg" role="status"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Data / Hora</th>
+            <th>Produto</th>
+            <th>Custo Base</th>
+            <th>Origem</th>
+            <th>Margem Anterior</th>
+            <th>Margem Nova</th>
+            <th>Preço Calculado</th>
+            <th>Vigência</th>
+            <th>Usuário</th>
+            <th data-permissao="cadastros.margem_lucro.gerenciar">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyMargemHistorico"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<dialog id="dlgConfirmarExclusaoHistorico" style="max-width:440px;width:92%;border-radius:10px;border:1px solid #3b475f;background:#111827;color:#e5e7eb;padding:18px;">
+  <form method="dialog" id="formExcluirHistoricoMargem">
+    <h3 style="margin-top:0;">Confirmar exclusão do histórico</h3>
+    <p id="mlResumoExclusao" class="sub" style="margin-bottom:12px;"></p>
+    <div style="margin-bottom:12px;">
+      <label for="mlSenhaExclusao">Senha do usuário *</label>
+      <input id="mlSenhaExclusao" type="password" autocomplete="current-password" placeholder="Digite sua senha para liberar a exclusão" required/>
+    </div>
+    <p id="statusDlgExclusao" class="status-msg" role="status" style="min-height:18px;margin-bottom:12px;"></p>
+    <div class="linha-acoes" style="justify-content:flex-end;">
+      <button id="btnCancelarExclusaoHistorico" type="button" class="sec" style="width:auto;">Cancelar</button>
+      <button id="btnConfirmarExclusaoHistorico" type="submit" style="width:auto;">Confirmar Exclusão</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
+<script src="/modulos/menu_inicial/cadastros/margens-lucro/margens-lucro.js"></script>
+</body>
+</html>

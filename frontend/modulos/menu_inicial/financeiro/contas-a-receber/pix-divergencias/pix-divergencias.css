@@ -1,0 +1,4 @@
+@import url('/compartilhado/css/base.css');
+.grade-campos { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px 12px; }
+.grade-campos button { width:auto; margin:0; }
+@media (max-width: 820px) { .grade-campos { grid-template-columns:1fr; } }

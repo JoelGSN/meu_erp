@@ -324,8 +324,26 @@ async function sincronizarBancoSelecionado() {
   const btn = el('botaoSincronizarBanco');
   if (btn) btn.disabled = true;
   ocultarSaldoEExtrato('Saldo oculto. Sincronizacao em andamento. Confirme sua senha para consultar.', 'Extrato oculto. Sincronizacao em andamento.');
-  setStatus(`Sincronizando "${banco.nomeBanco || 'banco selecionado'}"...`);
+  setStatus(`Solicitando atualização na instituição financeira para "${banco.nomeBanco || 'banco selecionado'}"...`);
+  let avisoAtualizacaoPluggy = '';
   try {
+    try {
+      const att = await api('/api/pluggy/item/atualizar', {
+        method: 'POST',
+        body: JSON.stringify({ itemId }),
+      });
+      if (att?.requerAcaoUsuario) {
+        avisoAtualizacaoPluggy = `Atenção: conexão Pluggy retornou ${att.item?.status || 'pendência'} (pode exigir MFA/reconexão). `;
+      }
+    } catch (errAtt) {
+      if (/Meu Pluggy/i.test(errAtt?.message || '')) {
+        avisoAtualizacaoPluggy = 'Item Meu Pluggy: atualize pelo Meu Pluggy caso falte alguma movimentação recente. ';
+      } else {
+        avisoAtualizacaoPluggy = `Aviso ao atualizar na Pluggy: ${errAtt.message}. `;
+      }
+    }
+
+    setStatus(`Sincronizando transações de "${banco.nomeBanco || 'banco selecionado'}"...`);
     const resumo = await api('/api/pluggy/sync', {
       method: 'POST',
       body: JSON.stringify({ itemId }),
@@ -334,14 +352,14 @@ async function sincronizarBancoSelecionado() {
     const trans = resumo?.transacoes || {};
     const avisos = Array.isArray(resumo?.avisos) ? resumo.avisos.filter(Boolean) : [];
     const partes = [
-      `Sincronizacao concluida para "${banco.nomeBanco || 'banco selecionado'}".`,
+      avisoAtualizacaoPluggy + `Sincronizacao concluida para "${banco.nomeBanco || 'banco selecionado'}".`,
       `Contas: ${Number(contas.total || 0)} (novas ${Number(contas.inseridas || 0)}, atualizadas ${Number(contas.atualizadas || 0)}).`,
       `Transacoes processadas: ${Number(trans.totalProcessadas || 0)}.`
     ];
     if (avisos.length) partes.push(`Avisos: ${avisos.length}.`);
     if (Number(contas.total || 0) === 0) partes.push('Nenhuma conta retornada para este banco no momento.');
     else if (Number(trans.totalProcessadas || 0) === 0) partes.push('Nenhuma transacao encontrada para este banco no periodo sincronizado.');
-    setStatus(partes.join(' '), avisos.length > 0);
+    setStatus(partes.join(' '), avisos.length > 0 || Boolean(avisoAtualizacaoPluggy));
   } catch (e) {
     setStatus(`Falha ao sincronizar o banco selecionado: ${e.message}`, true);
   } finally {

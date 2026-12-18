@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { all, get, run, withTransaction } from '../core/db.js';
+import { registrarEventoOutbox } from '../core/outbox.js';
 
 const erro = (mensagem, status = 400, codigo = '') => Object.assign(new Error(mensagem), { status, ...(codigo ? { codigo } : {}) });
 const texto = (v, max = 500) => String(v ?? '').trim().slice(0, max);
@@ -211,7 +212,11 @@ async function criarContaPagarInterno(payload, u) {
     throw erro('A soma das parcelas deve corresponder ao valor reconhecido, em centavos.');
   }
 
-  const requerConferencia = origem === 'ORDEM_DE_COMPRA' || recebimentoIds.length > 0 || Boolean(payload?.exigeConferencia);
+  const usuarioConferidor =
+    String(u?.perfil || '') === 'PROPRIETARIO' ||
+    Boolean(u?.flags?.['fiscal.nf.lancar']) ||
+    Boolean(u?.flags?.['financeiro.contas_pagar.conferir']);
+  const requerConferencia = Boolean(payload?.exigeConferencia) || ((origem === 'ORDEM_DE_COMPRA' || recebimentoIds.length > 0) && !usuarioConferidor);
   const situacaoConferencia = requerConferencia ? 'PENDENTE_CONFERENCIA' : 'CONFERIDO';
   const docNum = texto(payload?.documentoNumero, 120) || null;
   const payloadHash = hash({
@@ -617,10 +622,17 @@ async function processarPagamentoParcela({ idConta, idParcela, opId, payload, u 
   const data = texto(payload?.dataPagamento, 10) || new Date().toISOString().slice(0, 10);
   if (!dataValida(data)) throw erro('Data de pagamento inválida.');
 
+  const contaBancariaId = texto(payload?.contaBancariaId, 80) || null;
+  if (contaBancariaId) {
+    const banco = await get('SELECT id, ativa FROM bancos_cadastrados WHERE id = ?', [contaBancariaId]);
+    if (!banco) throw erro('Conta bancária informada não encontrada.', 404);
+    if (Number(banco.ativa) !== 1) throw erro('Conta bancária informada está inativa.', 409);
+  }
+
   const hashPayload = hash({
     idConta, idParcela, valor, forma, data,
     documento: texto(payload?.documento, 120),
-    contaBancariaId: texto(payload?.contaBancariaId, 80),
+    contaBancariaId: contaBancariaId || '',
     juros, multa, desconto,
     observacoes: texto(payload?.observacoes, 1000),
   });
@@ -656,13 +668,47 @@ async function processarPagamentoParcela({ idConta, idParcela, opId, payload, u 
      VALUES (?,?,'PAGAMENTO',NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       pagamentoId, idParcela, opId, hashPayload, data, valor, forma,
-      texto(payload?.contaBancariaId, 80) || null, texto(payload?.documento, 120) || null,
+      contaBancariaId, texto(payload?.documento, 120) || null,
       juros, multa, desconto, texto(payload?.observacoes, 1000) || null,
       u.id, usuarioNome(u), ts,
     ]
   );
   await atualizarStatusConta(idConta);
   await historico(idConta, 'PAGAMENTO_REGISTRADO', 'PAGAMENTO', pagamentoId, null, { parcelaId: idParcela, valorCentavos: valor, forma, pagamentoId, dataEfetiva: data, registradoEm: ts }, null, u);
+
+  const contaInfo = await get(
+    `SELECT c.codigo, c.favorecido, c.centro_custo_id, f.nome_sistema AS fornecedor_nome,
+       (SELECT ci.grupo_caixa_id FROM contas_pagar_itens ci WHERE ci.conta_id=c.id AND ci.grupo_caixa_id IS NOT NULL LIMIT 1) AS grupo_caixa_id
+     FROM contas_pagar c
+     LEFT JOIN fornecedores f ON f.id=c.fornecedor_id
+     WHERE c.id=?`,
+    [idConta]
+  );
+  const numeroTitulo = `CP${String(contaInfo?.codigo || 0).padStart(6, '0')}`;
+  await registrarEventoOutbox({
+    chaveIdempotencia: `TITULO_PAGO:${pagamentoId}`,
+    tipo: 'TITULO_PAGO',
+    entidadeTipo: 'CONTA_PAGAR_PAGAMENTO',
+    entidadeId: pagamentoId,
+    payload: {
+      pagamentoId,
+      contaId: idConta,
+      numeroTitulo,
+      parcelaId: idParcela,
+      parcelaNumero: parcela.numero,
+      valorCentavos: valor,
+      dataPagamento: data,
+      formaPagamento: forma,
+      contaBancariaId,
+      documento: texto(payload?.documento, 120) || null,
+      grupoCaixaId: contaInfo?.grupo_caixa_id || null,
+      centroCustoId: contaInfo?.centro_custo_id || null,
+      descricao: `Pagamento ${numeroTitulo} (${contaInfo?.fornecedor_nome || contaInfo?.favorecido || 'Fornecedor'}) - Parcela ${parcela.numero}`,
+      usuarioId: u.id,
+      usuarioNome: usuarioNome(u),
+    },
+  });
+
   return { repetido: false, pagamentoId };
 }
 
@@ -759,6 +805,40 @@ export async function estornarPagamento(idConta, idPagamento, payload, u) {
     );
     await atualizarStatusConta(idConta);
     await historico(idConta, 'PAGAMENTO_ESTORNADO', 'PAGAMENTO', idPagamento, { valorCentavos: original.valor_centavos }, { estornoId, valorCentavos: original.valor_centavos }, justificativa, u);
+
+    const contaInfo = await get(
+      `SELECT c.codigo, c.favorecido, c.centro_custo_id, f.nome_sistema AS fornecedor_nome,
+         (SELECT ci.grupo_caixa_id FROM contas_pagar_itens ci WHERE ci.conta_id=c.id AND ci.grupo_caixa_id IS NOT NULL LIMIT 1) AS grupo_caixa_id
+       FROM contas_pagar c
+       LEFT JOIN fornecedores f ON f.id=c.fornecedor_id
+       WHERE c.id=?`,
+      [idConta]
+    );
+    const numeroTitulo = `CP${String(contaInfo?.codigo || 0).padStart(6, '0')}`;
+    await registrarEventoOutbox({
+      chaveIdempotencia: `TITULO_ESTORNADO:${estornoId}`,
+      tipo: 'TITULO_ESTORNADO',
+      entidadeTipo: 'CONTA_PAGAR_ESTORNO',
+      entidadeId: estornoId,
+      payload: {
+        estornoId,
+        pagamentoOriginalId: idPagamento,
+        contaId: idConta,
+        numeroTitulo,
+        parcelaId: original.parcela_id,
+        valorCentavos: Number(original.valor_centavos),
+        dataEstorno: new Date().toISOString().slice(0, 10),
+        formaPagamento: original.forma_pagamento,
+        contaBancariaId: original.conta_bancaria_id || null,
+        documento: original.documento || null,
+        grupoCaixaId: contaInfo?.grupo_caixa_id || null,
+        centroCustoId: contaInfo?.centro_custo_id || null,
+        descricao: `Estorno pagamento ${numeroTitulo} (${contaInfo?.fornecedor_nome || contaInfo?.favorecido || 'Fornecedor'})`,
+        usuarioId: u.id,
+        usuarioNome: usuarioNome(u),
+      },
+    });
+
     return { repetido: false, estornoId, conta: await obterContaPagar(idConta) };
   });
 }

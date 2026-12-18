@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>Fluxo de Caixa</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/fluxo-caixa/fluxo-caixa.css"/>
+</head>
+<body data-any-permission="financeiro.fluxo_caixa.visualizar">
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <h1>Fluxo de Caixa</h1>
+      <p class="sub">Visão diária e mensal separando valores realizados de valores previstos.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <div class="grade-campos">
+      <div><label for="fcDataInicial">De</label><input id="fcDataInicial" type="date"/></div>
+      <div><label for="fcDataFinal">Até</label><input id="fcDataFinal" type="date"/></div>
+      <div>
+        <label for="fcAgrupamento">Agrupamento</label>
+        <select id="fcAgrupamento">
+          <option value="DIARIO">Diário</option>
+          <option value="MENSAL">Mensal</option>
+        </select>
+      </div>
+      <div><label for="fcBanco">Conta Bancária</label><select id="fcBanco"><option value="">Todas as contas</option></select></div>
+      <div style="display:flex;align-items:end;"><button id="btnAtualizarFC" type="button">Atualizar</button></div>
+    </div>
+    <p class="sub" style="margin-top:8px;">O filtro de Conta Bancária aplica-se aos saldos e lançamentos realizados; os valores previstos exibem todas as parcelas em aberto da empresa.</p>
+
+    <div class="indicadores-fin" style="margin-top:14px;">
+      <div class="card">Saldo Inicial<strong id="fcSaldoInicial">R$ 0,00</strong></div>
+      <div class="card">Entradas Realizadas<strong id="fcEntradas">R$ 0,00</strong></div>
+      <div class="card">Saídas Realizadas<strong id="fcSaidas">R$ 0,00</strong></div>
+      <div class="card">Saldo Final Realizado<strong id="fcSaldoFinal">R$ 0,00</strong></div>
+      <div class="card">Recebimentos Previstos<strong id="fcRecPrev">R$ 0,00</strong></div>
+      <div class="card">Pagamentos Previstos<strong id="fcPagPrev">R$ 0,00</strong></div>
+      <div class="card">Saldo Projetado<strong id="fcSaldoProj">R$ 0,00</strong></div>
+    </div>
+
+    <h2>Série por Período</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Período</th>
+            <th>Entradas Realizadas</th>
+            <th>Saídas Realizadas</th>
+            <th>Saldo Realizado Acum.</th>
+            <th>Recebimentos Previstos</th>
+            <th>Pagamentos Previstos</th>
+            <th>Saldo Projetado Acum.</th>
+          </tr>
+        </thead>
+        <tbody id="tbodySerieFC"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Lançamentos Realizados no Período</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Data</th><th>Tipo</th><th>Origem</th><th>Banco</th><th>Descrição</th><th>Valor</th></tr></thead>
+        <tbody id="tbodyLancamentosFC"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/modulos/menu_inicial/financeiro/fluxo-caixa/fluxo-caixa.js"></script>
+</body>
+</html>

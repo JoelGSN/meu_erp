@@ -42,6 +42,8 @@ export async function autenticarSessao(req, res, next) {
           perfil: sessao.usuario?.perfil,
           nomeExibicao: sessao.usuario?.nomeExibicao,
           flags: sessao.usuario?.flags || {},
+          alcadas: sessao.usuario?.alcadas || {},
+          perfisRbac: sessao.usuario?.perfisRbac || [],
         };
         req.sessaoAutenticada = { id: sessao.sessaoId, expiraEm: sessao.expiraEm };
         return next();

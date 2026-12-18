@@ -7,6 +7,12 @@
 */
 import crypto from 'node:crypto';
 import { all, get, run } from '../core/db.js';
+import {
+  CODIGOS_PERMISSOES_CATALOGO,
+  registrarHistoricoPermissao,
+  resolverPermissoesRbacUsuario,
+  sincronizarPermissoesIndividuaisUsuario,
+} from './rbac.js';
 
 const SESSAO_HORAS = 8;
 const PERMISSOES_ESPECIAIS = {
@@ -28,6 +34,7 @@ const PERMISSOES_ESPECIAIS = {
   'dashboard.estoque.visualizar': 'dashboard_estoque_visualizar',
   'dashboard.compras.visualizar': 'dashboard_compras_visualizar',
   'dashboard.financeiro.visualizar': 'dashboard_financeiro_visualizar',
+  'fiscal.nf.lancar': 'fiscal_nf_lancar',
   'estoque.posicao.visualizar': 'estoque_posicao_visualizar',
   'estoque.movimentacao.registrar': 'estoque_movimentacao_registrar',
   'estoque.movimentacao.consultar': 'estoque_movimentacao_consultar',
@@ -124,10 +131,11 @@ export function usuarioTemFlag(usuario, flag) {
 export function usuarioTemPermissaoEspecial(usuario, permissao) {
   if (!usuario) return false;
   if (String(usuario.perfil) === 'PROPRIETARIO' || String(usuario.perfil) === 'ADMIN') return true;
+  const flags = usuario.flags || {};
+  if (flags[permissao] === true || flags[permissao] === 1) return true;
   const coluna = PERMISSOES_ESPECIAIS[permissao];
   if (!coluna) return false;
-  const flags = usuario.flags || {};
-  return flags[permissao] === true || flags[permissao] === 1 || Number(usuario[coluna]) === 1;
+  return Number(usuario[coluna]) === 1;
 }
 
 async function garantirMigracaoLegado() {
@@ -243,7 +251,12 @@ export async function loginProprietario({ username, senha, ip }) {
   }
   const sessao = await criarSessao(usuario.id);
   await registrarAuditoria({ usuarioId: usuario.id, username: usuario.username, acao: 'LOGIN_OK', detalhe: 'Login realizado', ip });
-  return { autenticado: true, usuario: sanitizarUsuario(usuario), tokenSessao: sessao.token, expiraEm: sessao.expiraEm };
+  const usuarioSan = sanitizarUsuario(usuario);
+  const rbac = await resolverPermissoesRbacUsuario(usuario.id, usuarioSan.flags, usuarioSan.perfil);
+  usuarioSan.flags = rbac.flags;
+  usuarioSan.alcadas = rbac.alcadas;
+  usuarioSan.perfisRbac = rbac.perfis;
+  return { autenticado: true, usuario: usuarioSan, tokenSessao: sessao.token, expiraEm: sessao.expiraEm };
 }
 
 export async function validarSessaoPorToken(tokenSessao) {
@@ -263,6 +276,7 @@ export async function validarSessaoPorToken(tokenSessao) {
             u.cadastros_tipos_documento_acessar,
             u.cadastros_categorias_despesa_acessar,
             u.dashboard_estoque_visualizar, u.dashboard_compras_visualizar, u.dashboard_financeiro_visualizar,
+            u.fiscal_nf_lancar,
             u.estoque_posicao_visualizar, u.estoque_movimentacao_registrar, u.estoque_movimentacao_consultar,
             u.estoque_entrada_registrar, u.estoque_saida_registrar, u.estoque_ajuste_registrar,
             u.estoque_transferencia_registrar, u.estoque_inventario_gerenciar,
@@ -281,12 +295,7 @@ export async function validarSessaoPorToken(tokenSessao) {
     if (sessao.revogado_em) return null;
     if (new Date(sessao.expira_em).getTime() <= Date.now()) return null;
     if (Number(sessao.ativo) !== 1) return null;
-    return {
-      sessaoId: sessao.id,
-      usuarioId: sessao.u_id,
-      username: sessao.username,
-      expiraEm: sessao.expira_em,
-      usuario: sanitizarUsuario({
+    const usuarioSan = sanitizarUsuario({
         id: sessao.u_id, username: sessao.username, nome_exibicao: sessao.nome_exibicao, perfil: sessao.perfil, ativo: sessao.ativo,
         flag_extrato: sessao.flag_extrato, flag_recebimento: sessao.flag_recebimento, flag_cadastros: sessao.flag_cadastros,
         flag_opcoes: sessao.flag_opcoes, flag_conciliacao: sessao.flag_conciliacao, flag_validacao_pix: sessao.flag_validacao_pix,
@@ -307,6 +316,7 @@ export async function validarSessaoPorToken(tokenSessao) {
         dashboard_estoque_visualizar: sessao.dashboard_estoque_visualizar,
         dashboard_compras_visualizar: sessao.dashboard_compras_visualizar,
         dashboard_financeiro_visualizar: sessao.dashboard_financeiro_visualizar,
+        fiscal_nf_lancar: sessao.fiscal_nf_lancar,
         estoque_posicao_visualizar: sessao.estoque_posicao_visualizar,
         estoque_movimentacao_registrar: sessao.estoque_movimentacao_registrar,
         estoque_movimentacao_consultar: sessao.estoque_movimentacao_consultar,
@@ -328,7 +338,17 @@ export async function validarSessaoPorToken(tokenSessao) {
         financeiro_contas_pagar_relatorios: sessao.financeiro_contas_pagar_relatorios,
         financeiro_contas_pagar_conferir: sessao.financeiro_contas_pagar_conferir,
         financeiro_contas_pagar_exportar: sessao.financeiro_contas_pagar_exportar,
-      }),
+      });
+    const rbac = await resolverPermissoesRbacUsuario(sessao.u_id, usuarioSan.flags, usuarioSan.perfil);
+    usuarioSan.flags = rbac.flags;
+    usuarioSan.alcadas = rbac.alcadas;
+    usuarioSan.perfisRbac = rbac.perfis;
+    return {
+      sessaoId: sessao.id,
+      usuarioId: sessao.u_id,
+      username: sessao.username,
+      expiraEm: sessao.expira_em,
+      usuario: usuarioSan,
     };
   }
   // fallback legado (sessoes antigas vinculadas a usuarios_proprietario)
@@ -394,11 +414,31 @@ export function extrairTokenSessao(req) {
   return '';
 }
 
+function extrairPermissoesRbacPayload(payload) {
+  const resultado = {};
+  for (const codigo of CODIGOS_PERMISSOES_CATALOGO) {
+    if (codigo.startsWith('flag_') || Object.prototype.hasOwnProperty.call(PERMISSOES_ESPECIAIS, codigo)) continue;
+    if (payload?.[codigo] !== undefined) {
+      resultado[codigo] = boolFlag(payload[codigo], 0) === 1;
+    }
+  }
+  return resultado;
+}
+
+async function enriquecerUsuarioComRbac(usuario) {
+  if (!usuario) return null;
+  const rbac = await resolverPermissoesRbacUsuario(usuario.id, usuario.flags, usuario.perfil);
+  usuario.flags = rbac.flags;
+  usuario.alcadas = rbac.alcadas;
+  usuario.perfisRbac = rbac.perfis;
+  return usuario;
+}
+
 export async function listarUsuarios() {
   await garantirMigracaoLegado();
   const rows = await all(`SELECT *
     FROM usuarios ORDER BY CASE perfil WHEN 'PROPRIETARIO' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, username ASC`);
-  return rows.map(sanitizarUsuario);
+  return Promise.all(rows.map((row) => enriquecerUsuarioComRbac(sanitizarUsuario(row))));
 }
 
 export async function criarUsuario(payload, ator) {
@@ -420,6 +460,9 @@ export async function criarUsuario(payload, ator) {
   if (perfil === 'PROPRIETARIO') {
     const ja = await get("SELECT id FROM usuarios WHERE perfil='PROPRIETARIO' LIMIT 1");
     if (ja) { const err = new Error('Ja existe um proprietario.'); err.status = 409; throw err; }
+  }
+  if (String(ator?.perfil || '') !== 'PROPRIETARIO' && boolFlag(payload?.flag_opcoes, 0) === 1) {
+    const err = new Error('Somente o proprietario pode conceder flag_opcoes.'); err.status = 403; throw err;
   }
   const { hash, salt } = criarHashSenha(senha);
   const id = crypto.randomUUID();
@@ -443,8 +486,11 @@ export async function criarUsuario(payload, ator) {
     flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix,
     ...colunasEspecializadas.map((coluna) => flagsEspeciais[coluna]), ts, ts];
   await run(`INSERT INTO usuarios (${colunasUsuario.join(',')}) VALUES (${colunasUsuario.map(() => '?').join(',')})`, valoresUsuario);
+  if (perfil !== 'ADMIN' && perfil !== 'PROPRIETARIO') {
+    await sincronizarPermissoesIndividuaisUsuario(id, extrairPermissoesRbacPayload(payload), ator);
+  }
   await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_CRIADO', detalhe: `Usuario criado: ${username} (${perfil})` });
-  return sanitizarUsuario(await obterUsuarioPorId(id));
+  return enriquecerUsuarioComRbac(sanitizarUsuario(await obterUsuarioPorId(id)));
 }
 
 export async function atualizarUsuario(id, payload, ator) {
@@ -480,6 +526,27 @@ export async function atualizarUsuario(id, payload, ator) {
     const err = new Error('Somente o proprietario pode definir o perfil ADMIN.'); err.status = 403; throw err;
   }
   const ativo = boolFlag(payload?.ativo, Number(atual.ativo));
+  const atorEhProprietario = String(ator?.perfil || '') === 'PROPRIETARIO';
+  const editandoPropriaConta = Boolean(ator?.id && String(ator.id) === String(atual.id));
+  const permissoesRbacPayload = extrairPermissoesRbacPayload(payload);
+  const antesEnriquecido = await enriquecerUsuarioComRbac(sanitizarUsuario(atual));
+  if (!atorEhProprietario && editandoPropriaConta) {
+    const tentouAlterarPrivilegio =
+      (payload?.perfil !== undefined && perfil !== String(atual.perfil)) ||
+      (payload?.ativo !== undefined && ativo !== Number(atual.ativo)) ||
+      ['flag_extrato', 'flag_recebimento', 'flag_cadastros', 'flag_opcoes', 'flag_conciliacao', 'flag_validacao_pix']
+        .some((f) => payload?.[f] !== undefined && boolFlag(payload[f], Number(atual[f])) !== Number(atual[f])) ||
+      Object.entries(PERMISSOES_ESPECIAIS)
+        .some(([nome, coluna]) => payload?.[nome] !== undefined && boolFlag(payload[nome], Number(atual[coluna] || 0)) !== Number(atual[coluna] || 0)) ||
+      Object.entries(permissoesRbacPayload)
+        .some(([nome, ativoNovo]) => Boolean(antesEnriquecido?.flags?.[nome]) !== ativoNovo);
+    if (tentouAlterarPrivilegio) {
+      const err = new Error('Nao e permitido alterar os proprios privilegios ou perfil.'); err.status = 403; throw err;
+    }
+  }
+  if (!atorEhProprietario && boolFlag(payload?.flag_opcoes, Number(atual.flag_opcoes)) !== Number(atual.flag_opcoes)) {
+    const err = new Error('Somente o proprietario pode conceder ou revogar flag_opcoes.'); err.status = 403; throw err;
+  }
   if (ativo !== Number(atual.ativo)) {
     const perfilAtor = String(ator?.perfil || '');
     if (perfilAtor !== 'ADMIN' && perfilAtor !== 'PROPRIETARIO') {
@@ -508,8 +575,21 @@ export async function atualizarUsuario(id, payload, ator) {
     [username, nome, perfil, ativo, flags.flag_extrato, flags.flag_recebimento, flags.flag_cadastros, flags.flag_opcoes, flags.flag_conciliacao, flags.flag_validacao_pix,
       ...Object.values(PERMISSOES_ESPECIAIS).map((coluna) => flagsEspeciais[coluna]), hash, salt, ts, atual.id]);
   if (!ativo) await run('UPDATE sessoes_autenticacao SET revogado_em=? WHERE usuario_id=? AND revogado_em IS NULL', [ts, atual.id]);
+  if (perfil !== 'ADMIN') {
+    await sincronizarPermissoesIndividuaisUsuario(atual.id, permissoesRbacPayload, ator);
+  }
+  const atualizado = await enriquecerUsuarioComRbac(sanitizarUsuario(await obterUsuarioPorId(atual.id)));
+  await registrarHistoricoPermissao({
+    usuarioId: atual.id,
+    usuarioUsername: atualizado.username,
+    ator,
+    tipoAlteracao: 'FLAGS_ATUALIZADAS',
+    antes: antesEnriquecido?.flags || sanitizarUsuario(atual).flags,
+    depois: atualizado.flags,
+    motivo: 'Edição de usuário e permissões',
+  });
   await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_EDITADO', detalhe: `Usuario editado: ${atual.username}` });
-  return sanitizarUsuario(await obterUsuarioPorId(atual.id));
+  return atualizado;
 }
 
 export async function alterarStatusUsuario(id, ativoSolicitado, ator) {
@@ -540,4 +620,112 @@ export async function removerUsuario(id, ator) {
   await run('DELETE FROM usuarios WHERE id=?', [atual.id]);
   await registrarAuditoria({ usuarioId: ator?.id, username: ator?.username, acao: 'USUARIO_REMOVIDO', detalhe: `Usuario removido: ${atual.username}` });
   return { ok: true };
+}
+
+export async function atualizarProprioPerfil(usuarioId, { nomeExibicao, senhaAtual, novaSenha } = {}) {
+  await garantirMigracaoLegado();
+  const atual = await obterUsuarioPorId(usuarioId);
+  if (!atual) { const err = new Error('Usuario nao encontrado.'); err.status = 404; throw err; }
+
+  const nome = nomeExibicao !== undefined
+    ? String(nomeExibicao || '').trim().slice(0, 80)
+    : (atual.nome_exibicao || atual.username);
+  if (!nome) { const err = new Error('Informe um nome de exibicao valido.'); err.status = 400; throw err; }
+
+  let hash = atual.password_hash;
+  let salt = atual.password_salt;
+  const querAlterarSenha = String(novaSenha || '').trim().length > 0;
+  if (querAlterarSenha) {
+    if (!String(senhaAtual || '')) {
+      const err = new Error('Informe a senha atual para alterar a senha.'); err.status = 400; throw err;
+    }
+    if (!verificarSenha(senhaAtual, atual.password_hash, atual.password_salt)) {
+      const err = new Error('Senha atual invalida.'); err.status = 401; throw err;
+    }
+    const erroSenha = validarSenhaForte(novaSenha);
+    if (erroSenha) { const err = new Error(erroSenha); err.status = 400; throw err; }
+    const hs = criarHashSenha(novaSenha);
+    hash = hs.hash;
+    salt = hs.salt;
+  }
+
+  const ts = agoraIso();
+  await run(
+    'UPDATE usuarios SET nome_exibicao = ?, password_hash = ?, password_salt = ?, atualizado_em = ? WHERE id = ?',
+    [nome, hash, salt, ts, atual.id]
+  );
+  await registrarAuditoria({
+    usuarioId: atual.id,
+    username: atual.username,
+    acao: 'PERFIL_PROPRIO_ATUALIZADO',
+    detalhe: querAlterarSenha ? 'Nome e senha atualizados pelo proprio usuario' : 'Nome de exibicao atualizado pelo proprio usuario',
+  });
+  const atualizado = sanitizarUsuario(await obterUsuarioPorId(atual.id));
+  const rbac = await resolverPermissoesRbacUsuario(atual.id, atualizado.flags, atualizado.perfil);
+  atualizado.flags = rbac.flags;
+  atualizado.alcadas = rbac.alcadas;
+  atualizado.perfisRbac = rbac.perfis;
+  return atualizado;
+}
+
+const SEGREDO_OPERADOR_PDV = crypto.randomBytes(32);
+
+export function verificarTokenOperadorPdv(token) {
+  const bruto = String(token || '').trim();
+  const partes = bruto.split('.');
+  if (partes.length !== 2) return null;
+  const [payloadB64, sigB64] = partes;
+  const esperado = crypto.createHmac('sha256', SEGREDO_OPERADOR_PDV).update(payloadB64).digest('base64url');
+  const a = Buffer.from(sigB64);
+  const b = Buffer.from(esperado);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const dados = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (!dados?.id || !dados?.username || !dados?.exp || Date.now() > Number(dados.exp)) return null;
+    return dados;
+  } catch {
+    return null;
+  }
+}
+
+export async function autenticarOperadorPdv({ username, senha, ip = null } = {}) {
+  const usernameNormalizado = normalizarUsername(username);
+  if (!usernameNormalizado || !String(senha || '')) {
+    const err = new Error('Informe usuário e senha do operador.');
+    err.status = 400;
+    throw err;
+  }
+  const usuario = await obterUsuarioPorUsername(usernameNormalizado);
+  if (!usuario) {
+    await registrarAuditoria({ username: usernameNormalizado, acao: 'PDV_OPERADOR_FALHA', detalhe: 'Operador nao encontrado', ip });
+    const err = new Error('Credenciais de operador inválidas.');
+    err.status = 401;
+    throw err;
+  }
+  if (Number(usuario.ativo) !== 1) {
+    await registrarAuditoria({ usuarioId: usuario.id, username: usuario.username, acao: 'PDV_OPERADOR_BLOQUEADO', detalhe: 'Operador inativo', ip });
+    const err = new Error('Operador inativo.');
+    err.status = 403;
+    throw err;
+  }
+  if (!verificarSenha(String(senha), usuario.password_hash, usuario.password_salt)) {
+    await registrarAuditoria({ usuarioId: usuario.id, username: usuario.username, acao: 'PDV_OPERADOR_FALHA', detalhe: 'Senha invalida', ip });
+    const err = new Error('Credenciais de operador inválidas.');
+    err.status = 401;
+    throw err;
+  }
+
+  const operador = {
+    id: usuario.id,
+    username: usuario.username,
+    nomeExibicao: usuario.nome_exibicao || usuario.username,
+    perfil: usuario.perfil,
+  };
+  const payloadB64 = Buffer.from(JSON.stringify({
+    ...operador,
+    exp: Date.now() + 12 * 60 * 60 * 1000,
+  })).toString('base64url');
+  const sigB64 = crypto.createHmac('sha256', SEGREDO_OPERADOR_PDV).update(payloadB64).digest('base64url');
+  await registrarAuditoria({ usuarioId: usuario.id, username: usuario.username, acao: 'PDV_OPERADOR_OK', detalhe: 'Sublogin PDV autenticado', ip });
+  return { operador, operadorToken: `${payloadB64}.${sigB64}` };
 }

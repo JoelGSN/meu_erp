@@ -26,6 +26,8 @@ async function requisitar(caminho, { metodo = 'GET', corpo, autenticada = true }
 }
 
 before(async () => {
+  const { aplicarMigracoesTeste } = await import('../src/core/db.js');
+  await aplicarMigracoesTeste();
   const { default: app } = await import('../src/core/server.js');
   servidor = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {

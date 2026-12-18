@@ -22,7 +22,7 @@ async function usuario(nome,perms={}){
 }
 
 before(async()=>{
-  db=await import('../src/core/db.js');const mod=await import('../src/core/server.js');app=mod.default;server=app.listen(0,'127.0.0.1');await new Promise((ok,bad)=>{server.once('listening',ok);server.once('error',bad);});base=`http://127.0.0.1:${server.address().port}`;
+  db=await import('../src/core/db.js');await db.aplicarMigracoesTeste();const mod=await import('../src/core/server.js');app=mod.default;server=app.listen(0,'127.0.0.1');await new Promise((ok,bad)=>{server.once('listening',ok);server.once('error',bad);});base=`http://127.0.0.1:${server.address().port}`;
   const cad=await req('/api/auth/cadastro',{token:'',method:'POST',body:{username:'dono-compras',senha:rootPassword,nomeExibicao:'Dono Compras'}});assert.equal(cad.response.status,201);
   const login=await req('/api/auth/login',{token:'',method:'POST',body:{username:'dono-compras',senha:rootPassword}});assert.equal(login.response.status,200);rootToken=login.data.tokenSessao;
   rootUser=(await req('/api/auth/me')).data.usuario;
@@ -95,7 +95,7 @@ test('Contas a Pagar: recebimento prévio, parcelas, pagamentos parciais, idempo
   const pendencias=await req('/api/financeiro/contas-pagar/recebimentos-pendentes',{token:ap.token});assert.equal(pendencias.response.status,200);assert.ok(pendencias.data.recebimentos.some(r=>r.id===recebido.data.recebimentoId),'recebimento sem NF deve aparecer como pendente');
   const lancamentoNF=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{
     operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ordemVinculada.id,recebimentoIds:[recebido.data.recebimentoId],
-    fornecedorId:fornecedor.id,centroCustoId:centro.id,condicaoPagamentoId:condicaoPagamento.id,
+    fornecedorId:fornecedor.id,centroCustoId:centro.id,condicaoPagamentoId:condicaoPagamento.id,exigeConferencia:true,
     documentoOrigem:'NF-e',documentoNumero:'NF-001',dataEmissao:dataEmissaoNF,descricao:'Nota fiscal do pedido',
     valorOriginal:'100.00',desconto:'0',acrescimos:'0',valorReconhecido:'100.00',
     parcelas:[{vencimento:'2026-12-25',valor:'50.00'},{vencimento:'2026-12-30',valor:'50.00'}],
@@ -169,7 +169,7 @@ test('Contas a Pagar: múltiplos recebimentos em 1 NF, compra sem OC, pagamento 
   // NF vinculada aos 2 recebimentos
   const nfMulti=await req('/api/financeiro/contas-pagar',{method:'POST',token:ap.token,body:{
     operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ordCriada.id,recebimentoIds:[rec1.data.recebimentoId,rec2.data.recebimentoId],
-    fornecedorId:fornecedor.id,centroCustoId:centro.id,documentoOrigem:'NF-e',documentoNumero:'NF-MULTI-01',dataEmissao:'2026-12-15',
+    fornecedorId:fornecedor.id,centroCustoId:centro.id,documentoOrigem:'NF-e',documentoNumero:'NF-MULTI-01',dataEmissao:'2026-12-15',exigeConferencia:true,
     descricao:'NF consolidada de 2 recebimentos',valorOriginal:'100.00',valorReconhecido:'100.00',
     parcelas:[{vencimento:'2026-12-20',valor:'30.00'},{vencimento:'2026-12-30',valor:'70.00'}],
   }});
@@ -339,4 +339,37 @@ test('Dashboard inicial: retorna apenas os setores autorizados para cada usuári
   const rAdmin=await req('/api/dashboard',{token:rootToken});
   assert.equal(rAdmin.response.status,200);
   assert.ok(rAdmin.data.estoque&&rAdmin.data.compras&&rAdmin.data.financeiro);
+});
+
+test('Módulo Fiscal: lançamento de NF envia título para conferência e respeita segregação de permissões',async()=>{
+  const fiscalLanc=await usuario('fiscal-lancador',{'fiscal.nf.lancar':1});
+  assert.equal((await req('/fiscal-lancamento-nf.html',{token:fiscalLanc.token})).response.status,200);
+  assert.equal((await req('/api/fiscal/notas-fiscais',{token:fiscalLanc.token})).response.status,200);
+
+  const ord=await req('/api/compras/ordens/direta',{method:'POST',token:rootToken,body:{operacaoId:uuid(),centroCustoId:centro.id,condicaoPagamento:condicaoPagamento.id,itens:[{produtoId:produto.id,fornecedorId:fornecedor.id,quantidade:'2',valorUnitario:'40.00'}]}});
+  assert.equal(ord.response.status,201);
+  const rec=await req(`/api/compras/ordens/${encodeURIComponent(ord.data.ordens[0].id)}/recebimentos`,{method:'POST',token:rootToken,body:{operacaoId:uuid(),itens:[{ordemItemId:ord.data.ordens[0].itens[0].id,quantidade:'2'}]}});
+  assert.equal(rec.response.status,200);
+
+  const bloqManual=await req('/api/financeiro/contas-pagar',{method:'POST',token:fiscalLanc.token,body:{
+    operacaoId:uuid(),origem:'MANUAL',fornecedorId:fornecedor.id,descricao:'Manual bloqueada para fiscal',
+    valorOriginal:'50.00',valorReconhecido:'50.00',parcelas:[{vencimento:'2026-12-25',valor:'50.00'}],
+  }});
+  assert.equal(bloqManual.response.status,403);
+
+  const nfLancada=await req('/api/financeiro/contas-pagar',{method:'POST',token:fiscalLanc.token,body:{
+    operacaoId:uuid(),origem:'ORDEM_DE_COMPRA',ordemCompraId:ord.data.ordens[0].id,recebimentoIds:[rec.data.recebimentoId],
+    fornecedorId:fornecedor.id,documentoOrigem:'NF',documentoNumero:'NF-FISCAL-900',dataEmissao:'2026-12-15',
+    descricao:'NF lançada pelo módulo Fiscal',valorOriginal:'80.00',valorReconhecido:'80.00',
+    parcelas:[{vencimento:'2026-12-25',valor:'80.00'}],
+  }});
+  assert.equal(nfLancada.response.status,201,JSON.stringify(nfLancada.data));
+  assert.equal(nfLancada.data.conta.situacao_conferencia,'CONFERIDO');
+
+  const bloqConferir=await req(`/api/financeiro/contas-pagar/${encodeURIComponent(nfLancada.data.conta.id)}/conferir`,{method:'POST',token:fiscalLanc.token,body:{observacoes:'Tentativa sem permissão'}});
+  assert.equal(bloqConferir.response.status,403);
+
+  const listaFiscal=await req('/api/fiscal/notas-fiscais',{token:fiscalLanc.token});
+  assert.equal(listaFiscal.response.status,200);
+  assert.ok(listaFiscal.data.parcelas.some(p=>p.conta_id===nfLancada.data.conta.id));
 });

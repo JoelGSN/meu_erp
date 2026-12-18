@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>PDV — Venda Rápida</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/vendas/pdv/pdv.css" />
+</head>
+<body data-any-permission="vendas.pdv.operar">
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>PDV — Ponto de Venda</h1>
+        <p id="pdvOperadorBadge" class="sub" style="margin:4px 0 2px;font-weight:600;color:var(--accent);">Operador: Não identificado</p>
+        <p id="pdvCaixaBadge" class="sub" style="margin:0 0 2px;font-weight:600;color:var(--muted);">Caixa: Fechado</p>
+        <p id="pdvNumeroVendaBadge" class="sub" style="margin:0 0 2px;font-weight:600;color:var(--text);">Venda PDV: —</p>
+        <p class="sub">Venda rápida de balcão com baixa automática de estoque e integração financeira.</p>
+      </div>
+      <div class="topbar-acoes sem-impressao">
+        <button id="btnCaixaPdv" class="sec" type="button">Abrir Caixa</button>
+        <button id="btnEstornoVendasPdv" class="sec" type="button" data-permissao="vendas.pdv.estornar">Estorno de Vendas</button>
+        <button id="btnTrocarOperadorPdv" class="sec" type="button">Trocar Operador</button>
+        <button id="btnLogoutOperadorPdv" class="sec" type="button" hidden>Sair do Operador (PDV)</button>
+        <button id="btnNovaVendaPdv" type="button">Nova Venda</button>
+        <button id="btnImprimirPdv" class="sec" type="button">Imprimir Cupom / PDF</button>
+        <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="pdv-grid">
+      <section class="panel">
+        <h2>Itens da Venda</h2>
+        <div class="pdv-busca-bar sem-impressao">
+          <div>
+            <label for="pdvBuscaProduto">Buscar por código, código de barras ou nome</label>
+            <input id="pdvBuscaProduto" type="search" placeholder="Digite o código/nome e pressione Enter..." />
+          </div>
+          <button id="btnPesquisarProdutoPdv" type="button" class="sec">Pesquisar</button>
+          <div>
+            <label for="pdvSelectProduto">Produto</label>
+            <select id="pdvSelectProduto"></select>
+          </div>
+          <div style="flex:0 0 115px;min-width:115px;">
+            <label for="pdvPrecoPreview">Preço (R$)</label>
+            <input id="pdvPrecoPreview" type="text" readonly value="—" style="font-weight:600;text-align:right;" />
+          </div>
+          <div style="flex:0 0 115px;min-width:115px;">
+            <label for="pdvEstoquePreview">Estoque</label>
+            <input id="pdvEstoquePreview" type="text" readonly value="—" style="font-weight:600;text-align:center;" />
+          </div>
+          <div style="flex:0 0 100px;min-width:100px;">
+            <label for="pdvQtdRapida">Qtd.</label>
+            <input id="pdvQtdRapida" type="number" min="0.000001" step="any" value="1" />
+          </div>
+          <div style="flex:0 0 110px;min-width:110px;">
+            <label for="pdvDescRapido">Desc. (R$)</label>
+            <input id="pdvDescRapido" type="number" min="0" step="0.01" value="0.00" />
+          </div>
+          <button id="btnAddPdvItem" type="button">+ Adicionar</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th>Estoque</th>
+                <th>Qtd.</th>
+                <th>Unitário (R$)</th>
+                <th>Desc. (R$)</th>
+                <th>Total</th>
+                <th class="sem-impressao">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPdvItens"></tbody>
+          </table>
+        </div>
+        <p id="statusPdv" class="status-msg sem-impressao" role="status"></p>
+      </section>
+
+      <section id="comprovantePdv" class="panel somente-impressao" style="color:#000;background:#fff;border:1px solid #cbd5e1;">
+        <h2 style="margin:0 0 8px;color:#000;">Comprovante de Venda (PDV)</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:0.92rem;margin-bottom:10px;">
+          <div><strong>Venda:</strong> <span id="compPdvNumero">—</span></div>
+          <div><strong>Data/Hora:</strong> <span id="compPdvData">—</span></div>
+          <div><strong>Operador:</strong> <span id="compPdvOperador">—</span></div>
+          <div><strong>Cliente:</strong> <span id="compPdvCliente">—</span></div>
+          <div><strong>Condição de Pagamento:</strong> <span id="compPdvCondicao">—</span></div>
+          <div><strong>Modalidade de Pagamento:</strong> <span id="compPdvForma">—</span></div>
+        </div>
+        <div style="border-top:1px solid #cbd5e1;padding-top:8px;display:flex;justify-content:space-between;font-size:0.95rem;">
+          <span><strong>Subtotal:</strong> <span id="compPdvSubtotal">R$ 0,00</span></span>
+          <span><strong>Desconto:</strong> <span id="compPdvDesconto">R$ 0,00</span></span>
+          <span style="font-size:1.1rem;"><strong>Total:</strong> <span id="compPdvTotal">R$ 0,00</span></span>
+        </div>
+      </section>
+
+      <section class="panel sem-impressao">
+        <h2>Pagamento e Finalização</h2>
+        <div class="grid-pdv-pag">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input id="pdvIncluirCliente" type="checkbox" style="width:auto;margin:0;" />
+            <span>Incluir cadastro de cliente na venda</span>
+          </label>
+          <div id="boxPdvCliente" hidden>
+            <label for="pdvClienteId">Cliente *</label>
+            <select id="pdvClienteId"></select>
+          </div>
+          <div class="grid-pdv-pag-2">
+            <div>
+              <label for="pdvDepositoId">Depósito (Baixa de Estoque) *</label>
+              <select id="pdvDepositoId" required></select>
+            </div>
+            <div>
+              <label for="pdvCondicaoId">Condição de Pagamento *</label>
+              <select id="pdvCondicaoId" required></select>
+            </div>
+          </div>
+          <div>
+            <label for="pdvDescontoGeral">Desconto Geral (R$)</label>
+            <input id="pdvDescontoGeral" type="number" min="0" step="0.01" value="0.00" />
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:2px;">
+            <input id="pdvReceberAgora" type="checkbox" checked style="width:auto;margin:0;" />
+            <span>Receber no ato (baixar título e lançar no caixa)</span>
+          </label>
+          <div id="boxPdvRecebimento" class="grid-pdv-pag">
+            <div class="grid-pdv-pag-2">
+              <div>
+                <label for="pdvFormaPagamento">Forma de Pagamento</label>
+                <select id="pdvFormaPagamento">
+                  <option value="DINHEIRO">DINHEIRO</option>
+                  <option value="PIX">PIX</option>
+                  <option value="CARTAO">CARTÃO</option>
+                  <option value="TRANSFERENCIA">TRANSFERÊNCIA</option>
+                  <option value="BOLETO">BOLETO</option>
+                  <option value="OUTRO">OUTRO</option>
+                </select>
+              </div>
+              <div>
+                <label for="pdvContaBancariaId">Conta Bancária / Caixa *</label>
+                <select id="pdvContaBancariaId"></select>
+              </div>
+            </div>
+            <div id="boxPdvChavePix" hidden>
+              <label for="pdvChavePixId">Chave Pix *</label>
+              <select id="pdvChavePixId"></select>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label for="pdvValorRecebido">Valor Recebido (R$)</label>
+                <input id="pdvValorRecebido" type="number" min="0" step="0.01" placeholder="Opcional (para troco)" />
+              </div>
+              <div>
+                <label for="pdvTrocoTexto">Troco (R$)</label>
+                <input id="pdvTrocoTexto" type="text" readonly value="R$ 0,00" style="font-weight:700;color:#34d399;" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pdv-total-box">
+          <div class="linha"><span>Subtotal</span><strong id="pdvSubtotalTexto">R$ 0,00</strong></div>
+          <div class="linha"><span>Desconto</span><strong id="pdvDescontoTexto">R$ 0,00</strong></div>
+          <div class="total"><span>TOTAL</span><strong id="pdvTotalTexto">R$ 0,00</strong></div>
+        </div>
+
+        <div class="acoes-linha">
+          <button id="btnFinalizarPdv" type="button" class="ok" style="width:100%;padding:12px;font-size:1rem;">Finalizar Venda (F2)</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog id="dlgOperadorPdv" style="max-width:420px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <form id="formOperadorPdv">
+      <h3 style="margin-top:0;">Sublogin do Operador PDV</h3>
+      <p class="sub" style="margin-bottom:12px;">Identifique o vendedor que realizará as vendas neste terminal.</p>
+      <div style="margin-bottom:10px;">
+        <label for="pdvOpUsername">Usuário *</label>
+        <input id="pdvOpUsername" autocomplete="username" required placeholder="Digite o usuário..." />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="pdvOpPassword">Senha *</label>
+        <input id="pdvOpPassword" type="password" autocomplete="current-password" required placeholder="Digite a senha..." />
+      </div>
+      <p id="statusDlgOperadorPdv" class="status-msg" role="status"></p>
+      <div class="acoes-linha" style="justify-content:flex-end;margin-top:12px;">
+        <button id="btnCancelarOperadorPdv" type="button" class="sec" hidden>Cancelar</button>
+        <button id="btnVoltarMenuPdv" type="button" class="sec">Voltar ao Menu</button>
+        <button id="btnEntrarOperadorPdv" type="submit">Entrar no PDV</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgConfirmarImpressaoPdv" style="max-width:420px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <h3 style="margin-top:0;">Imprimir Cupom / PDF</h3>
+    <p id="msgConfirmarImpressaoPdv" style="margin:8px 0 16px;line-height:1.45;">Deseja imprimir o cupom desta venda?</p>
+    <div class="acoes-linha" style="justify-content:flex-end;">
+      <button id="btnNaoImprimirPdv" type="button" class="sec">Não</button>
+      <button id="btnSimImprimirPdv" type="button" class="ok">Sim</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgAvisoPdv" style="max-width:420px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <h3 id="tituloDlgAvisoPdv" style="margin-top:0;color:#fca5a5;">Aviso</h3>
+    <p id="msgDlgAvisoPdv" style="margin:8px 0 16px;line-height:1.45;"></p>
+    <div class="acoes-linha" style="justify-content:flex-end;">
+      <button id="btnFecharAvisoPdv" type="button">OK</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgAbrirCaixaPdv" style="max-width:440px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <form id="formAbrirCaixaPdv">
+      <h3 style="margin-top:0;">Abertura de Caixa (PDV)</h3>
+      <p class="sub" style="margin-bottom:12px;">Informe o valor em dinheiro disponível no caixa para troco.</p>
+      <div style="margin-bottom:10px;">
+        <label for="pdvValorAberturaCaixa">Dinheiro para troco / abertura (R$) *</label>
+        <input id="pdvValorAberturaCaixa" type="number" min="0" step="0.01" value="0.00" required />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="pdvObsAberturaCaixa">Observações (opcional)</label>
+        <input id="pdvObsAberturaCaixa" type="text" maxlength="300" placeholder="Ex.: Fundo de troco turno manhã" />
+      </div>
+      <p id="statusDlgAbrirCaixaPdv" class="status-msg" role="status"></p>
+      <div class="acoes-linha" style="justify-content:flex-end;margin-top:12px;">
+        <button id="btnCancelarAbrirCaixaPdv" type="button" class="sec">Cancelar</button>
+        <button id="btnConfirmarAbrirCaixaPdv" type="submit">Abrir Caixa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgFecharCaixaPdv" style="max-width:500px;width:94%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <form id="formFecharCaixaPdv">
+      <h3 style="margin-top:0;">Fechamento de Caixa (PDV)</h3>
+      <p class="sub" style="margin-bottom:12px;">Confira o cálculo de troco + vendas e informe o dinheiro contado no caixa.</p>
+      <div class="pdv-total-box" style="margin:0 0 12px;">
+        <div class="linha"><span>Troco Inicial (Abertura)</span><strong id="fcTrocoInicial">R$ 0,00</strong></div>
+        <div class="linha"><span>Vendas em Dinheiro</span><strong id="fcVendasDinheiro">R$ 0,00</strong></div>
+        <div class="linha"><span>Vendas Outras Formas (Pix/Cartão/Prazo)</span><strong id="fcVendasOutros">R$ 0,00</strong></div>
+        <div class="linha"><span>Total Geral de Vendas</span><strong id="fcTotalVendas">R$ 0,00</strong></div>
+        <div class="total"><span>Saldo Final Esperado (Dinheiro)</span><strong id="fcSaldoEsperadoDinheiro">R$ 0,00</strong></div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="pdvValorContadoCaixa">Dinheiro contado em caixa para fechamento (R$) *</label>
+        <input id="pdvValorContadoCaixa" type="number" min="0" step="0.01" required />
+      </div>
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+        <span class="sub">Diferença (Contado - Esperado):</span>
+        <strong id="pdvDiferencaCaixa">R$ 0,00</strong>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="pdvObsFechamentoCaixa">Observações do fechamento (opcional)</label>
+        <input id="pdvObsFechamentoCaixa" type="text" maxlength="300" placeholder="Ex.: Conferido sem divergências" />
+      </div>
+      <p id="statusDlgFecharCaixaPdv" class="status-msg" role="status"></p>
+      <div class="acoes-linha" style="justify-content:flex-end;margin-top:12px;">
+        <button id="btnCancelarFecharCaixaPdv" type="button" class="sec">Cancelar</button>
+        <button id="btnConfirmarFecharCaixaPdv" type="submit" class="ok">Confirmar Fechamento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgEstornoVendasPdv" style="max-width:860px;width:95%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+      <h3 style="margin:0;">Estorno de Vendas — Últimas Vendas Faturadas / PDV</h3>
+      <button id="btnFecharEstornoVendasPdv" type="button" class="sec" style="width:auto;">Fechar</button>
+    </div>
+    <p class="sub" style="margin:0 0 12px;">Ao estornar uma venda, o estoque é devolvido e o lançamento financeiro é cancelado/estornado.</p>
+    <div class="table-wrap" style="max-height:380px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Pedido</th>
+            <th>Cliente</th>
+            <th>Condição</th>
+            <th>Total</th>
+            <th>Vendedor</th>
+            <th>Status</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyPdvUltimas"></tbody>
+      </table>
+    </div>
+    <p id="statusDlgEstornoPdv" class="status-msg" role="status"></p>
+  </dialog>
+
+  <dialog id="dlgPixPdv" style="max-width:560px;width:95%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <h3 style="margin-top:0;">Recebimento via Pix (PDV)</h3>
+    <p class="sub" style="margin-bottom:12px;">Confira os dados da cobrança, gere o QR Code e confirme o pagamento para concluir a venda.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+      <div>
+        <label for="pdvPixValor">Valor (R$) *</label>
+        <input id="pdvPixValor" type="text" readonly style="font-weight:700;color:var(--accent);" />
+      </div>
+      <div>
+        <label for="pdvPixCobrarDe">Cobrar de *</label>
+        <input id="pdvPixCobrarDe" type="text" maxlength="120" />
+      </div>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label for="pdvPixDescricao">Descrição *</label>
+      <input id="pdvPixDescricao" type="text" maxlength="140" />
+    </div>
+    <div class="acoes-linha" style="margin-bottom:12px;">
+      <button id="btnGerarQrPixPdv" type="button">Gerar QR Code</button>
+    </div>
+    <div id="pdvPixQrArea" hidden style="border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:12px;background:rgba(15,23,42,0.6);margin-bottom:12px;text-align:center;">
+      <div id="pdvPixQrVisual" style="display:flex;justify-content:center;margin-bottom:10px;"></div>
+      <label for="pdvPixCopiaCola" style="text-align:left;display:block;">Pix Copia e Cola</label>
+      <textarea id="pdvPixCopiaCola" rows="2" readonly style="width:100%;font-size:0.82rem;"></textarea>
+    </div>
+    <p id="statusDlgPixPdv" class="status-msg" role="status"></p>
+    <div class="acoes-linha" style="justify-content:flex-end;margin-top:12px;">
+      <button id="btnCancelarPixPdv" type="button" class="sec">Cancelar</button>
+      <button id="btnConfirmarPagPixPdv" type="button" class="ok" disabled>Confirmar Pagamento</button>
+    </div>
+  </dialog>
+
+  <script src="/compartilhado/js/permissoesUi.js"></script>
+  <script src="/compartilhado/js/vendor/qrcode-generator.js"></script>
+  <script src="/compartilhado/js/senhaModal.js"></script>
+  <script src="/compartilhado/js/menuNavegacao.js"></script>
+  <script src="/compartilhado/js/sidebar.js"></script>
+  <script src="/modulos/menu_inicial/vendas/pdv/pdv.js"></script>
+</body>
+</html>

@@ -376,7 +376,40 @@ export async function saldoNoLocal(produtoId, unidade, depositoId = null) {
   return saldo;
 }
 
-export async function registrarMovimentacaoEstoque(idProduto, payload = {}, usuario = null) {
+export async function reservasAtivasProdutoTotal(produtoId, unidade) {
+  const row = await get(
+    `SELECT COALESCE(SUM(quantidade_micros), 0) AS reservado
+     FROM estoque_reservas
+     WHERE produto_id = ? AND unidade_medida = ? AND status = 'ATIVA'`,
+    [produtoId, unidade]
+  );
+  return Number(row?.reservado || 0);
+}
+
+export async function reservasAtivasNoLocal(produtoId, unidade, depositoId = null) {
+  if (!depositoId) return 0;
+  const row = await get(
+    `SELECT COALESCE(SUM(quantidade_micros), 0) AS reservado
+     FROM estoque_reservas
+     WHERE produto_id = ? AND unidade_medida = ? AND deposito_id = ? AND status = 'ATIVA'`,
+    [produtoId, unidade, depositoId]
+  );
+  return Number(row?.reservado || 0);
+}
+
+export async function saldoDisponivelTotal(produtoId, unidade) {
+  const fisico = await saldoProdutoTotal(produtoId, unidade);
+  const reservado = await reservasAtivasProdutoTotal(produtoId, unidade);
+  return Math.max(0, fisico - reservado);
+}
+
+export async function saldoDisponivelNoLocal(produtoId, unidade, depositoId = null) {
+  const fisico = await saldoNoLocal(produtoId, unidade, depositoId);
+  const reservado = await reservasAtivasNoLocal(produtoId, unidade, depositoId);
+  return Math.max(0, fisico - reservado);
+}
+
+export async function registrarMovimentacaoEstoque(idProduto, payload = {}, usuario = null, opcoesInternas = {}) {
   const id = String(idProduto || '').trim();
   const tipo = String(payload.tipo || '').trim().toUpperCase();
   if (!['ENTRADA', 'SAIDA', 'AJUSTE'].includes(tipo)) throw erro('Selecione Entrada, Saída ou Ajuste.');
@@ -447,6 +480,9 @@ export async function registrarMovimentacaoEstoque(idProduto, payload = {}, usua
 
     const saldoAtual = await saldoProdutoTotal(id, produto.unidadeMedida);
     const saldoLocal = await saldoNoLocal(id, produto.unidadeMedida, depositoId);
+    const reservasTotal = await reservasAtivasProdutoTotal(id, produto.unidadeMedida);
+    const reservasLocal = await reservasAtivasNoLocal(id, produto.unidadeMedida, depositoId);
+    const consumirReserva = opcoesInternas?.consumirReserva === true;
     let quantidade = valorInformado;
     let efeito = tipo === 'SAIDA' ? -1 : 1;
     let saldoNovo;
@@ -454,13 +490,22 @@ export async function registrarMovimentacaoEstoque(idProduto, payload = {}, usua
     if (tipo === 'AJUSTE' && depositoId) {
       const diferenca = valorInformado - saldoLocal;
       if (diferenca === 0) throw erro('O saldo desejado já é igual ao saldo deste depósito; nenhum ajuste é necessário.');
+      if (valorInformado < reservasLocal) {
+        throw erro('Este ajuste deixaria o saldo do depósito menor que a quantidade reservada para pedidos.', 409);
+      }
       quantidade = Math.abs(diferenca);
       efeito = diferenca > 0 ? 1 : -1;
       saldoNovo = saldoAtual + efeito * quantidade;
+      if (saldoNovo < reservasTotal) {
+        throw erro('Este ajuste deixaria o estoque total menor que a quantidade reservada para pedidos.', 409);
+      }
     } else if (tipo === 'AJUSTE') {
       const diferenca = valorInformado - saldoAtual;
       if (diferenca === 0) throw erro('O saldo desejado já é igual ao saldo atual; nenhum ajuste é necessário.');
       if (saldoLocal + diferenca < 0) throw erro('Este ajuste deixaria o saldo sem depósito negativo. Ajuste o depósito correspondente no módulo de estoque.', 409);
+      if (valorInformado < reservasTotal) {
+        throw erro('Este ajuste deixaria o estoque total menor que a quantidade reservada para pedidos.', 409);
+      }
       quantidade = Math.abs(diferenca);
       efeito = diferenca > 0 ? 1 : -1;
       saldoNovo = valorInformado;
@@ -468,6 +513,16 @@ export async function registrarMovimentacaoEstoque(idProduto, payload = {}, usua
       if (tipo === 'SAIDA' && depositoId && quantidade > saldoLocal) throw erro('A saída não pode ser maior que o saldo deste depósito.');
       if (tipo === 'SAIDA' && !depositoId && quantidade > saldoLocal) throw erro('A saída sem depósito não pode ser maior que o saldo que ainda não está em um depósito.');
       if (tipo === 'SAIDA' && quantidade > saldoAtual) throw erro('A saída não pode ser maior que o estoque disponível.');
+      if (tipo === 'SAIDA' && !consumirReserva) {
+        const disponivelLocal = saldoLocal - reservasLocal;
+        const disponivelTotal = saldoAtual - reservasTotal;
+        if (quantidade > disponivelLocal) {
+          throw erro('A saída excede o saldo disponível neste depósito (parte do estoque está reservada).', 409);
+        }
+        if (quantidade > disponivelTotal) {
+          throw erro('A saída excede o saldo disponível total (parte do estoque está reservada).', 409);
+        }
+      }
       saldoNovo = saldoAtual + efeito * quantidade;
     }
 
@@ -834,6 +889,10 @@ export async function transferirEstoque(payload = {}, usuario = null) {
     if (origemId && !await get("SELECT id FROM depositos WHERE id=? AND status='ATIVO'", [origemId])) throw erro('Selecione um depósito de origem ativo.', 409);
     const saldoOrigem = await saldoNoLocal(produtoId, produto.unidadeMedida, origemId);
     if (saldoOrigem < quantidade) throw erro('A transferência excede o saldo disponível no depósito de origem.', 409);
+    const saldoDisponivelOrigem = await saldoDisponivelNoLocal(produtoId, produto.unidadeMedida, origemId);
+    if (saldoDisponivelOrigem < quantidade) {
+      throw erro('A transferência excede o saldo disponível no depósito de origem (parte do estoque está reservada).', 409);
+    }
     const criadoEm = new Date().toISOString();
     const id = crypto.randomUUID();
     await run(`INSERT INTO estoque_transferencias
@@ -846,3 +905,11 @@ export async function transferirEstoque(payload = {}, usuario = null) {
     return { repetida: false, transferenciaId: id, quantidade: decimal(quantidade), unidadeMedida: produto.unidadeMedida };
   });
 }
+
+export {
+  gerarUuidV4Deterministico,
+  listarReservasEstoque,
+  criarReservaEstoque,
+  liberarReservaEstoque,
+  consumirReservaEstoque,
+} from './reservas.js';

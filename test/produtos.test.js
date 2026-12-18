@@ -27,7 +27,7 @@ async function requisitar(caminho,{metodo='GET',corpo,autenticada=true,tokenSess
 }
 
 before(async()=>{
-  const banco=await import('../src/core/db.js');({run,all,closeDb}=banco);
+  const banco=await import('../src/core/db.js');({run,all,closeDb}=banco);await banco.aplicarMigracoesTeste();
   produtos=await import('../src/cadastros/produtos.js');
   estoque=await import('../src/estoque/estoque.js');
   auth=await import('../src/auth/auth.js');

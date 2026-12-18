@@ -16,14 +16,18 @@ import { fileURLToPath } from 'node:url';
 import { all, get, run } from '../core/db.js';
 import {
   obterConfigPixRecebedorBancoInter,
-  obterCredenciaisPluggy,
 } from '../config/bancoInterConfig.js';
+import {
+  obterCredenciaisBancoPorId,
+  obterCredenciaisBancoPadrao,
+} from './cadastrosPixBancos.js';
+import { sincronizarCobrancaPixConfirmada } from '../financeiro/contasReceber.js';
 
 const PLUGGY_API_BASE = 'https://api.pluggy.ai';
 const ENDPOINT_INSTITUICOES_RECIPIENTS = '/payments/recipients/institutions';
 
-// Cache simples em memória do token Pluggy (evita autenticar a cada request).
-let cacheTokenPluggy = { apiKey: '', expiresAt: 0, origem: '' };
+// Cache em memória dos tokens Pluggy por conta/credencial (evita autenticar a cada request).
+const cacheTokensPluggy = new Map();
 
 const __dirnamePix = path.dirname(fileURLToPath(import.meta.url));
 const CAMINHO_ENV_API_BANCO = path.resolve(__dirnamePix, '../..', '.env');
@@ -100,25 +104,39 @@ async function chamarApiPluggy(caminho, { method = 'GET', apiKey, body } = {}) {
 
 /*
   FUNÇÃO: autenticarPluggyPagamentos
-  - Usa PLUGGY_API_KEY do .env quando disponível.
-  - Fallback: autentica em POST /auth com PLUGGY_CLIENT_ID/PLUGGY_CLIENT_SECRET.
+  - Busca credenciais diretamente da conta bancária no SQLite (ou objeto em memória no cadastro).
+  - Usa accessToken (API Key) quando informado; fallback: autentica em POST /auth com clientId/clientSecret.
   - Retorna apiKey para usar em X-API-KEY. Nunca expõe segredo.
 */
-export async function autenticarPluggyPagamentos() {
-  const agora = Date.now();
-  if (cacheTokenPluggy.apiKey && cacheTokenPluggy.expiresAt - 30_000 > agora) {
-    return cacheTokenPluggy.apiKey;
+export async function autenticarPluggyPagamentos(credenciaisOuBancoId = null) {
+  let credenciais = null;
+  if (credenciaisOuBancoId && typeof credenciaisOuBancoId === 'object') {
+    credenciais = credenciaisOuBancoId;
+  } else if (typeof credenciaisOuBancoId === 'string' && credenciaisOuBancoId.trim()) {
+    credenciais = await obterCredenciaisBancoPorId(credenciaisOuBancoId.trim());
+  } else {
+    credenciais = await obterCredenciaisBancoPadrao();
   }
 
-  const { apiKey: apiKeyEnv, clientId, clientSecret } = obterCredenciaisPluggy();
-  if (apiKeyEnv) {
-    cacheTokenPluggy = { apiKey: apiKeyEnv, expiresAt: agora + 55 * 60 * 1000, origem: 'PLUGGY_API_KEY' };
-    return apiKeyEnv;
+  const accessToken = String(credenciais?.accessToken || '').trim();
+  const clientId = String(credenciais?.clientId || '').trim();
+  const clientSecret = String(credenciais?.clientSecret || '').trim();
+  const cacheKey = String(credenciais?.id || clientId || 'padrao');
+
+  const agora = Date.now();
+  const emCache = cacheTokensPluggy.get(cacheKey);
+  if (emCache && emCache.apiKey && emCache.expiresAt - 30_000 > agora && !accessToken) {
+    return emCache.apiKey;
+  }
+
+  if (accessToken) {
+    cacheTokensPluggy.set(cacheKey, { apiKey: accessToken, expiresAt: agora + 55 * 60 * 1000 });
+    return accessToken;
   }
 
   if (!clientId || !clientSecret) {
     throw criarErroSeguro(
-      'Credenciais Pluggy não configuradas. Defina PLUGGY_API_KEY ou PLUGGY_CLIENT_ID/PLUGGY_CLIENT_SECRET no .env.',
+      'Credenciais da conta bancária não configuradas. Cadastre Client ID/Client Secret ou Access Token na conta bancária.',
       503
     );
   }
@@ -133,8 +151,7 @@ export async function autenticarPluggyPagamentos() {
     throw criarErroSeguro('Não foi possível autenticar na Pluggy Payments.', 502);
   }
 
-  // Token Pluggy costuma expirar em ~2h; cache defensivo de 1h50m.
-  cacheTokenPluggy = { apiKey, expiresAt: agora + 110 * 60 * 1000, origem: 'AUTH' };
+  cacheTokensPluggy.set(cacheKey, { apiKey, expiresAt: agora + 110 * 60 * 1000 });
   return apiKey;
 }
 
@@ -700,7 +717,7 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
     normalizada.origemMeioPagamento = 'BR_CODE_LOCAL';
     normalizada.cobrarDe = cobrarDeLimpo;
   } else {
-    const apiKey = await autenticarPluggyPagamentos();
+    const apiKey = await autenticarPluggyPagamentos(banco.id);
 
     let recipientId = String(recipientIdInformado || '').trim();
     if (!recipientId) {
@@ -810,6 +827,17 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
     concluidoEm,
   });
 
+  if (avaliacao.confirmado) {
+    await sincronizarCobrancaPixConfirmada({
+      cobrancaPixId: normalizada.id,
+      bancoId: bancoUtilizado?.id || existente?.banco_id || null,
+      valorReais: normalizada.valor,
+      descricao: normalizada.descricao,
+      cobrarDe: cobrarDeLimpo || normalizada.cobrarDe,
+      confirmadoEm: concluidoEm || agoraIso,
+    });
+  }
+
   return {
     id: normalizada.id,
     status: normalizada.status,
@@ -818,7 +846,7 @@ export async function criarCobrancaRecebimentoPixBancoInter({ valor, descricao, 
     pixCopiaECola: normalizada.pixCopiaECola,
     valor: normalizada.valor,
     descricao: normalizada.descricao,
-    cobrarDe: cobrarDeLimpo,
+    cobrarDe: normalizada.cobrarDe || existente?.cobrar_de || null,
     recipientId: normalizada.recipientId,
     legadoNaoOficial: false,
     meioPagamentoOficial: temQrOuCopiaCola ? (geradoLocal ? 'BR_CODE_LOCAL' : 'QR_CODE_PLUGGY') : (temLinkOficial ? 'PAYMENT_URL_PLUGGY' : 'INDISPONIVEL'),
@@ -866,6 +894,17 @@ export async function atualizarStatusCobrancaRecebimentoPixBancoInter(idCobranca
     concluidoEm,
   });
 
+  if (avaliacao.confirmado) {
+    await sincronizarCobrancaPixConfirmada({
+      cobrancaPixId: normalizada.id,
+      bancoId: normalizada.bancoId || existente?.banco_id || null,
+      valorReais: normalizada.valor,
+      descricao: normalizada.descricao,
+      cobrarDe: normalizada.cobrarDe || existente?.cobrar_de || '',
+      confirmadoEm: concluidoEm || agoraIso,
+    });
+  }
+
   const temQrOuCopiaCola = Boolean(normalizada.pixCopiaECola || normalizada.qrCodePix);
   const temLinkOficial = Boolean(normalizada.linkPagamento);
   const geradoLocal = ['BR_CODE_LOCAL', 'LEGADO_LOCAL'].includes(String(normalizada.origemMeioPagamento || '').toUpperCase());
@@ -884,7 +923,7 @@ export async function atualizarStatusCobrancaRecebimentoPixBancoInter(idCobranca
     pixCopiaECola: normalizada.pixCopiaECola,
     valor: normalizada.valor,
     descricao: normalizada.descricao,
-    cobrarDe: cobrarDeLimpo,
+    cobrarDe: normalizada.cobrarDe || existente?.cobrar_de || null,
     recipientId: normalizada.recipientId,
     legadoNaoOficial: false,
     meioPagamentoOficial: temQrOuCopiaCola ? (geradoLocal ? 'BR_CODE_LOCAL' : 'QR_CODE_PLUGGY') : (temLinkOficial ? 'PAYMENT_URL_PLUGGY' : 'INDISPONIVEL'),

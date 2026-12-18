@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow,noarchive"/>
+  <title>Divergências Pix</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/pix-divergencias/pix-divergencias.css"/>
+</head>
+<body data-any-permission="financeiro.contas_receber.visualizar,financeiro.contas_receber.receber">
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <h1>Divergências de Sincronização Pix</h1>
+      <p class="sub">Consulte pendências de confirmação Pix × Contas a Receber e reprocesse após regularização.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <div class="grade-campos">
+      <div>
+        <label for="filtroStatusDiv">Status</label>
+        <select id="filtroStatusDiv">
+          <option value="PENDENTE">Pendentes</option>
+          <option value="RESOLVIDA">Resolvidas</option>
+          <option value="TODOS">Todas</option>
+        </select>
+      </div>
+      <div><label for="filtroIniDiv">De</label><input id="filtroIniDiv" type="date"/></div>
+      <div><label for="filtroFimDiv">Até</label><input id="filtroFimDiv" type="date"/></div>
+      <div style="display:flex;align-items:end;"><button id="btnAtualizarDiv" type="button">Atualizar</button></div>
+    </div>
+    <p id="statusDivMsg" class="sub" style="margin-top:8px;"></p>
+
+    <div class="table-wrap" style="margin-top:12px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Cobrança Pix</th>
+            <th>Título</th>
+            <th>Motivo</th>
+            <th>Valor Pix</th>
+            <th>Saldo / Recebido</th>
+            <th>Status</th>
+            <th>Tentativas</th>
+            <th>Última Tentativa</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyDivergencias"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/modulos/menu_inicial/financeiro/contas-a-receber/pix-divergencias/pix-divergencias.js"></script>
+</body>
+</html>

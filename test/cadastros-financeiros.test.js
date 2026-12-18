@@ -12,7 +12,7 @@ const uuid=()=>crypto.randomUUID();
 async function req(url,{method='GET',body,session=token}={}){const headers={};if(body!==undefined)headers['Content-Type']='application/json';if(session)headers['x-session-token']=session;const response=await fetchOriginal(base+url,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});return{response,data:await response.json().catch(()=>({}))};}
 
 before(async()=>{
-  db=await import('../src/core/db.js');const mod=await import('../src/core/server.js');server=mod.default.listen(0,'127.0.0.1');await new Promise((ok,bad)=>{server.once('listening',ok);server.once('error',bad);});base=`http://127.0.0.1:${server.address().port}`;
+  db=await import('../src/core/db.js');await db.aplicarMigracoesTeste();const mod=await import('../src/core/server.js');server=mod.default.listen(0,'127.0.0.1');await new Promise((ok,bad)=>{server.once('listening',ok);server.once('error',bad);});base=`http://127.0.0.1:${server.address().port}`;
   const senha='TesteSeguro2026!';const signup=await req('/api/auth/cadastro',{method:'POST',session:'',body:{username:'dono-cadastros',senha,nomeExibicao:'Dono'}});assert.equal(signup.response.status,201);
   const login=await req('/api/auth/login',{method:'POST',session:'',body:{username:'dono-cadastros',senha}});assert.equal(login.response.status,200);token=login.data.tokenSessao;
   const p=await req('/api/cadastros/produtos',{method:'POST',body:{operacaoId:uuid(),nome:'Produto para solicitação',unidadeMedida:'UN',saldoInicial:'0'}});assert.equal(p.response.status,201,JSON.stringify(p.data));produto=p.data.produto;

@@ -62,14 +62,44 @@
 
       <div class="panel">
         <h3 style="margin:0 0 8px">Subdivisão 2 - Cadastro de Banco</h3>
-        <p class="sub" style="margin:0 0 8px">Ao salvar, o sistema resolve/completa automaticamente os dados necessários na Pluggy antes de gravar.</p>
+        <p class="sub" style="margin:0 0 8px">Escolha o provedor e informe as credenciais diretamente no cadastro (salvas criptografadas no SQLite).</p>
         <input type="hidden" id="bancoIdEdicao" />
 
-        <label for="bancoNome">Nome do banco</label>
-        <input id="bancoNome" type="text" placeholder="Ex.: Banco do Brasil" />
+        <div class="row">
+          <div>
+            <label for="bancoProvedor">Provedor *</label>
+            <select id="bancoProvedor">
+              <option value="pluggy">Pluggy</option>
+              <option value="mercadopago">Mercado Pago</option>
+              <option value="caixa">Caixa Interno (Dinheiro em Mãos)</option>
+            </select>
+          </div>
+          <div>
+            <label for="bancoAmbiente">Ambiente</label>
+            <select id="bancoAmbiente">
+              <option value="PRODUCAO">Produção</option>
+              <option value="SANDBOX">Sandbox</option>
+            </select>
+          </div>
+          <div>
+            <label for="bancoAtiva">Situação</label>
+            <select id="bancoAtiva">
+              <option value="1">Ativa</option>
+              <option value="0">Inativa</option>
+            </select>
+          </div>
+        </div>
 
-        <label for="bancoItemId">Item ID (Pluggy)</label>
-        <input id="bancoItemId" type="text" placeholder="UUID do item/conexão Pluggy" />
+        <div class="row">
+          <div>
+            <label for="bancoNome">Nome do banco *</label>
+            <input id="bancoNome" type="text" placeholder="Ex.: Banco Inter / Mercado Pago" />
+          </div>
+          <div>
+            <label for="bancoNomeIdentificacao">Identificação (opcional)</label>
+            <input id="bancoNomeIdentificacao" type="text" placeholder="Ex.: Conta Principal Matriz" />
+          </div>
+        </div>
 
         <div class="row">
           <div>
@@ -86,6 +116,7 @@
         <select id="bancoTipoConta">
           <option value="CHECKING_ACCOUNT">Conta corrente (CHECKING_ACCOUNT)</option>
           <option value="SAVINGS_ACCOUNT">Poupança (SAVINGS_ACCOUNT)</option>
+          <option value="CAIXA">Caixa / Dinheiro em Mãos (CAIXA)</option>
         </select>
 
         <label for="bancoTitular">Nome do titular</label>
@@ -112,6 +143,43 @@
         <div id="bancoLogoPreviewWrap" class="logo-preview-wrap" hidden>
           <img id="bancoLogoPreview" class="logo-preview-img" alt="Pré-visualização da logo" />
           <button id="btnRemoverLogoBanco" class="sec" type="button" style="width:auto;margin-top:8px;padding:6px 10px">Remover logo</button>
+        </div>
+
+        <hr style="border-color:var(--border);margin:14px 0">
+        <div id="blocoCredenciaisTitulo">
+          <h4 style="margin:0 0 6px">Credenciais do Provedor (salvas criptografadas no SQLite)</h4>
+          <div class="sub" style="margin:0 0 8px;font-size:12px">Na edição, deixe os campos sensíveis em branco para manter os valores já salvos.</div>
+        </div>
+        <div id="blocoInfoCaixa" class="sub" style="margin:0 0 8px;font-size:12px" hidden>Conta Caixa para recebimentos e pagamentos em dinheiro em mãos, sem necessidade de credenciais bancárias externas. Todas as operações ficam registradas no fluxo de caixa e nos relatórios financeiros.</div>
+
+        <div id="blocoCredenciaisPluggy">
+          <label for="bancoItemId">Item ID (Pluggy) *</label>
+          <input id="bancoItemId" type="text" placeholder="UUID do item/conexão Pluggy" />
+          <div class="row">
+            <div>
+              <label for="bancoClientId">Client ID (Pluggy)</label>
+              <input id="bancoClientId" type="password" autocomplete="off" placeholder="Client ID da conta/integração" />
+            </div>
+            <div>
+              <label for="bancoClientSecret">Client Secret (Pluggy)</label>
+              <input id="bancoClientSecret" type="password" autocomplete="off" placeholder="Client Secret da conta/integração" />
+            </div>
+          </div>
+        </div>
+
+        <div id="blocoCredenciaisMercadoPago" hidden>
+          <label for="bancoAccessToken">Access Token (Mercado Pago) *</label>
+          <input id="bancoAccessToken" type="password" autocomplete="off" placeholder="APP_USR-... (Access Token)" />
+          <div class="row">
+            <div>
+              <label for="bancoPublicKey">Public Key (Mercado Pago)</label>
+              <input id="bancoPublicKey" type="text" autocomplete="off" placeholder="APP_USR-... (Public Key)" />
+            </div>
+            <div>
+              <label for="bancoWebhookSecret">Webhook Secret (Mercado Pago)</label>
+              <input id="bancoWebhookSecret" type="password" autocomplete="off" placeholder="Assinatura secreta do webhook" />
+            </div>
+          </div>
         </div>
 
         <div class="row" style="margin-top:10px">
