@@ -61,8 +61,8 @@ function abrirComNodeSqlite(caminho, criarSeNaoExistir) {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ehVercel = process.env.VERCEL === '1';
-const tursoUrl = String(process.env.TURSO_DATABASE_URL || '').trim();
-const tursoToken = String(process.env.TURSO_AUTH_TOKEN || '').trim();
+const tursoUrl = String(process.env.TURSO_DATABASE_URL || '').replace(/\s+/g, '').trim();
+const tursoToken = String(process.env.TURSO_AUTH_TOKEN || '').replace(/\s+/g, '').trim();
 export const usaTurso = Boolean(tursoUrl);
 
 const dbPathConfigurado = process.env.API_BANCO_SQLITE_PATH
