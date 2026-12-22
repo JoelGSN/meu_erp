@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
+import { createClient } from '@libsql/client';
 
 const require = createRequire(import.meta.url);
 let sqlite3Mod = null;
@@ -60,6 +61,10 @@ function abrirComNodeSqlite(caminho, criarSeNaoExistir) {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ehVercel = process.env.VERCEL === '1';
+const tursoUrl = String(process.env.TURSO_DATABASE_URL || '').trim();
+const tursoToken = String(process.env.TURSO_AUTH_TOKEN || '').trim();
+export const usaTurso = Boolean(tursoUrl);
+
 const dbPathConfigurado = process.env.API_BANCO_SQLITE_PATH
   ? path.resolve(process.env.API_BANCO_SQLITE_PATH)
   : '';
@@ -69,17 +74,34 @@ const dbDir = dbPathConfigurado
     ? path.join('/tmp', 'api_banco_db')
     : path.resolve(__dirname, '../../../database');
 
-const dbPath = dbPathConfigurado || path.join(dbDir, 'banco.sqlite');
+const dbPath = tursoUrl || dbPathConfigurado || path.join(dbDir, 'banco.sqlite');
 
-if (ehVercel) {
+if (ehVercel && !usaTurso) {
   console.warn('[db] VERCEL=1: usando SQLite efemero em /tmp. Migre para banco externo persistente.');
 }
 
 let raw = null;
+let libsqlClient = null;
 const contextoTransacao = new AsyncLocalStorage();
 let filaOperacoesBanco = Promise.resolve();
 
+function obterTursoClient() {
+  if (!libsqlClient) {
+    libsqlClient = createClient({
+      url: tursoUrl,
+      authToken: tursoToken || undefined,
+    });
+  }
+  return libsqlClient;
+}
+
+function normArgs(params) {
+  const arr = Array.isArray(params) ? params : params === undefined ? [] : [params];
+  return arr.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
+}
+
 export function abrirConexao({ criarSeNaoExistir = false } = {}) {
+  if (usaTurso) return obterTursoClient();
   if (raw) return raw;
   if (!criarSeNaoExistir && !fs.existsSync(dbPath)) {
     const err = new Error(
@@ -116,7 +138,12 @@ function enfileirarOperacao(operacao) {
   return resultado;
 }
 
-function executarRun(sql, params = []) {
+async function executarRun(sql, params = []) {
+  if (usaTurso) {
+    const target = contextoTransacao.getStore()?.tx || obterTursoClient();
+    const res = await target.execute({ sql, args: normArgs(params) });
+    return { changes: Number(res.rowsAffected || 0), lastID: Number(res.lastInsertRowid || 0) };
+  }
   const conn = obterRaw();
   return new Promise((resolve, reject) => {
     conn.run(sql, params, function onRun(err) {
@@ -126,7 +153,12 @@ function executarRun(sql, params = []) {
   });
 }
 
-function executarGet(sql, params = []) {
+async function executarGet(sql, params = []) {
+  if (usaTurso) {
+    const target = contextoTransacao.getStore()?.tx || obterTursoClient();
+    const res = await target.execute({ sql, args: normArgs(params) });
+    return res.rows[0] ? { ...res.rows[0] } : undefined;
+  }
   const conn = obterRaw();
   return new Promise((resolve, reject) => {
     conn.get(sql, params, (err, row) => {
@@ -136,7 +168,12 @@ function executarGet(sql, params = []) {
   });
 }
 
-function executarAll(sql, params = []) {
+async function executarAll(sql, params = []) {
+  if (usaTurso) {
+    const target = contextoTransacao.getStore()?.tx || obterTursoClient();
+    const res = await target.execute({ sql, args: normArgs(params) });
+    return res.rows.map((r) => ({ ...r }));
+  }
   const conn = obterRaw();
   return new Promise((resolve, reject) => {
     conn.all(sql, params, (err, rows) => {
@@ -147,22 +184,35 @@ function executarAll(sql, params = []) {
 }
 
 export function run(sql, params = []) {
-  if (contextoTransacao.getStore()) return executarRun(sql, params);
+  if (usaTurso || contextoTransacao.getStore()) return executarRun(sql, params);
   return enfileirarOperacao(() => executarRun(sql, params));
 }
 
 export function get(sql, params = []) {
-  if (contextoTransacao.getStore()) return executarGet(sql, params);
+  if (usaTurso || contextoTransacao.getStore()) return executarGet(sql, params);
   return enfileirarOperacao(() => executarGet(sql, params));
 }
 
 export function all(sql, params = []) {
-  if (contextoTransacao.getStore()) return executarAll(sql, params);
+  if (usaTurso || contextoTransacao.getStore()) return executarAll(sql, params);
   return enfileirarOperacao(() => executarAll(sql, params));
 }
 
 export function withTransaction(callback) {
   if (contextoTransacao.getStore()) return Promise.resolve().then(callback);
+  if (usaTurso) {
+    return (async () => {
+      const tx = await obterTursoClient().transaction('write');
+      try {
+        const resultado = await contextoTransacao.run({ ativa: true, tx }, callback);
+        await tx.commit();
+        return resultado;
+      } catch (erro) {
+        try { await tx.rollback(); } catch {}
+        throw erro;
+      }
+    })();
+  }
   return enfileirarOperacao(async () => {
     await executarRun('BEGIN IMMEDIATE');
     try {
@@ -177,12 +227,17 @@ export function withTransaction(callback) {
 }
 
 export async function configurarPragmasConexao() {
+  if (usaTurso) {
+    try { await run('PRAGMA foreign_keys = ON'); } catch {}
+    return;
+  }
   await run('PRAGMA busy_timeout = 10000');
   await run('PRAGMA synchronous = NORMAL');
   await run('PRAGMA foreign_keys = ON');
 }
 
 export async function garantirJournalModeWal() {
+  if (usaTurso) return;
   await run('PRAGMA busy_timeout = 10000');
   await run('PRAGMA journal_mode = WAL');
 }
@@ -192,6 +247,10 @@ export async function configurarPragmasSqlite() {
 }
 
 export async function closeDb() {
+  if (libsqlClient) {
+    try { libsqlClient.close(); } catch {}
+    libsqlClient = null;
+  }
   const conn = raw;
   raw = null;
   if (!conn) return;

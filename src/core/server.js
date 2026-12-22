@@ -247,7 +247,9 @@ app.use(tratadorErros);
 
 try {
   await initDb();
-  await encerrarTodasSessoes();
+  if (process.env.VERCEL !== '1') {
+    await encerrarTodasSessoes();
+  }
 } catch (erro) {
   console.error(`[startup-bloqueado] ${erro?.message || erro}`);
   try { await closeDb(); } catch {}

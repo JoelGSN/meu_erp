@@ -13,6 +13,7 @@ import {
   dbDir,
   configurarPragmasConexao,
   garantirJournalModeWal,
+  usaTurso,
 } from './db/conexao.js';
 import {
   executarMigracoes,
@@ -127,6 +128,9 @@ export function validarCaminhoTesteIsolado(caminhoAlvo = dbPath) {
 }
 
 export function classificarDestinoMigracao(caminhoAlvo = dbPath) {
+  if (usaTurso) {
+    return { tipo: 'externo', caminhoCanônico: dbPath };
+  }
   const abs = path.resolve(caminhoAlvo);
   if (fs.existsSync(abs) && fs.lstatSync(abs).isSymbolicLink()) {
     throw new Error(`Caminho de banco recusado por ser link simbólico: "${abs}".`);
@@ -205,7 +209,7 @@ export async function verificarEstruturaEssencial() {
 }
 
 export async function initDb() {
-  if (process.env.VERCEL === '1' && !fs.existsSync(dbPath)) {
+  if (!usaTurso && process.env.VERCEL === '1' && !fs.existsSync(dbPath)) {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     const bancoEmpacotado = path.join(RAIZ_PROJETO, 'database', 'banco.sqlite');
     if (fs.existsSync(bancoEmpacotado)) {
@@ -215,7 +219,7 @@ export async function initDb() {
     }
   }
 
-  abrirConexao({ criarSeNaoExistir: false });
+  abrirConexao({ criarSeNaoExistir: usaTurso });
   await configurarPragmasConexao();
 
   let status = await verificarMigracoesPendentes(MIGRACOES_ERP);
