@@ -1,8 +1,57 @@
-import sqlite3 from 'sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+let sqlite3Mod = null;
+try {
+  const loaded = require('sqlite3');
+  sqlite3Mod = loaded?.default || loaded;
+  sqlite3Mod?.verbose?.();
+} catch {
+  sqlite3Mod = null;
+}
+
+function abrirComNodeSqlite(caminho, criarSeNaoExistir) {
+  const { DatabaseSync } = require('node:sqlite');
+  if (!criarSeNaoExistir && !fs.existsSync(caminho)) {
+    const err = new Error(`Banco de dados não encontrado em "${caminho}".`);
+    err.code = 'DB_NAO_ENCONTRADO';
+    throw err;
+  }
+  const nativeDb = new DatabaseSync(caminho);
+  const norm = (p) => (Array.isArray(p) ? p : p === undefined ? [] : [p]).map((v) => (
+    v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v
+  ));
+  return {
+    run(sql, params, cb) {
+      if (typeof params === 'function') { cb = params; params = []; }
+      try {
+        const res = nativeDb.prepare(sql).run(...norm(params));
+        cb?.call({ changes: Number(res.changes || 0), lastID: Number(res.lastInsertRowid || 0) }, null);
+      } catch (e) { cb?.(e); }
+    },
+    get(sql, params, cb) {
+      if (typeof params === 'function') { cb = params; params = []; }
+      try {
+        const row = nativeDb.prepare(sql).get(...norm(params));
+        cb?.(null, row);
+      } catch (e) { cb?.(e); }
+    },
+    all(sql, params, cb) {
+      if (typeof params === 'function') { cb = params; params = []; }
+      try {
+        const rows = nativeDb.prepare(sql).all(...norm(params));
+        cb?.(null, rows);
+      } catch (e) { cb?.(e); }
+    },
+    close(cb) {
+      try { nativeDb.close(); cb?.(null); } catch (e) { cb?.(e); }
+    },
+  };
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ehVercel = process.env.VERCEL === '1';
@@ -21,7 +70,6 @@ if (ehVercel) {
   console.warn('[db] VERCEL=1: usando SQLite efemero em /tmp. Migre para banco externo persistente.');
 }
 
-sqlite3.verbose();
 let raw = null;
 const contextoTransacao = new AsyncLocalStorage();
 let filaOperacoesBanco = Promise.resolve();
@@ -38,10 +86,18 @@ export function abrirConexao({ criarSeNaoExistir = false } = {}) {
   if (criarSeNaoExistir) {
     fs.mkdirSync(dbDir, { recursive: true });
   }
-  const modo = criarSeNaoExistir
-    ? (sqlite3.OPEN_READWRITE | sqlite3.OPEN_CREATE)
-    : sqlite3.OPEN_READWRITE;
-  raw = new sqlite3.Database(dbPath, modo);
+  if (sqlite3Mod) {
+    try {
+      const modo = criarSeNaoExistir
+        ? (sqlite3Mod.OPEN_READWRITE | sqlite3Mod.OPEN_CREATE)
+        : sqlite3Mod.OPEN_READWRITE;
+      raw = new sqlite3Mod.Database(dbPath, modo);
+      return raw;
+    } catch {
+      raw = null;
+    }
+  }
+  raw = abrirComNodeSqlite(dbPath, criarSeNaoExistir);
   return raw;
 }
 
