@@ -3,6 +3,7 @@ import { all, get, run, withTransaction } from '../core/db.js';
 import { AppError } from '../core/erros.js';
 import { registrarEventoOutbox } from '../core/outbox.js';
 import { converterParaCentavos } from './bancosMovimentacoes.js';
+import { verificarPeriodoFiscalAberto } from '../fiscal/spedFiscal.js';
 
 function erro(mensagem, status = 400) {
   return new AppError(mensagem, status);
@@ -22,6 +23,37 @@ function agora() {
 
 function hojeIso() {
   return new Date().toISOString().slice(0, 10);
+}
+
+function normalizarNumeroNf(v) {
+  const s = String(v ?? '').trim().replace(/^NF[-\s]?E?\s*/i, '').replace(/\s+/g, '');
+  if (!s) return null;
+  if (!/^\d{1,9}$/.test(s)) throw new AppError('Número da NF inválido: informe somente dígitos (até 9).', 400);
+  return s.padStart(6, '0');
+}
+
+async function validarNfDuplicadaCR(numeroNf, serieNf, ignorarId) {
+  if (!numeroNf) return;
+  const dup = await get(
+    `SELECT printf('CR%06d', codigo) AS numero FROM contas_receber
+     WHERE numero_nf = ? AND COALESCE(serie_nf,'') = COALESCE(?, '') AND status <> 'CANCELADO' AND id <> COALESCE(?, '')
+     LIMIT 1`,
+    [numeroNf, serieNf, ignorarId]
+  );
+  if (dup) throw new AppError(`NF ${numeroNf}${serieNf ? `/${serieNf}` : ''} já vinculada ao título ${dup.numero}.`, 409);
+}
+
+export async function definirNotaFiscalContaReceber(idConta, payload = {}, u) {
+  const numeroNf = normalizarNumeroNf(payload?.numeroNf);
+  const serieNf = texto(payload?.serieNf, 10) || null;
+  return withTransaction(async () => {
+    const conta = await get('SELECT id, status FROM contas_receber WHERE id = ?', [texto(idConta, 80)]);
+    if (!conta) throw erro('Título não encontrado.', 404);
+    if (conta.status === 'CANCELADO') throw erro('Título cancelado não pode receber NF.', 409);
+    await validarNfDuplicadaCR(numeroNf, serieNf, conta.id);
+    await run('UPDATE contas_receber SET numero_nf = ?, serie_nf = ?, atualizado_em = ? WHERE id = ?', [numeroNf, numeroNf ? serieNf : null, agora(), conta.id]);
+    return obterContaReceber(conta.id);
+  });
 }
 
 function dataValida(v) {
@@ -211,8 +243,12 @@ export async function listarContasReceber(filtros = {}) {
   }
   if (filtros.busca) {
     const q = `%${texto(filtros.busca, 120)}%`;
-    whereSemStatus.push("(printf('CR%06d', c.codigo) LIKE ? OR c.sacado LIKE ? OR c.descricao LIKE ? OR COALESCE(c.numero_documento,'') LIKE ?)");
-    paramsSemStatus.push(q, q, q, q);
+    whereSemStatus.push("(COALESCE(c.numero_nf,'') LIKE ? OR printf('CR%06d', c.codigo) LIKE ? OR c.sacado LIKE ? OR c.descricao LIKE ? OR COALESCE(c.numero_documento,'') LIKE ?)");
+    paramsSemStatus.push(q, q, q, q, q);
+  }
+  if (filtros.nf) {
+    whereSemStatus.push("COALESCE(c.numero_nf,'') LIKE ?");
+    paramsSemStatus.push(`%${normalizarNumeroNf(filtros.nf) || texto(filtros.nf, 20)}%`);
   }
   if (filtros.origem) {
     whereSemStatus.push('c.origem = ?');
@@ -231,6 +267,9 @@ export async function listarContasReceber(filtros = {}) {
 
   const rows = await all(
     `SELECT c.*, printf('CR%06d', c.codigo) AS numero,
+       CASE WHEN cl.codigo IS NOT NULL THEN printf('CLI%06d', cl.codigo) ELSE NULL END AS cliente_codigo,
+       CASE WHEN cp.codigo IS NOT NULL THEN printf('CP%06d', cp.codigo) ELSE NULL END AS condicao_pagamento_codigo,
+       COALESCE(NULLIF(TRIM(c.condicao_pagamento_nome), ''), cp.nome) AS condicao_pagamento_nome,
        cc.nome AS centro_custo_nome, gc.nome AS grupo_caixa_nome,
        COUNT(p.id) AS total_parcelas,
        MIN(CASE WHEN p.status IN ('EM_ABERTO','PARCIALMENTE_RECEBIDO') THEN p.vencimento END) AS proximo_vencimento,
@@ -238,6 +277,8 @@ export async function listarContasReceber(filtros = {}) {
                  FROM contas_receber_recebimentos r JOIN contas_receber_parcelas pp ON pp.id=r.parcela_id WHERE pp.conta_id=c.id), 0) AS recebido_centavos,
        COALESCE(SUM(CASE WHEN c.status='CANCELADO' THEN 0 ELSE (p.valor_original_centavos+p.juros_centavos+p.multa_centavos-p.desconto_centavos) END), 0) AS total_devido_centavos
      FROM contas_receber c
+     LEFT JOIN clientes cl ON cl.id = c.cliente_id
+     LEFT JOIN condicoes_pagamento cp ON cp.id = c.condicao_pagamento_id
      LEFT JOIN centros_custo cc ON cc.id = c.centro_custo_id
      LEFT JOIN grupos_caixa gc ON gc.id = c.grupo_caixa_id
      LEFT JOIN contas_receber_parcelas p ON p.conta_id = c.id
@@ -321,6 +362,7 @@ export async function listarContasReceber(filtros = {}) {
 export async function criarContaReceber(payload, u) {
   const opId = texto(payload?.operacaoId, 120);
   if (!opId) throw erro('Identificador de operação obrigatório.');
+  await verificarPeriodoFiscalAberto(payload?.dataCompetencia || payload?.dataEmissao);
 
   const origem = texto(payload?.origem, 40).toUpperCase() || 'MANUAL';
   if (!['MANUAL', 'COBRANCA_PIX', 'PEDIDO_VENDA', 'OUTRA_ORIGEM'].includes(origem)) {
@@ -365,12 +407,15 @@ export async function criarContaReceber(payload, u) {
   const grupoCaixaId = texto(payload?.grupoCaixaId, 80) || null;
   const documentoOrigem = texto(payload?.documentoOrigem, 40) || null;
   const numeroDocumento = texto(payload?.numeroDocumento, 80) || null;
+  const numeroNf = normalizarNumeroNf(payload?.numeroNf);
+  const serieNf = texto(payload?.serieNf, 10) || null;
   const observacoes = texto(payload?.observacoes, 1000) || null;
 
   const bodyHash = hash({
     origem, sacado, cobrancaPixId, pedidoVendaId, documentoOrigem, numeroDocumento,
     centroCustoId, grupoCaixaId, descricao, dataEmissao, dataCompetencia,
     valorOriginal, desconto, acrescimo, parcelas,
+    ...(numeroNf ? { numeroNf, serieNf } : {}),
   });
 
   return withTransaction(async () => {
@@ -398,6 +443,7 @@ export async function criarContaReceber(payload, u) {
     if (grupoCaixaId && !(await get('SELECT id FROM grupos_caixa WHERE id = ?', [grupoCaixaId]))) {
       throw erro('Grupo de caixa não encontrado.', 404);
     }
+    await validarNfDuplicadaCR(numeroNf, serieNf, null);
 
     const ts = agora();
     const codRes = await run('INSERT INTO contas_receber_codigos (reservado_em) VALUES (?)', [ts]);
@@ -407,13 +453,13 @@ export async function criarContaReceber(payload, u) {
     await run(
       `INSERT INTO contas_receber
        (id, codigo, operacao_criacao_id, payload_hash, origem, cliente_id, sacado, cobranca_pix_id, pedido_venda_id,
-        documento_origem, numero_documento, centro_custo_id, grupo_caixa_id, condicao_pagamento_id, condicao_pagamento_nome,
+        documento_origem, numero_documento, numero_nf, serie_nf, centro_custo_id, grupo_caixa_id, condicao_pagamento_id, condicao_pagamento_nome,
         descricao, data_emissao, data_competencia, data_lancamento, valor_original_centavos, desconto_centavos,
         acrescimo_centavos, valor_reconhecido_centavos, status, observacoes, usuario_id, usuario_nome, criado_em, atualizado_em)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EM_ABERTO', ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EM_ABERTO', ?, ?, ?, ?, ?)`,
       [
         idConta, codigo, opId, bodyHash, origem, texto(payload?.clienteId, 80) || null, sacado, cobrancaPixId, pedidoVendaId,
-        documentoOrigem, numeroDocumento, centroCustoId, grupoCaixaId,
+        documentoOrigem, numeroDocumento, numeroNf, serieNf, centroCustoId, grupoCaixaId,
         texto(payload?.condicaoPagamentoId, 80) || null, texto(payload?.condicaoPagamentoNome, 120) || null,
         descricao, dataEmissao, dataCompetencia, dataLancamento,
         valorOriginal, desconto, acrescimo, valorReconhecido, observacoes,
@@ -559,6 +605,7 @@ export async function registrarRecebimento(idConta, idParcela, payload, u) {
   const op = texto(payload?.operacaoId, 120);
   if (!op) throw erro('Identificador de operação obrigatório.');
   return withTransaction(async () => {
+    await verificarPeriodoFiscalAberto(payload?.dataRecebimento);
     const res = await processarRecebimentoParcela({ idConta, idParcela, opId: op, payload, u });
     return { ...res, conta: await obterContaReceber(idConta) };
   });
@@ -648,6 +695,7 @@ export async function cancelarContaReceber(idConta, justificativa, u) {
   return withTransaction(async () => {
     const conta = await get('SELECT * FROM contas_receber WHERE id = ?', [idConta]);
     if (!conta) throw erro('Título não encontrado.', 404);
+    await verificarPeriodoFiscalAberto(conta.data_competencia || conta.data_emissao);
     if (conta.status === 'CANCELADO') throw erro('Título já cancelado.', 409);
 
     if (conta.pedido_venda_id) {
@@ -680,6 +728,31 @@ export async function cancelarContaReceber(idConta, justificativa, u) {
   });
 }
 
+function separarDescricaoDocumentoCR(descricao, numeroDocumento) {
+  const descOriginal = texto(descricao, 500);
+  let doc = texto(numeroDocumento, 120);
+  let descLimpa = descOriginal;
+
+  if (doc) {
+    const escaped = doc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const reDoc = new RegExp(`(?:\\s*[-:|]?\\s*)${escaped}\\s*$`, 'i');
+    if (reDoc.test(descLimpa)) {
+      descLimpa = descLimpa.replace(reDoc, '').trim();
+    }
+  }
+
+  const m = descLimpa.match(/^(.*?)\s*(?:[-:|]\s*)?\b((?:PDV|PV|NF|NFE|CR|CP|OC|OS)\d{3,}[A-Z0-9-]*)\s*$/i);
+  if (m) {
+    if (!doc) doc = m[2].toUpperCase();
+    descLimpa = m[1].trim();
+  }
+
+  return {
+    descricao: descLimpa || descOriginal,
+    numero_documento: doc || null,
+  };
+}
+
 export async function listarRelatorioContasReceber(filtros = {}) {
   const tipo = texto(filtros.tipo, 40).toUpperCase() || 'EM_ABERTO';
   if (tipo === 'EM_ABERTO' || tipo === 'VENCIDAS' || tipo === 'RECEBIDAS') {
@@ -688,7 +761,11 @@ export async function listarRelatorioContasReceber(filtros = {}) {
     if (tipo === 'EM_ABERTO') f.status = 'EM_ABERTO';
     if (tipo === 'RECEBIDAS') f.status = 'RECEBIDO';
     const base = await listarContasReceber(f);
-    return { tipo, linhas: base.contas, total: base.contas.reduce((s, c) => s + Number(c.valor_reconhecido_centavos || 0) / 100, 0) };
+    const linhas = base.contas.map((c) => {
+      const sep = separarDescricaoDocumentoCR(c.descricao, c.numero_documento);
+      return { ...c, descricao: sep.descricao, numero_documento: sep.numero_documento };
+    });
+    return { tipo, linhas, total: linhas.reduce((s, c) => s + Number(c.valor_reconhecido_centavos || 0) / 100, 0) };
   }
 
   if (tipo === 'RECEBIMENTOS_PERIODO') {
@@ -696,18 +773,30 @@ export async function listarRelatorioContasReceber(filtros = {}) {
     const params = [];
     if (filtros.dataInicial) { where.push('r.data_recebimento >= ?'); params.push(texto(filtros.dataInicial, 10)); }
     if (filtros.dataFinal) { where.push('r.data_recebimento <= ?'); params.push(texto(filtros.dataFinal, 10)); }
+    if (filtros.busca) {
+      const qb = `%${texto(filtros.busca, 120)}%`;
+      where.push("(COALESCE(c.numero_nf,'') LIKE ? OR printf('CR%06d', c.codigo) LIKE ? OR c.sacado LIKE ? OR c.descricao LIKE ? OR COALESCE(c.numero_documento,'') LIKE ?)");
+      params.push(qb, qb, qb, qb, qb);
+    }
     const rows = await all(
-      `SELECT r.id, printf('CR%06d', c.codigo) AS titulo, c.sacado, p.numero AS parcela,
+      `SELECT r.id, printf('CR%06d', c.codigo) AS titulo, c.numero_nf, c.serie_nf,
+         CASE WHEN cl.codigo IS NOT NULL THEN printf('CLI%06d', cl.codigo) ELSE NULL END AS cliente_codigo,
+         c.sacado, c.descricao, c.numero_documento, p.numero AS parcela,
          r.data_recebimento AS dataEfetiva, r.valor_centavos / 100.0 AS valor,
          r.forma_pagamento AS forma, r.usuario_nome AS usuario
        FROM contas_receber_recebimentos r
        JOIN contas_receber_parcelas p ON p.id = r.parcela_id
        JOIN contas_receber c ON c.id = p.conta_id
+       LEFT JOIN clientes cl ON cl.id = c.cliente_id
        WHERE ${where.join(' AND ')}
        ORDER BY r.data_recebimento DESC`,
       params
     );
-    return { tipo, linhas: rows, total: rows.reduce((s, r) => s + Number(r.valor || 0), 0) };
+    const linhas = rows.map((r) => {
+      const sep = separarDescricaoDocumentoCR(r.descricao, r.numero_documento);
+      return { ...r, descricao: sep.descricao, numero_documento: sep.numero_documento };
+    });
+    return { tipo, linhas, total: linhas.reduce((s, r) => s + Number(r.valor || 0), 0) };
   }
 
   throw erro('Tipo de relatório inválido.');
@@ -715,11 +804,79 @@ export async function listarRelatorioContasReceber(filtros = {}) {
 
 export function exportarRelatorioContasReceberCsv(rel) {
   const esc = (v) => `"${String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
+  const fmtMoedaCsv = (v) => Number(v || 0).toFixed(2).replace('.', ',');
+  const fmtDataBrCsv = (v) => {
+    if (v == null || v === '') return '';
+    const s = String(v).trim();
+    const mDate = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (mDate) return `${mDate[3]}/${mDate[2]}/${mDate[1]}`;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) {
+      const dt = new Date(s);
+      if (!Number.isNaN(dt.getTime())) {
+        return new Intl.DateTimeFormat('pt-BR', {
+          timeZone: 'America/Sao_Paulo',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        }).format(dt).replace(',', '');
+      }
+    }
+    return v;
+  };
   const linhas = rel?.linhas || [];
   if (!linhas.length) return '\uFEFF"Sem registros"\r\n';
-  const chaves = Object.keys(linhas[0]);
+
+  const formatarLinhaCsv = (row) => {
+    const out = {};
+    for (const [k, val] of Object.entries(row)) {
+      if (k === 'cliente_id') {
+        out.cliente_codigo = row.cliente_codigo || '';
+        continue;
+      }
+      if (k === 'cliente_codigo') {
+        if (!('cliente_codigo' in out)) out.cliente_codigo = val || '';
+        continue;
+      }
+      if (k === 'condicao_pagamento_id') {
+        out.condicao_pagamento_codigo = row.condicao_pagamento_codigo || '';
+        continue;
+      }
+      if (k === 'condicao_pagamento_codigo') {
+        if (!('condicao_pagamento_codigo' in out)) out.condicao_pagamento_codigo = val || '';
+        continue;
+      }
+      if (k === 'sacado') {
+        out.cliente = val ?? '';
+        continue;
+      }
+      if (k.endsWith('_centavos')) {
+        const novoNome = k.slice(0, -'_centavos'.length);
+        out[novoNome] = fmtMoedaCsv(Number(val || 0) / 100);
+        continue;
+      }
+      if (k === 'valor') {
+        out.valor = fmtMoedaCsv(val);
+        continue;
+      }
+      out[k] = fmtDataBrCsv(val);
+    }
+    return out;
+  };
+
+  const linhasFmt = linhas.map(formatarLinhaCsv).map((row) => {
+    const prioridade = ['numero_nf', 'serie_nf', 'numero', 'titulo'];
+    const ordenado = {};
+    for (const k of prioridade) if (k in row) ordenado[k] = row[k];
+    for (const [k, v] of Object.entries(row)) if (!(k in ordenado)) ordenado[k] = v;
+    return ordenado;
+  });
+  const chaves = Object.keys(linhasFmt[0]);
   const cabecalho = chaves.map(esc).join(';');
-  const corpo = linhas.map((row) => chaves.map((k) => esc(row[k])).join(';'));
+  const corpo = linhasFmt.map((row) => chaves.map((k) => esc(row[k])).join(';'));
   return `\uFEFF${[cabecalho, ...corpo].join('\r\n')}`;
 }
 

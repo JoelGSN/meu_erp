@@ -17,17 +17,24 @@ import {
 } from '../financeiro/contasPagar.js';
 import {
   listarContasReceber, obterContaReceber, criarContaReceber,
-  registrarRecebimento, estornarRecebimento, cancelarContaReceber,
+  registrarRecebimento, estornarRecebimento, cancelarContaReceber, definirNotaFiscalContaReceber,
   listarRelatorioContasReceber, exportarRelatorioContasReceberCsv,
   listarDivergenciasPix, reprocessarDivergenciaPix,
 } from '../financeiro/contasReceber.js';
 import {
   listarContasBancariasComSaldo, definirSaldoInicialBanco,
   listarMovimentacoesBancarias, registrarMovimentacaoBancariaManual,
-  transferirEntreContasBancarias,
+  transferirEntreContasBancarias, editarMovimentacaoBancaria,
+  excluirMovimentacaoBancaria, excluirTransferenciaBancaria,
 } from '../financeiro/bancosMovimentacoes.js';
 import { obterFluxoCaixa } from '../financeiro/fluxoCaixa.js';
-import { exigirAlgumaPermissaoEspecial, exigirPermissaoEspecial, ipDoReq } from './helpers.js';
+import {
+  gerarSpedGerencial, exportarSpedGerencialTxt, exportarSpedGerencialCsv,
+  listarFechamentosFiscais, fecharPeriodoFiscal, reabrirPeriodoFiscal,
+  consultarDocumentoFiscal,
+} from '../fiscal/spedFiscal.js';
+import { gerarDreGerencial, exportarDreGerencialCsv, exportarDrePowerBiCsv } from '../fiscal/dreGerencial.js';
+import { exigirAlgumaPermissaoEspecial, exigirConfirmacaoSenha, exigirPermissaoEspecial, ipDoReq } from './helpers.js';
 
 export function criarRouterFinanceiroFiscal() {
   const router = Router();
@@ -210,6 +217,13 @@ export function criarRouterFinanceiroFiscal() {
       res.json({ ok: true, conta });
     } catch (e) { next(e); }
   });
+  router.put('/api/financeiro/contas-receber/:id/nota-fiscal', exigirPermissaoEspecial('financeiro.contas_receber.criar'), async (req, res, next) => {
+    try {
+      const conta = await definirNotaFiscalContaReceber(req.params.id, req.body || {}, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'CONTAS_RECEBER_NF_DEFINIDA', detalhe: `Título ${conta.numero} NF ${conta.numero_nf || '(removida)'}`, ip: ipDoReq(req) });
+      res.json({ ok: true, conta });
+    } catch (e) { next(e); }
+  });
 
   // ===== CONTAS BANCÁRIAS, MOVIMENTAÇÕES E TRANSFERÊNCIAS =====
   router.get('/api/financeiro/bancos/saldos', exigirPermissaoEspecial('financeiro.bancos.movimentacoes.visualizar'), async (_req, res, next) => {
@@ -232,11 +246,57 @@ export function criarRouterFinanceiroFiscal() {
       res.status(201).json({ ok: true, ...resultado });
     } catch (e) { next(e); }
   });
+  router.put('/api/financeiro/bancos/movimentacoes/:id', exigirPermissaoEspecial('financeiro.bancos.movimentacoes.criar'), async (req, res, next) => {
+    try {
+      const movimentacao = await editarMovimentacaoBancaria(req.params.id, req.body || {}, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'BANCO_MOVIMENTACAO_EDITADA', detalhe: `Movimentação ${req.params.id} editada`, ip: ipDoReq(req) });
+      res.json({ ok: true, movimentacao });
+    } catch (e) { next(e); }
+  });
+  router.delete('/api/financeiro/bancos/movimentacoes/:id', exigirPermissaoEspecial('financeiro.bancos.movimentacoes.criar'), async (req, res, next) => {
+    try {
+      if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para excluir a movimentação bancária.')) return;
+      const r = await excluirMovimentacaoBancaria(req.params.id, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'BANCO_MOVIMENTACAO_EXCLUIDA', detalhe: `Movimentação ${req.params.id} estornada/excluída`, ip: ipDoReq(req) });
+      res.json({ ok: true, ...r });
+    } catch (e) { next(e); }
+  });
+  router.delete('/api/financeiro/bancos/transferencias/:id', exigirPermissaoEspecial('financeiro.bancos.transferencia'), async (req, res, next) => {
+    try {
+      if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para excluir a transferência entre contas.')) return;
+      const r = await excluirTransferenciaBancaria(req.params.id, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'BANCO_TRANSFERENCIA_EXCLUIDA', detalhe: `Transferência ${req.params.id} estornada/excluída`, ip: ipDoReq(req) });
+      res.json({ ok: true, ...r });
+    } catch (e) { next(e); }
+  });
   router.post('/api/financeiro/bancos/transferencias', exigirPermissaoEspecial('financeiro.bancos.transferencia'), async (req, res, next) => {
     try {
       const resultado = await transferirEntreContasBancarias(req.body || {}, req.usuarioAutenticado);
       if (!resultado.repetido) await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'BANCO_TRANSFERENCIA_INTERNA', detalhe: `Transferência ${resultado.transferenciaId} realizada`, ip: ipDoReq(req) });
       res.status(201).json({ ok: true, ...resultado });
+    } catch (e) { next(e); }
+  });
+  router.put('/api/financeiro/bancos/movimentacoes/:id', exigirPermissaoEspecial('financeiro.bancos.movimentacoes.criar'), async (req, res, next) => {
+    try {
+      const movimentacao = await editarMovimentacaoBancaria(req.params.id, req.body || {}, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'BANCO_MOVIMENTACAO_EDITADA', detalhe: `Movimentação ${req.params.id} editada`, ip: ipDoReq(req) });
+      res.json({ ok: true, movimentacao });
+    } catch (e) { next(e); }
+  });
+  router.delete('/api/financeiro/bancos/movimentacoes/:id', exigirPermissaoEspecial('financeiro.bancos.movimentacoes.criar'), async (req, res, next) => {
+    try {
+      if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para excluir a movimentação bancária.')) return;
+      const r = await excluirMovimentacaoBancaria(req.params.id, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'BANCO_MOVIMENTACAO_EXCLUIDA', detalhe: `Movimentação ${req.params.id} estornada/excluída`, ip: ipDoReq(req) });
+      res.json({ ok: true, ...r });
+    } catch (e) { next(e); }
+  });
+  router.delete('/api/financeiro/bancos/transferencias/:id', exigirPermissaoEspecial('financeiro.bancos.transferencia'), async (req, res, next) => {
+    try {
+      if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para excluir a transferência entre contas.')) return;
+      const r = await excluirTransferenciaBancaria(req.params.id, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'BANCO_TRANSFERENCIA_EXCLUIDA', detalhe: `Transferência ${req.params.id} estornada/excluída`, ip: ipDoReq(req) });
+      res.json({ ok: true, ...r });
     } catch (e) { next(e); }
   });
 
@@ -254,6 +314,76 @@ export function criarRouterFinanceiroFiscal() {
       const r = await reprocessarDivergenciaPix(req.params.id, req.usuarioAutenticado);
       await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'PIX_DIVERGENCIA_REPROCESSADA', detalhe: `Divergência ${req.params.id} reprocessada`, ip: ipDoReq(req) });
       res.json({ ok: true, ...r });
+    } catch (e) { next(e); }
+  });
+
+  // ===== FISCAL: SPED GERENCIAL E FECHAMENTO DE PERÍODO =====
+  router.get('/api/fiscal/sped-gerencial', exigirAlgumaPermissaoEspecial(['fiscal.sped.visualizar', 'fiscal.nf.lancar']), async (req, res, next) => {
+    try { res.json({ ok: true, ...(await gerarSpedGerencial(req.query || {})) }); } catch (e) { next(e); }
+  });
+  router.get('/api/fiscal/sped-gerencial/exportar-txt', exigirAlgumaPermissaoEspecial(['fiscal.sped.visualizar', 'fiscal.nf.lancar']), async (req, res, next) => {
+    try {
+      const rel = await gerarSpedGerencial(req.query || {});
+      const txt = exportarSpedGerencialTxt(rel);
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="sped-gerencial-${rel.periodo?.competencia || 'periodo'}.txt"`);
+      res.send(txt);
+    } catch (e) { next(e); }
+  });
+  router.get('/api/fiscal/sped-gerencial/exportar-csv', exigirAlgumaPermissaoEspecial(['fiscal.sped.visualizar', 'fiscal.nf.lancar']), async (req, res, next) => {
+    try {
+      const rel = await gerarSpedGerencial(req.query || {});
+      const csv = exportarSpedGerencialCsv(rel);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="sped-gerencial-${rel.periodo?.competencia || 'periodo'}.csv"`);
+      res.send(csv);
+    } catch (e) { next(e); }
+  });
+  router.get('/api/fiscal/fechamentos', exigirAlgumaPermissaoEspecial(['fiscal.fechamento.gerenciar', 'fiscal.sped.visualizar', 'fiscal.nf.lancar']), async (_req, res, next) => {
+    try { res.json({ ok: true, ...(await listarFechamentosFiscais()) }); } catch (e) { next(e); }
+  });
+  router.post('/api/fiscal/fechamentos/fechar', exigirPermissaoEspecial('fiscal.fechamento.gerenciar'), async (req, res, next) => {
+    try {
+      if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para fechar o período fiscal.')) return;
+      const r = await fecharPeriodoFiscal(req.body || {}, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'FISCAL_PERIODO_FECHADO', detalhe: `Período ${r.competencia} fechado`, ip: ipDoReq(req) });
+      res.json({ ok: true, fechamento: r });
+    } catch (e) { next(e); }
+  });
+  router.post('/api/fiscal/fechamentos/reabrir', exigirPermissaoEspecial('fiscal.fechamento.gerenciar'), async (req, res, next) => {
+    try {
+      if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para reabrir o período fiscal.')) return;
+      const r = await reabrirPeriodoFiscal(req.body || {}, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'FISCAL_PERIODO_REABERTO', detalhe: `Período ${r.competencia} reaberto`, ip: ipDoReq(req) });
+      res.json({ ok: true, fechamento: r });
+    } catch (e) { next(e); }
+  });
+
+  router.get('/api/fiscal/consulta-documento', exigirAlgumaPermissaoEspecial(['fiscal.sped.visualizar', 'fiscal.nf.lancar', 'fiscal.fechamento.gerenciar']), async (req, res, next) => {
+    try {
+      res.json({ ok: true, ...(await consultarDocumentoFiscal(req.query?.termo || req.query?.documento || '')) });
+    } catch (e) { next(e); }
+  });
+  router.get('/api/fiscal/dre-gerencial', exigirAlgumaPermissaoEspecial(['fiscal.sped.visualizar', 'fiscal.nf.lancar', 'financeiro.fluxo_caixa.visualizar']), async (req, res, next) => {
+    try { res.json({ ok: true, ...(await gerarDreGerencial(req.query || {})) }); } catch (e) { next(e); }
+  });
+  router.get('/api/fiscal/dre-gerencial/exportar-csv', exigirAlgumaPermissaoEspecial(['fiscal.sped.visualizar', 'fiscal.nf.lancar', 'financeiro.fluxo_caixa.visualizar']), async (req, res, next) => {
+    try {
+      const dre = await gerarDreGerencial(req.query || {});
+      const csv = exportarDreGerencialCsv(dre, req.query?.regime);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="dre-gerencial-${dre.periodo?.competencia || 'periodo'}.csv"`);
+      res.send(csv);
+    } catch (e) { next(e); }
+  });
+
+  router.get('/api/fiscal/dre-gerencial/exportar-powerbi-csv', exigirAlgumaPermissaoEspecial(['fiscal.sped.visualizar', 'fiscal.nf.lancar', 'financeiro.fluxo_caixa.visualizar']), async (req, res, next) => {
+    try {
+      const csv = await exportarDrePowerBiCsv(req.query || {});
+      const comp = String(req.query?.competencia || 'periodo').replace(/[^0-9-]/g, '') || 'periodo';
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="dre-powerbi-${comp}.csv"`);
+      res.send(csv);
     } catch (e) { next(e); }
   });
 

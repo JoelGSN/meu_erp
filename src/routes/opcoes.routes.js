@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { Router } from 'express';
 import {
   listarUsuarios, criarUsuario, atualizarUsuario, alterarStatusUsuario, removerUsuario,
@@ -100,6 +101,21 @@ export function criarRouterOpcoes() {
         ip: ipDoReq(req),
       });
       res.status(201).json({ ok: true, backup });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/api/opcoes/banco/backup/download', exigirFlag('flag_opcoes'), async (req, res, next) => {
+    try {
+      if (!await exigirConfirmacaoSenha(req, res, 'Confirme sua senha para baixar o backup do banco.')) return;
+      const backup = await gerarBackupBanco();
+      await registrarAuditoria({
+        usuarioId: req.usuarioAutenticado?.id,
+        username: req.usuarioAutenticado?.username,
+        acao: 'BANCO_BACKUP_BAIXADO',
+        detalhe: `Backup baixado (${backup.tamanhoBytes} bytes)`,
+        ip: ipDoReq(req),
+      });
+      res.download(backup.arquivo, path.basename(backup.arquivo));
     } catch (e) { next(e); }
   });
 

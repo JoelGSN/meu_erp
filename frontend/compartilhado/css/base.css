@@ -5,32 +5,32 @@
 @import url('/compartilhado/css/sidebar.css');
 
 :root {
-  /* Cores base da interface */
-  --cor-fundo-pagina: #bbc6e9;
-  --cor-fundo-gradiente-inicio: #081022;
-  --cor-fundo-painel: #121a33;
-  --cor-fundo-painel-translucido: rgba(18, 26, 51, 0.92);
+  /* Cores base da interface (tema escuro suave / slate para conforto visual) */
+  --cor-fundo-pagina: #0f172a;
+  --cor-fundo-gradiente-inicio: #0b1120;
+  --cor-fundo-painel: #162033;
+  --cor-fundo-painel-translucido: rgba(22, 32, 51, 0.96);
   --cor-fundo-janela-primaria: var(--cor-fundo-painel-translucido);
-  --cor-fundo-janela-secundaria: #192849;
-  --cor-fundo-janela-terciaria: #20345b;
-  --cor-fundo-controle: #0d1530;  /*fundo dos inputs*/
-  --cor-fundo-botao-secundario: #223058;
-  --cor-fundo-pill: #18264d;
+  --cor-fundo-janela-secundaria: #1e293b;
+  --cor-fundo-janela-terciaria: #243247;
+  --cor-fundo-controle: #0f172a;  /*fundo dos inputs*/
+  --cor-fundo-botao-secundario: #25334a;
+  --cor-fundo-pill: #1e293b;
 
   /* Cores de texto */
-  --cor-texto-principal: #e8eefc;
-  --cor-texto-secundario: #8ea0c2;
+  --cor-texto-principal: #e2e8f0;
+  --cor-texto-secundario: #94a3b8;
   --cor-texto-botao-primario: #071225;
-  --cor-texto-pill: #bcd0ff;
+  --cor-texto-pill: #cbd5e1;
 
   /* Cores de destaque e estado */
-  --cor-destaque: #5aa9ff;
-  --cor-sucesso: #39d98a;
-  --cor-erro: #ff6b6b;
-  --cor-aviso: #ffcc66;
+  --cor-destaque: #38bdf8;
+  --cor-sucesso: #34d399;
+  --cor-erro: #f87171;
+  --cor-aviso: #fbbf24;
 
   /* Bordas, sobreposições e neutros */
-  --cor-borda: #7a88a1;
+  --cor-borda: rgba(148, 163, 184, 0.25);
   --cor-sobreposicao-modal: rgba(0, 0, 0, 0.55);
   --cor-sombra-forte: rgba(0, 0, 0, 0.35);
   --cor-sombra-media: rgba(0, 0, 0, 0.25);
@@ -46,6 +46,35 @@
   --bad: var(--cor-erro);
   --warn: var(--cor-aviso);
   --border: var(--cor-borda);
+}
+
+html[data-tema="claro"] {
+  --cor-fundo-pagina: #f1f5f9;
+  --cor-fundo-gradiente-inicio: #f8fafc;
+  --cor-fundo-painel: #ffffff;
+  --cor-fundo-painel-translucido: #ffffff;
+  --cor-fundo-janela-primaria: #ffffff;
+  --cor-fundo-janela-secundaria: #f8fafc;
+  --cor-fundo-janela-terciaria: #f1f5f9;
+  --cor-fundo-controle: #ffffff;
+  --cor-fundo-botao-secundario: #e2e8f0;
+  --cor-fundo-pill: #e2e8f0;
+  --cor-texto-principal: #0f172a;
+  --cor-texto-secundario: #475569;
+  --cor-texto-botao-primario: #ffffff;
+  --cor-texto-pill: #1e293b;
+  --cor-destaque: #2563eb;
+  --cor-sucesso: #059669;
+  --cor-erro: #dc2626;
+  --cor-aviso: #d97706;
+  --cor-borda: rgba(15, 23, 42, 0.16);
+  --cor-sobreposicao-modal: rgba(15, 23, 42, 0.45);
+  --cor-sombra-forte: rgba(15, 23, 42, 0.16);
+  --cor-sombra-media: rgba(15, 23, 42, 0.08);
+  color-scheme: light;
+}
+html[data-tema="claro"] dialog {
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -64,14 +93,23 @@ body {
   background-repeat: no-repeat;
   background-color: var(--cor-fundo-pagina);
   color: var(--cor-texto-principal);
+  line-height: 1.45;
 }
+
+table { font-variant-numeric: tabular-nums; }
+tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.04); }
+tbody tr:hover { background: rgba(56, 189, 248, 0.07); }
+html[data-tema="claro"] tbody tr:nth-child(even) { background: rgba(15, 23, 42, 0.025); }
+html[data-tema="claro"] tbody tr:hover { background: rgba(37, 99, 235, 0.06); }
 
 .wrap { max-width: 1560px; margin: 0 auto; padding: 20px 28px; }
 h1 { margin: 0 0 4px; font-size: 28px; }
 p.sub { margin: 0 0 20px; color: var(--cor-texto-secundario); }
 
 .topbar { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom: 12px; }
-.topbar-acoes { display:flex; gap:8px; align-items:center; flex-wrap:nowrap; }
+.topbar-acoes { display:flex; gap:8px; align-items:center; justify-content:flex-end; flex-wrap:nowrap; margin-left:auto; }
+.topbar-acoes-sistema { margin-left:auto; display:inline-flex; gap:8px; align-items:center; flex-shrink:0; }
+.topbar-acoes-sistema.com-separador { padding-left:12px; border-left:1px solid rgba(148,163,184,0.3); }
 .usuario-logado { display:block; width:max-content; max-width:min(100%, 280px); margin-top:4px; color:var(--cor-texto-secundario); font-size:12px; line-height:1.4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .btn-topo {
   width:150px;

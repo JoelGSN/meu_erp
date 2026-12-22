@@ -326,7 +326,7 @@ test('Fase 3.3.2: migração 010 sobre banco 001..009 preserva pedidos e itens e
     });
     const out = JSON.parse(resMig.stdout);
     assert.equal(out.ok, true);
-    assert.equal(out.aplicadas, '10 (fase3_3_integracao_vendas_estoque_financeiro), 11 (tabela_margem_lucro), 12 (margem_lucro_vigencia), 13 (bancos_provedor_caixa), 14 (pdv_caixa_sessoes), 15 (pdv_venda_numero)');
+    assert.equal(out.aplicadas, '10 (fase3_3_integracao_vendas_estoque_financeiro), 11 (tabela_margem_lucro), 12 (margem_lucro_vigencia), 13 (bancos_provedor_caixa), 14 (pdv_caixa_sessoes), 15 (pdv_venda_numero), 16 (fiscal_fechamentos), 17 (nota_fiscal_titulos)');
 
     const ro = new sqlite3.Database(dbTestPath, sqlite3.OPEN_READONLY);
     const allRo = (sql, p = []) => new Promise((res, rej) => ro.all(sql, p, (e, r) => (e ? rej(e) : res(r))));

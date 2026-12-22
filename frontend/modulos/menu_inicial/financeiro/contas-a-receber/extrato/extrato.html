@@ -7,7 +7,7 @@
   <title>Extrato bancário</title>
   <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/extrato/extrato.css" />
 </head>
-<body>
+<body data-any-flag="flag_extrato">
   <div class="wrap">
     <div class="topbar">
       <div class="topbar-identidade">
@@ -61,6 +61,7 @@
 
         <button id="botaoSincronizarBanco" class="sec" type="button">Sincronizar banco selecionado</button>
         <button id="botaoConsultarExtrato" type="button">Consultar saldo e extrato</button>
+        <button id="botaoExportarExtratoCsv" class="sec" type="button">Exportar CSV</button>
         <button id="botaoLimparFiltros" class="sec" type="button">Limpar filtros</button>
         <div id="statusConsulta" class="status"></div>
       </div>

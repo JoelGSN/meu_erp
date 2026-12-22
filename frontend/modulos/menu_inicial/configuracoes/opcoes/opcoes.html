@@ -7,7 +7,7 @@
   <title>Cadastro de usu&aacute;rios e prefer&ecirc;ncias</title>
   <link rel="stylesheet" href="/modulos/menu_inicial/configuracoes/opcoes/opcoes.css" />
 </head>
-<body>
+<body data-any-flag="flag_opcoes">
   <div class="wrap">
     <div class="topbar">
       <div class="topbar-identidade">
@@ -197,6 +197,15 @@
     </div>
 
     <div class="panel" style="margin-top:16px">
+      <h3 style="margin:0 0 4px">Backup do Banco de Dados</h3>
+      <p class="sub" style="margin:0 0 10px">Gere e baixe uma cópia completa do banco SQLite com confirmação de senha.</p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button id="btnBaixarBackupBanco" type="button">Gerar e Baixar Backup (.sqlite)</button>
+        <span id="statusBackupBanco" class="status"></span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
       <h3 style="margin:0 0 4px">Governança RBAC — Perfis por Setor, Alçadas e Histórico</h3>
       <p class="sub" style="margin:0 0 12px">Atribua perfis reutilizáveis aos usuários, defina exceções ou limites de alçada e acompanhe o histórico permanente de alterações.</p>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">

@@ -7,7 +7,7 @@
   <title>Conciliação</title>
   <link rel="stylesheet" href="/modulos/menu_inicial/financeiro/contas-a-receber/conciliacao/conciliacao.css" />
 </head>
-<body>
+<body data-any-flag="flag_conciliacao">
   <div class="wrap">
     <div class="topbar">
       <div>
@@ -74,6 +74,7 @@
               <label for="grupoNumero" style="margin:0">Grupo</label>
               <input id="grupoNumero" type="number" min="1" step="1" value="1" readonly title="Número automático do próximo grupo de conciliação" />
               <button id="btnConciliar" type="button">Conciliar selecionados</button>
+              <button id="btnSugerirParConciliacao" class="sec" type="button">Sugerir Par</button>
               <button id="btnSalvarGruposCaixa" class="sec" type="button">Salvar grupos</button>
               <button id="btnAtualizarConciliacao" class="sec" type="button">Atualizar</button>
               <input id="grupoDesfazer" type="number" min="1" step="1" placeholder="Grupo para desfazer" />

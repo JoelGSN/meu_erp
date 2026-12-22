@@ -35,6 +35,8 @@ import { migracao012MargemLucroVigencia } from './db/migrations/012_margem_lucro
 import { migracao013BancosProvedorCaixa } from './db/migrations/013_bancos_provedor_caixa.js';
 import { migracao014PdvCaixaSessoes } from './db/migrations/014_pdv_caixa_sessoes.js';
 import { migracao015PdvVendaNumero } from './db/migrations/015_pdv_venda_numero.js';
+import { migracao016FiscalFechamentos } from './db/migrations/016_fiscal_fechamentos.js';
+import { migracao017NotaFiscalTitulos } from './db/migrations/017_nota_fiscal_titulos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PROJETO = path.resolve(__dirname, '..', '..');
@@ -55,6 +57,8 @@ export const MIGRACOES_ERP = [
   migracao013BancosProvedorCaixa,
   migracao014PdvCaixaSessoes,
   migracao015PdvVendaNumero,
+  migracao016FiscalFechamentos,
+  migracao017NotaFiscalTitulos,
 ];
 
 function normalizarCase(p) {

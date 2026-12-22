@@ -44,25 +44,38 @@
   function renderTabela() {
     const tbody = $('tbodyMotivos');
     if (!state.lista.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="muted">Nenhum motivo encontrado.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 5;
+      td.className = 'muted';
+      td.textContent = 'Nenhum motivo encontrado.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
       return;
     }
     const labels = { ENTRADA: 'Entrada', SAIDA: 'Saída', AJUSTE: 'Ajuste' };
     tbody.replaceChildren(...state.lista.map((m) => {
       const tr = document.createElement('tr');
       const inativo = m.status === 'INATIVO';
-      tr.innerHTML = `
-        <td></td><td></td><td></td><td></td>
-        <td><div class="acoes-linha">
-          <button type="button" class="sec" data-acao="editar">Editar</button>
-          <button type="button" class="sec" data-acao="status">${inativo ? 'Ativar' : 'Inativar'}</button>
-        </div></td>
-      `;
-      tr.children[0].textContent = m.codigo;
-      tr.children[1].textContent = m.descricao;
-      tr.children[2].textContent = labels[m.tipo] || m.tipo;
-      tr.children[3].textContent = inativo ? 'Inativo' : 'Ativo';
-      tr.querySelectorAll('button').forEach((b) => { b.dataset.id = m.id; });
+      [m.codigo, m.descricao, labels[m.tipo] || m.tipo, inativo ? 'Inativo' : 'Ativo'].forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      const tdAc = document.createElement('td');
+      const box = document.createElement('div');
+      box.className = 'acoes-linha';
+      [['editar', 'Editar'], ['status', inativo ? 'Ativar' : 'Inativar']].forEach(([acao, txt]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sec';
+        btn.dataset.acao = acao;
+        btn.dataset.id = m.id;
+        btn.textContent = txt;
+        box.appendChild(btn);
+      });
+      tdAc.appendChild(box);
+      tr.appendChild(tdAc);
       return tr;
     }));
   }

@@ -48,26 +48,37 @@
   function renderTabela() {
     const tbody = $('tbodyDepositos');
     if (!state.lista.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="muted">Nenhum depósito encontrado.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'muted';
+      td.textContent = 'Nenhum depósito encontrado.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
       return;
     }
     tbody.replaceChildren(...state.lista.map((dep) => {
       const tr = document.createElement('tr');
       const inativo = dep.status === 'INATIVO';
-      tr.innerHTML = `
-        <td></td><td></td><td></td><td></td><td></td>
-        <td><div class="acoes-linha">
-          <button type="button" class="sec" data-acao="editar">Editar</button>
-          <button type="button" class="sec" data-acao="status">${inativo ? 'Ativar' : 'Inativar'}</button>
-          <button type="button" class="sec" data-acao="excluir">Excluir</button>
-        </div></td>
-      `;
-      tr.children[0].textContent = dep.codigo;
-      tr.children[1].textContent = dep.nome;
-      tr.children[2].textContent = dep.descricao || '—';
-      tr.children[3].textContent = dep.responsavel || '—';
-      tr.children[4].textContent = inativo ? 'Inativo' : 'Ativo';
-      tr.querySelectorAll('button').forEach((b) => { b.dataset.id = dep.id; });
+      [dep.codigo, dep.nome, dep.descricao || '—', dep.responsavel || '—', inativo ? 'Inativo' : 'Ativo'].forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      const tdAc = document.createElement('td');
+      const box = document.createElement('div');
+      box.className = 'acoes-linha';
+      [['editar', 'Editar'], ['status', inativo ? 'Ativar' : 'Inativar'], ['excluir', 'Excluir']].forEach(([acao, txt]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sec';
+        btn.dataset.acao = acao;
+        btn.dataset.id = dep.id;
+        btn.textContent = txt;
+        box.appendChild(btn);
+      });
+      tdAc.appendChild(box);
+      tr.appendChild(tdAc);
       return tr;
     }));
   }

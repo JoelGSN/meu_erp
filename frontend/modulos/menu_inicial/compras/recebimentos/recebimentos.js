@@ -99,7 +99,11 @@
       $('tituloOrdemRec').textContent = `Recebimento — Ordem ${o.numero}`;
       $('subOrdemRec').textContent = `${o.fornecedor} · ${o.centro_custo} · Status: ${o.status}`;
       $('documentoRec').value = '';
-      $('dataEmissaoNFRec').value = '';
+      $('dataEmissaoNFRec').value = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      const depSel = $('depositoRec');
+      if (depSel && !depSel.value && depSel.options.length > 1) {
+        depSel.value = depSel.options[1].value;
+      }
 
       const podeReceber = ['CONFIRMADA', 'PARCIALMENTE_RECEBIDA'].includes(o.status);
       $('blocoFormRecebimento').hidden = !podeReceber;
@@ -167,6 +171,11 @@
       .map((inp) => ({ ordemItemId: inp.dataset.itemId, quantidade: inp.value }));
     if (!itens.length) {
       alert('Informe a quantidade recebida em pelo menos um item.');
+      return;
+    }
+    const docTxt = [$('tipoDocumentoRec')?.value, $('documentoRec')?.value?.trim()].filter(Boolean).join(' ') || 'Sem documento';
+    const depTxt = $('depositoRec')?.selectedOptions?.[0]?.textContent || 'Depósito padrão';
+    if (!window.confirm(`Confirmar o recebimento físico da Ordem ${state.ordemAtual.numero}?\nDocumento: ${docTxt}\nDepósito: ${depTxt}\nItens: ${itens.length}`)) {
       return;
     }
     const btn = $('btnConfirmarRec');

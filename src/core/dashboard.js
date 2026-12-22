@@ -2,6 +2,10 @@ import { all, get } from './db.js';
 import { usuarioTemPermissaoEspecial } from '../auth/auth.js';
 import { obterIndicadoresEstoque, listarPosicaoEstoque } from '../estoque/estoque.js';
 import { listarContasPagar, listarRecebimentosPendentesNF } from '../financeiro/contasPagar.js';
+import { listarContasBancariasComSaldo } from '../financeiro/bancosMovimentacoes.js';
+import { obterFluxoCaixa } from '../financeiro/fluxoCaixa.js';
+import { listarDivergenciasPix } from '../financeiro/contasReceber.js';
+import { obterCaixaPdvAtual, listarVendasPdv } from '../vendas/vendas.js';
 
 function hojeBrasiliaIso() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -25,12 +29,18 @@ export async function obterDashboardPorUsuario(usuario) {
       compras: usuarioTemPermissaoEspecial(usuario, 'dashboard.compras.visualizar'),
       financeiro: usuarioTemPermissaoEspecial(usuario, 'dashboard.financeiro.visualizar'),
       vendas: usuarioTemPermissaoEspecial(usuario, 'dashboard.vendas.visualizar'),
+      pdv: usuarioTemPermissaoEspecial(usuario, 'vendas.pdv.operar') || usuarioTemPermissaoEspecial(usuario, 'dashboard.vendas.visualizar'),
     },
     estoque: null,
     compras: null,
     financeiro: null,
     contasReceber: null,
     vendas: null,
+    lucroBruto: null,
+    lucroPorCategoria: null,
+    pdv: null,
+    tesouraria: null,
+    pix: null,
   };
 
   if (resultado.permissoes.estoque) {
@@ -339,6 +349,198 @@ export async function obterDashboardPorUsuario(usuario) {
         valorTotal: Number(p.valor_total_centavos || 0) / 100,
         criadoEm: p.criado_em,
       })),
+    };
+  }
+
+  if (resultado.permissoes.pdv) {
+    const hojeBr = hojeBrasiliaIso();
+    const mesBr = hojeBr.slice(0, 7);
+    const condPdv = "(p.codigo_pdv_numero IS NOT NULL OR COALESCE(p.observacoes, '') LIKE 'Venda PDV%' OR EXISTS (SELECT 1 FROM pdv_caixa_vendas pv WHERE pv.pedido_id = p.id))";
+    const [caixaInfo, ultimasPdv, hojeRow, mesRow] = await Promise.all([
+      obterCaixaPdvAtual().catch(() => ({ caixaAtual: null })),
+      listarVendasPdv({ limite: 5 }).catch(() => []),
+      get(
+        `SELECT COUNT(*) AS qtd, COALESCE(SUM(p.valor_total_centavos), 0) AS totalCentavos
+         FROM pedidos_venda p
+         WHERE p.status = 'FATURADO' AND ${condPdv}
+           AND date(COALESCE(p.faturado_em, p.criado_em), '-3 hours') = date(?)`,
+        [hojeBr]
+      ),
+      get(
+        `SELECT COUNT(*) AS qtd, COALESCE(SUM(p.valor_total_centavos), 0) AS totalCentavos
+         FROM pedidos_venda p
+         WHERE p.status = 'FATURADO' AND ${condPdv}
+           AND substr(datetime(COALESCE(p.faturado_em, p.criado_em), '-3 hours'), 1, 7) = ?`,
+        [mesBr]
+      ),
+    ]);
+    resultado.pdv = {
+      caixaAberto: Boolean(caixaInfo?.caixaAtual),
+      valorAbertura: Number(caixaInfo?.caixaAtual?.valorAberturaCentavos || 0) / 100,
+      vendasHojeQtd: Number(hojeRow?.qtd || 0),
+      vendasHojeValor: Number(hojeRow?.totalCentavos || 0) / 100,
+      vendasMesQtd: Number(mesRow?.qtd || 0),
+      vendasMesValor: Number(mesRow?.totalCentavos || 0) / 100,
+      ultimasVendas: (ultimasPdv || []).map((v) => ({
+        numero: v.codigoPdvFormatado || v.codigoFormatado,
+        cliente: v.clienteNome || 'Sem cliente',
+        data: v.faturadoEm || v.criadoEm,
+        valor: Number(v.valorTotalCentavos || 0) / 100,
+      })),
+    };
+  }
+
+  if (resultado.permissoes.financeiro) {
+    const hojeBr = hojeBrasiliaIso();
+    const inicioMes = `${hojeBr.slice(0, 7)}-01`;
+    const [bancos, fluxoMes, pixStats, divPendentes] = await Promise.all([
+      listarContasBancariasComSaldo().catch(() => []),
+      obterFluxoCaixa({ dataInicial: inicioMes, dataFinal: hojeBr }).catch(() => ({ resumo: {} })),
+      get(
+        `SELECT
+           SUM(CASE WHEN status = 'LOCAL_CRIADA' THEN 1 ELSE 0 END) AS pendentes,
+           SUM(CASE WHEN status IN ('PAGO', 'RECEBIDO', 'CONCILIADO', 'CONCLUIDO') THEN 1 ELSE 0 END) AS concluidos,
+           COALESCE(SUM(CASE WHEN status = 'LOCAL_CRIADA' THEN valor_centavos ELSE 0 END), 0) AS valorPendenteCentavos
+         FROM cobrancas_pix`
+      ).catch(() => ({})),
+      listarDivergenciasPix({ status: 'PENDENTE' }).catch(() => []),
+    ]);
+
+    const contasAtivas = (bancos || []).filter((b) => b.ativa);
+    const saldoTotalContas = contasAtivas.reduce((s, b) => s + Number(b.saldoAtualCentavos || 0), 0) / 100;
+
+    resultado.tesouraria = {
+      saldoTotalContas,
+      entradasMes: Number(fluxoMes?.resumo?.entradasRealizadas || 0),
+      saidasMes: Number(fluxoMes?.resumo?.saidasRealizadas || 0),
+      saldoProjetadoMes: Number(fluxoMes?.resumo?.saldoProjetado || 0),
+      contas: contasAtivas.slice(0, 8).map((b) => ({
+        nome: b.nome || b.nomeBanco,
+        provedor: b.provedor === 'caixa' ? 'Caixa (Dinheiro)' : (b.provedor || 'Banco'),
+        saldoAtual: Number(b.saldoAtualCentavos || 0) / 100,
+      })),
+    };
+
+    const listaDiv = Array.isArray(divPendentes?.divergencias) ? divPendentes.divergencias : [];
+    resultado.pix = {
+      pendentesQtd: Number(pixStats?.pendentes || 0),
+      pendentesValor: Number(pixStats?.valorPendenteCentavos || 0) / 100,
+      concluidosQtd: Number(pixStats?.concluidos || 0),
+      divergenciasAbertas: listaDiv.length,
+      divergenciasLista: listaDiv.slice(0, 5).map((d) => ({
+        cobrarDe: d.cobrar_de || d.cobranca_cobrar_de || '—',
+        motivo: d.motivo || d.tipo || 'Divergência',
+        valor: Number(d.valor_centavos || d.cobranca_valor_centavos || 0) / 100,
+        data: d.criado_em,
+      })),
+    };
+  }
+
+  if (resultado.permissoes.vendas || resultado.permissoes.financeiro) {
+    const mesBr = hojeBrasiliaIso().slice(0, 7);
+    const rowsLucro = await all(
+      `SELECT
+         COALESCE(cat.nome, 'Sem categoria') AS categoria,
+         COUNT(DISTINCT pv.id) AS qtdPedidos,
+         COALESCE(SUM(i.total_centavos), 0) AS receitaCentavos,
+         COALESCE(SUM(CAST(ROUND((i.quantidade_micros / 1000000.0) * COALESCE(
+           (SELECT oi.valor_unitario_centavos FROM recebimentos_compra_itens ri
+            JOIN recebimentos_compra rc ON rc.id = ri.recebimento_id
+            JOIN ordens_compra_itens oi ON oi.id = ri.ordem_item_id
+            WHERE ri.produto_id = p.id AND rc.estornado_em IS NULL
+            ORDER BY rc.recebido_em DESC LIMIT 1),
+           (SELECT oi.valor_unitario_centavos FROM ordens_compra_itens oi
+            JOIN ordens_compra o ON o.id = oi.ordem_id
+            WHERE oi.produto_id = p.id AND o.status <> 'CANCELADA'
+            ORDER BY o.criado_em DESC LIMIT 1),
+           0
+         )) AS INTEGER)), 0) AS custoCentavos
+       FROM pedidos_venda_itens i
+       JOIN pedidos_venda pv ON pv.id = i.pedido_id
+       JOIN produtos p ON p.id = i.produto_id
+       LEFT JOIN categorias_produtos cat ON cat.id = p.categoria_id
+       WHERE pv.status = 'FATURADO'
+         AND substr(datetime(COALESCE(pv.faturado_em, pv.criado_em), '-3 hours'), 1, 7) = ?
+       GROUP BY COALESCE(cat.id, 'SEM_CATEGORIA'), COALESCE(cat.nome, 'Sem categoria')
+       ORDER BY (receitaCentavos - custoCentavos) DESC`,
+      [mesBr]
+    );
+    const receitaTotalCentavos = rowsLucro.reduce((s, r) => s + Number(r.receitaCentavos || 0), 0);
+    const custoTotalCentavos = rowsLucro.reduce((s, r) => s + Number(r.custoCentavos || 0), 0);
+    const lucroTotalCentavos = receitaTotalCentavos - custoTotalCentavos;
+    resultado.lucroPorCategoria = {
+      mes: mesBr,
+      receitaTotal: receitaTotalCentavos / 100,
+      custoTotal: custoTotalCentavos / 100,
+      lucroTotal: lucroTotalCentavos / 100,
+      margemGeralPercentual: receitaTotalCentavos > 0
+        ? Number(((lucroTotalCentavos / receitaTotalCentavos) * 100).toFixed(2))
+        : 0,
+      categorias: rowsLucro.map((r) => {
+        const recC = Number(r.receitaCentavos || 0);
+        const cusC = Number(r.custoCentavos || 0);
+        const lucC = recC - cusC;
+        return {
+          categoria: r.categoria,
+          qtdPedidos: Number(r.qtdPedidos || 0),
+          receita: recC / 100,
+          custo: cusC / 100,
+          lucro: lucC / 100,
+          margemPercentual: recC > 0 ? Number(((lucC / recC) * 100).toFixed(2)) : 0,
+        };
+      }),
+    };
+    const rowsProdutos = await all(
+      `SELECT
+         printf('PROD%06d', p.codigo) AS codigo,
+         p.nome AS produto,
+         SUM(i.quantidade_micros) / 1000000.0 AS qtdVendida,
+         COALESCE(SUM(i.total_centavos), 0) AS receitaCentavos,
+         COALESCE(SUM(CAST(ROUND((i.quantidade_micros / 1000000.0) * COALESCE(
+           (SELECT oi.valor_unitario_centavos FROM recebimentos_compra_itens ri
+            JOIN recebimentos_compra rc ON rc.id = ri.recebimento_id
+            JOIN ordens_compra_itens oi ON oi.id = ri.ordem_item_id
+            WHERE ri.produto_id = p.id AND rc.estornado_em IS NULL
+            ORDER BY rc.recebido_em DESC LIMIT 1),
+           (SELECT oi.valor_unitario_centavos FROM ordens_compra_itens oi
+            JOIN ordens_compra o ON o.id = oi.ordem_id
+            WHERE oi.produto_id = p.id AND o.status <> 'CANCELADA'
+            ORDER BY o.criado_em DESC LIMIT 1),
+           0
+         )) AS INTEGER)), 0) AS custoCentavos
+       FROM pedidos_venda_itens i
+       JOIN pedidos_venda pv ON pv.id = i.pedido_id
+       JOIN produtos p ON p.id = i.produto_id
+       WHERE pv.status = 'FATURADO'
+         AND substr(datetime(COALESCE(pv.faturado_em, pv.criado_em), '-3 hours'), 1, 7) = ?
+       GROUP BY p.id
+       ORDER BY (receitaCentavos - custoCentavos) DESC
+       LIMIT 8`,
+      [mesBr]
+    );
+
+    resultado.lucroBruto = {
+      mes: mesBr,
+      receitaBruta: receitaTotalCentavos / 100,
+      cmvTotal: custoTotalCentavos / 100,
+      lucroBruto: lucroTotalCentavos / 100,
+      margemBrutaPercentual: receitaTotalCentavos > 0
+        ? Number(((lucroTotalCentavos / receitaTotalCentavos) * 100).toFixed(2))
+        : 0,
+      topProdutos: rowsProdutos.map((r) => {
+        const recC = Number(r.receitaCentavos || 0);
+        const cusC = Number(r.custoCentavos || 0);
+        const lucC = recC - cusC;
+        return {
+          codigo: r.codigo,
+          produto: r.produto,
+          qtdVendida: Number(r.qtdVendida || 0),
+          receita: recC / 100,
+          cmv: cusC / 100,
+          lucroBruto: lucC / 100,
+          margemPercentual: recC > 0 ? Number(((lucC / recC) * 100).toFixed(2)) : 0,
+        };
+      }),
     };
   }
 

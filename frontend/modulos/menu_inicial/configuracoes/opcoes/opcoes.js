@@ -470,3 +470,44 @@ async function salvarGovernanca() {
     setStatus('statusGovernanca', e.message, true);
   }
 }
+
+async function baixarBackupBanco() {
+  const senhaMov = typeof window.pedirSenhaModal === 'function'
+    ? await window.pedirSenhaModal({ titulo: 'Confirmar backup', descricao: 'Digite sua senha para gerar e baixar o backup do banco de dados.', textoConfirmar: 'Gerar e Baixar' })
+    : window.prompt('Digite sua senha para confirmar:');
+  if (!senhaMov) return setStatus('statusBackupBanco', 'Ação cancelada.');
+  setStatus('statusBackupBanco', 'Gerando backup...');
+  try {
+    const token = sessionStorage.getItem(CHAVE_SESSAO) || '';
+    const resp = await fetch('/api/opcoes/banco/backup/download', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-session-token': token,
+      },
+      body: JSON.stringify({ senhaConfirmacao: senhaMov }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error || err.message || `Erro HTTP ${resp.status}`);
+    }
+    const blob = await resp.blob();
+    const disp = resp.headers.get('Content-Disposition') || '';
+    const m = disp.match(/filename="?([^"]+)"?/i);
+    const nome = m ? m[1] : `backup-${new Date().toISOString().slice(0, 10)}.sqlite`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setStatus('statusBackupBanco', `Backup "${nome}" baixado com sucesso.`);
+    await carregarAuditoria();
+  } catch (e) {
+    setStatus('statusBackupBanco', e.message || 'Erro ao baixar backup.', true);
+  }
+}
+
+el('btnBaixarBackupBanco')?.addEventListener('click', baixarBackupBanco);

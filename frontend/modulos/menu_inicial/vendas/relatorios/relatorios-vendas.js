@@ -70,7 +70,12 @@
       const params = montarParams();
       const data = await api(`/api/vendas/relatorios?${params.toString()}`);
       const r = data.resumo || {};
+      const comp = data.comparativoOrigem || {};
       el('resQtdPedidos').textContent = String(r.quantidadePedidos || 0);
+      if (el('resQtdOrigemPedido')) el('resQtdOrigemPedido').textContent = String(comp.pedidos?.quantidade || 0);
+      if (el('resValorOrigemPedido')) el('resValorOrigemPedido').textContent = moeda(comp.pedidos?.valorTotalCentavos || 0);
+      if (el('resQtdOrigemPdv')) el('resQtdOrigemPdv').textContent = String(comp.pdv?.quantidade || 0);
+      if (el('resValorOrigemPdv')) el('resValorOrigemPdv').textContent = moeda(comp.pdv?.valorTotalCentavos || 0);
       el('resQtdFaturados').textContent = String(r.quantidadeFaturados || 0);
       el('resValorFaturados').textContent = moeda(r.valorFaturadosCentavos || 0);
       el('resQtdNaoFaturados').textContent = String(r.quantidadeNaoFaturados || 0);
@@ -110,6 +115,37 @@
           tb.appendChild(tr);
         }
       }
+      const tbAbc = el('tbodyCurvaAbcVendas');
+      if (tbAbc) {
+        tbAbc.replaceChildren();
+        const abc = data.curvaAbcProdutos || [];
+        if (!abc.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 7;
+          td.textContent = 'Nenhum produto vendido para os filtros informados.';
+          tr.appendChild(td);
+          tbAbc.appendChild(tr);
+        } else {
+          abc.forEach((p, idx) => {
+            const tr = document.createElement('tr');
+            [
+              `${idx + 1}º`,
+              p.codigo || '—',
+              p.nome || '—',
+              p.unidadeMedida || '—',
+              Number(p.quantidadeTotal || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
+              moeda(p.valorTotalCentavos),
+              `${Number(p.percentualParticipacao || 0).toFixed(1)}%`,
+            ].forEach((txt) => {
+              const td = document.createElement('td');
+              td.textContent = txt;
+              tr.appendChild(td);
+            });
+            tbAbc.appendChild(tr);
+          });
+        }
+      }
       statusMsg('');
     } catch (err) {
       statusMsg(err.message, true);
@@ -143,6 +179,7 @@
 
   el('btnConsultarRelVendas').addEventListener('click', consultar);
   el('btnExportarCsvVendas').addEventListener('click', exportarCsv);
+  el('btnImprimirRelVendas')?.addEventListener('click', () => window.print());
 
   carregarClientes().then(consultar);
 })();

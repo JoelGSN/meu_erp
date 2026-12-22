@@ -453,8 +453,32 @@ body.sidebar-mobile-aberta .sidebar-backdrop {
   }
 }
 
+.topbar-acoes-sistema {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.topbar-acoes-sistema.com-separador {
+  padding-left: 12px;
+  border-left: 1px solid rgba(148, 163, 184, 0.3);
+}
+
 #botaoSair,
-button.sec#botaoSair,
+button.sec.topbar-acoes-sistema {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.topbar-acoes-sistema.com-separador {
+  padding-left: 12px;
+  border-left: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+#botaoSair,
 #btnLogoutOperadorPdv,
 button.sec#btnLogoutOperadorPdv {
   background: #dc2626 !important;
@@ -478,4 +502,72 @@ button.sec#botaoHardRefresh {
 button.sec#botaoHardRefresh:hover {
   background: #fde047 !important;
   color: #111827 !important;
+}
+
+/* Tema claro global (inclui páginas que importam apenas sidebar.css) */
+html[data-tema="claro"],
+html[data-tema="claro"] body {
+  --bg: #f1f5f9 !important;
+  --panel: #ffffff !important;
+  --card: #f8fafc !important;
+  --border: rgba(15, 23, 42, 0.16) !important;
+  --text: #0f172a !important;
+  --muted: #475569 !important;
+  --accent: #2563eb !important;
+  --ok: #059669 !important;
+  --bad: #dc2626 !important;
+  --warn: #d97706 !important;
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  color-scheme: light;
+}
+html[data-tema="claro"] .panel,
+html[data-tema="claro"] .card {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+  color: #0f172a !important;
+}
+html[data-tema="claro"] input,
+html[data-tema="claro"] select,
+html[data-tema="claro"] textarea {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.22) !important;
+}
+html[data-tema="claro"] button.sec,
+html[data-tema="claro"] .link-botao.sec {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+html[data-tema="claro"] #appSidebar {
+  background: #ffffff !important;
+  border-right-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+}
+html[data-tema="claro"] .sidebar-link,
+html[data-tema="claro"] .sidebar-grupo-titulo,
+html[data-tema="claro"] .sidebar-usuario-nome,
+html[data-tema="claro"] .sidebar-marca-texto {
+  color: #0f172a !important;
+}
+html[data-tema="claro"] .sidebar-link:hover,
+html[data-tema="claro"] .sidebar-link.ativo {
+  background: rgba(37, 99, 235, 0.1) !important;
+  color: #1d4ed8 !important;
+}
+.btn-tema-sidebar {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.12);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-tema-sidebar:hover {
+  background: rgba(148, 163, 184, 0.22);
 }

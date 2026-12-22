@@ -76,6 +76,15 @@
       options.push(option);
     }
     $('centroCusto').replaceChildren(...options);
+    const salvo = localStorage.getItem('compras_ultimo_centro_custo') || '';
+    if (salvo && response.centros.some((c) => c.id === salvo)) {
+      $('centroCusto').value = salvo;
+    } else if (response.centros.length === 1) {
+      $('centroCusto').value = response.centros[0].id;
+    }
+    $('centroCusto').addEventListener('change', () => {
+      if ($('centroCusto').value) localStorage.setItem('compras_ultimo_centro_custo', $('centroCusto').value);
+    });
   }
 
   function createProductResult(product) {
@@ -100,6 +109,10 @@
     const query = $('buscarProduto').value.trim();
     try {
       const response = await api(`/api/compras/produtos?q=${encodeURIComponent(query)}`);
+      if (query && response.produtos.length === 1) {
+        selectProduct(response.produtos[0]);
+        return;
+      }
       const results = $('resultadosProdutos');
       if (response.produtos.length) {
         results.replaceChildren(...response.produtos.map(createProductResult));
@@ -251,7 +264,19 @@
         }),
       });
 
-      setStatus(`Solicitação ${response.solicitacao.numero} finalizada e enviada à fila de Compras.`);
+      if ($('centroCusto').value) localStorage.setItem('compras_ultimo_centro_custo', $('centroCusto').value);
+      const stEl = $('statusSolicitacao');
+      if (stEl) {
+        stEl.replaceChildren();
+        stEl.classList.remove('erro');
+        stEl.append(`Solicitação ${response.solicitacao.numero} finalizada e enviada à fila de Compras. `);
+        const link = document.createElement('a');
+        link.href = `/ordens-compra.html?solicitacaoId=${encodeURIComponent(response.solicitacao.id)}`;
+        link.textContent = 'Elaborar Ordem de Compra agora →';
+        link.style.fontWeight = '700';
+        link.style.textDecoration = 'underline';
+        stEl.appendChild(link);
+      }
       state.itens = [];
       state.operacaoId = novoUuid();
       renderCart();
@@ -322,7 +347,39 @@
         });
         return tr;
       }));
+      const adicionarTodosReposicao = () => {
+        let adicionados = 0;
+        for (const p of lista) {
+          const qtd = Number(p.sugestao_compra) > 0 ? Number(p.sugestao_compra) : 1;
+          const existente = state.itens.find((it) => it.produtoId === p.id);
+          if (existente) {
+            existente.quantidade = String(Number((Number(existente.quantidade) + qtd).toFixed(6)));
+          } else {
+            state.itens.push({
+              produtoId: p.id,
+              codigo: p.codigo,
+              nome: p.nome,
+              unidade_medida: p.unidade_medida,
+              quantidade: String(Number(qtd.toFixed(6))),
+              observacoes: `Reposição (${p.deposito || 'Estoque'})`,
+            });
+          }
+          adicionados += 1;
+        }
+        renderCart();
+        if ($('justificativa') && !$('justificativa').value.trim()) {
+          $('justificativa').value = 'Reposição de produtos abaixo do estoque mínimo / ponto de reposição.';
+        }
+        setStatus(`${adicionados} item(ns) de reposição adicionados ao carrinho.`);
+      };
+
+      const btnTodos = $('btnAdicionarTodosReposicao');
+      if (btnTodos) btnTodos.onclick = adicionarTodosReposicao;
+
       painel.hidden = false;
+      if (new URLSearchParams(window.location.search).get('reposicao') === '1') {
+        adicionarTodosReposicao();
+      }
     } catch (_) {
       painel.hidden = true;
     }

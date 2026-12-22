@@ -13,6 +13,7 @@
   }
 
   let itensCache = [];
+  let todosProdutosCache = [];
   let itemSelecionado = null;
   let exclusaoPendente = null;
 
@@ -202,8 +203,11 @@
     calcularPrevia();
   }
 
-  function preencherSelectProdutos(itens) {
-    for (const [id, padrao] of [['mlProdutoSelect', 'Selecione um produto...'], ['histFiltroProduto', 'Todos os produtos']]) {
+  function preencherSelectProdutos(itens, apenasForm = false) {
+    const alvos = apenasForm
+      ? [['mlProdutoSelect', 'Selecione um produto...']]
+      : [['mlProdutoSelect', 'Selecione um produto...'], ['histFiltroProduto', 'Todos os produtos']];
+    for (const [id, padrao] of alvos) {
       const sel = el(id);
       if (!sel) continue;
       const atual = sel.value;
@@ -218,7 +222,27 @@
         opt.textContent = `${it.codigoProduto} - ${it.nomeProduto} (${it.unidadeMedida})`;
         sel.appendChild(opt);
       }
-      if (atual) sel.value = atual;
+      if (atual && itens.some((x) => x.produtoId === atual)) sel.value = atual;
+    }
+  }
+
+  function filtrarSelectProdutoForm(selecionarSeUnico = false) {
+    const termo = String(el('mlBuscaProdutoForm')?.value || '').trim().toLowerCase();
+    const base = todosProdutosCache.length ? todosProdutosCache : itensCache;
+    const filtrados = !termo
+      ? base
+      : base.filter((it) =>
+          String(it.codigoProduto || '').toLowerCase().includes(termo)
+          || String(it.nomeProduto || '').toLowerCase().includes(termo)
+        );
+    preencherSelectProdutos(filtrados, true);
+    if (selecionarSeUnico && filtrados.length >= 1) {
+      const exato = filtrados.find((it) => String(it.codigoProduto || '').toLowerCase() === termo);
+      const escolhido = exato || (filtrados.length === 1 ? filtrados[0] : filtrados[0]);
+      if (escolhido) {
+        el('mlProdutoSelect').value = escolhido.produtoId;
+        selecionarProduto(escolhido.produtoId).catch((e) => statusMsg('statusFormMargem', e.message, true));
+      }
     }
   }
 
@@ -273,18 +297,58 @@
     tb.replaceChildren(...linhas);
   }
 
+  function aplicarFiltrosTabela() {
+    const busca = String(el('mlFiltroBusca')?.value || '').trim().toLowerCase();
+    const filtroMargem = el('mlFiltroMargem')?.value || 'TODAS';
+    const filtroOrigem = el('mlFiltroOrigem')?.value || 'TODAS';
+
+    const filtrados = itensCache.filter((it) => {
+      if (busca) {
+        const cod = String(it.codigoProduto || '').toLowerCase();
+        const nom = String(it.nomeProduto || '').toLowerCase();
+        if (!cod.includes(busca) && !nom.includes(busca)) return false;
+      }
+      if (filtroMargem === 'ZERADA') {
+        if (it.margemPercentual !== null && it.margemPercentual !== undefined && Number(it.margemPercentual) !== 0) return false;
+      } else if (filtroMargem === 'COM_MARGEM') {
+        if (it.margemPercentual === null || it.margemPercentual === undefined || Number(it.margemPercentual) <= 0) return false;
+      } else if (filtroMargem === 'SEM_PRECO') {
+        if (it.precoVendaCentavos !== null && it.precoVendaCentavos !== undefined && Number(it.precoVendaCentavos) > 0) return false;
+      } else if (filtroMargem === 'PROGRAMADA') {
+        if (it.margemProgramadaPercentual === null || !it.dataVigenciaProgramada) return false;
+      }
+      if (filtroOrigem !== 'TODAS') {
+        const origem = it.origemCusto === 'NOTAS_ENTRADA'
+          ? 'NOTAS_ENTRADA'
+          : (it.origemCusto === 'MANUAL' ? 'MANUAL' : 'SEM_CUSTO');
+        if (origem !== filtroOrigem) return false;
+      }
+      return true;
+    });
+
+    renderTabela(filtrados);
+    statusMsg('statusListaMargens', `${filtrados.length} produto(s) exibido(s).`);
+  }
+
   async function carregarLista(atualizarSelect = false) {
     statusMsg('statusListaMargens', 'Carregando...');
-    const busca = el('mlFiltroBusca').value.trim();
-    const qs = busca ? `?busca=${encodeURIComponent(busca)}` : '';
-    const { itens } = await api(`/api/cadastros/margens-lucro${qs}`);
+    const { itens } = await api('/api/cadastros/margens-lucro');
     itensCache = itens || [];
+    todosProdutosCache = itensCache;
     if (atualizarSelect || el('mlProdutoSelect').options.length <= 1) {
-      preencherSelectProdutos(itensCache);
+      preencherSelectProdutos(todosProdutosCache);
+      if (el('mlBuscaProdutoForm')?.value?.trim()) filtrarSelectProdutoForm(false);
     }
-    renderTabela(itensCache);
-    statusMsg('statusListaMargens', '');
+    aplicarFiltrosTabela();
   }
+
+  el('mlBuscaProdutoForm')?.addEventListener('input', () => filtrarSelectProdutoForm(false));
+  el('mlBuscaProdutoForm')?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      filtrarSelectProdutoForm(true);
+    }
+  });
 
   el('mlProdutoSelect')?.addEventListener('change', (ev) => {
     selecionarProduto(ev.target.value).catch((e) => statusMsg('statusFormMargem', e.message, true));
@@ -292,6 +356,22 @@
 
   el('mlMargemPercentual')?.addEventListener('input', calcularPrevia);
   el('mlPrecoBaseManual')?.addEventListener('input', calcularPrevia);
+
+  el('mlFiltroBusca')?.addEventListener('input', aplicarFiltrosTabela);
+  el('mlFiltroBusca')?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      aplicarFiltrosTabela();
+    }
+  });
+  el('mlFiltroMargem')?.addEventListener('change', aplicarFiltrosTabela);
+  el('mlFiltroOrigem')?.addEventListener('change', aplicarFiltrosTabela);
+  el('btnLimparFiltrosMargens')?.addEventListener('click', () => {
+    if (el('mlFiltroBusca')) el('mlFiltroBusca').value = '';
+    if (el('mlFiltroMargem')) el('mlFiltroMargem').value = 'TODAS';
+    if (el('mlFiltroOrigem')) el('mlFiltroOrigem').value = 'TODAS';
+    aplicarFiltrosTabela();
+  });
 
   el('btnBuscarMargens')?.addEventListener('click', () => {
     carregarLista(false).catch((e) => statusMsg('statusListaMargens', e.message, true));

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { all, get, run, withTransaction } from '../core/db.js';
 import { registrarEventoOutbox } from '../core/outbox.js';
+import { verificarPeriodoFiscalAberto } from '../fiscal/spedFiscal.js';
 
 const erro = (mensagem, status = 400, codigo = '') => Object.assign(new Error(mensagem), { status, ...(codigo ? { codigo } : {}) });
 const texto = (v, max = 500) => String(v ?? '').trim().slice(0, max);
@@ -94,6 +95,7 @@ async function calcularValorEsperadoRecebimentos(recebimentoIds) {
 async function criarContaPagarInterno(payload, u) {
   const operacaoId = texto(payload?.operacaoId, 120);
   if (!operacaoId) throw erro('Identificador de operação obrigatório.');
+  await verificarPeriodoFiscalAberto(payload?.dataCompetencia || payload?.dataEmissao || payload?.dataLancamento);
   const origem = String(payload?.origem || 'MANUAL').toUpperCase();
   if (!['MANUAL', 'ORDEM_DE_COMPRA', 'OUTRA_ORIGEM'].includes(origem)) throw erro('Origem de lançamento inválida.');
   const descricao = texto(payload?.descricao, 240);
@@ -504,10 +506,14 @@ export async function listarContasPagar(filtros = {}) {
     params.push(String(filtros.conferencia).toUpperCase());
   }
   if (filtros.documento) { where.push('c.documento_numero LIKE ?'); params.push(`%${texto(filtros.documento, 80)}%`); }
+  if (filtros.nf) {
+    where.push(`UPPER(COALESCE(c.documento_origem,'')) LIKE 'NF%' AND c.documento_numero LIKE ?`);
+    params.push(`%${texto(filtros.nf, 40).replace(/^NF[-\s]?E?\s*/i, '')}%`);
+  }
   if (filtros.q) {
     const t = `%${texto(filtros.q, 100)}%`;
-    where.push("(printf('CP%06d',c.codigo) LIKE ? OR c.descricao LIKE ? COLLATE NOCASE OR COALESCE(f.nome_sistema,c.favorecido,'') LIKE ? COLLATE NOCASE OR COALESCE(printf('OC%06d',o.codigo),'') LIKE ?)");
-    params.push(t, t, t, t);
+    where.push("(printf('CP%06d',c.codigo) LIKE ? OR c.descricao LIKE ? COLLATE NOCASE OR COALESCE(f.nome_sistema,c.favorecido,'') LIKE ? COLLATE NOCASE OR COALESCE(printf('OC%06d',o.codigo),'') LIKE ? OR (COALESCE(c.documento_origem,'') || ' ' || COALESCE(c.documento_numero,'')) LIKE ? COLLATE NOCASE OR EXISTS (SELECT 1 FROM contas_pagar_recebimentos cpr JOIN recebimentos_compra rc ON rc.id=cpr.recebimento_id WHERE cpr.conta_id=c.id AND (COALESCE(rc.documento_tipo,'') || ' ' || COALESCE(rc.documento_numero,'')) LIKE ? COLLATE NOCASE) OR EXISTS (SELECT 1 FROM recebimentos_compra rc WHERE rc.id=c.recebimento_id AND (COALESCE(rc.documento_tipo,'') || ' ' || COALESCE(rc.documento_numero,'')) LIKE ? COLLATE NOCASE))");
+    params.push(t, t, t, t, t, t, t);
   }
   if (statusFiltro === 'CANCELADO') where.push("c.status='CANCELADO'");
   else if (statusFiltro === 'VENCIDO') where.push("c.status<>'CANCELADO' AND p.vencimento<date('now') AND saldo_centavos>0");
@@ -539,6 +545,7 @@ export async function listarContasPagar(filtros = {}) {
 
   const parcelas = rows.map((p) => ({
     ...serializarValor(p),
+    numero_nf: numeroNfDoTitulo(p.documento_origem, p.documento_numero),
     situacao: p.conta_status === 'CANCELADO'
       ? 'CANCELADO'
       : p.saldo_centavos <= 0
@@ -716,6 +723,7 @@ export async function registrarPagamento(idConta, idParcela, payload, u) {
   const op = texto(payload?.operacaoId, 120);
   if (!op) throw erro('Identificador de operação obrigatório.');
   return withTransaction(async () => {
+    await verificarPeriodoFiscalAberto(payload?.dataPagamento);
     const res = await processarPagamentoParcela({ idConta, idParcela, opId: op, payload, u });
     return { ...res, conta: await obterContaPagar(idConta) };
   });
@@ -849,6 +857,7 @@ export async function cancelarContaPagar(idConta, justificativa, u) {
   return withTransaction(async () => {
     const conta = await get('SELECT * FROM contas_pagar WHERE id=?', [idConta]);
     if (!conta) throw erro('Conta a pagar não encontrada.', 404);
+    await verificarPeriodoFiscalAberto(conta.data_competencia || conta.data_emissao);
     if (conta.status === 'CANCELADO') throw erro('Conta já cancelada.', 409);
     const pagamento = await get(
       `SELECT COALESCE(SUM(CASE WHEN pg.tipo='PAGAMENTO' THEN pg.valor_centavos ELSE -pg.valor_centavos END),0) AS valor
@@ -869,6 +878,7 @@ export async function editarDadosContaPagar(idConta, payload, u) {
   return withTransaction(async () => {
     const conta = await get('SELECT * FROM contas_pagar WHERE id=?', [idConta]);
     if (!conta) throw erro('Conta a pagar não encontrada.', 404);
+    await verificarPeriodoFiscalAberto(conta.data_competencia || conta.data_emissao);
     if (conta.status === 'CANCELADO') throw erro('Conta cancelada não pode ser editada.', 409);
     const pagos = await get(
       `SELECT COUNT(*) AS total FROM contas_pagar_pagamentos pg JOIN contas_pagar_parcelas p ON p.id=pg.parcela_id WHERE p.conta_id=?`,
@@ -1011,7 +1021,9 @@ export async function listarRelatorioContasPagar(filtros = {}) {
     if (filtros.dataFinal) { where.push('pg.data_pagamento <= ?'); params.push(filtros.dataFinal); }
     if (filtros.fornecedorId) { where.push('c.fornecedor_id = ?'); params.push(filtros.fornecedorId); }
     const rows = await all(
-      `SELECT pg.id, printf('CP%06d', c.codigo) AS titulo, COALESCE(f.nome_sistema, c.favorecido, '—') AS fornecedor,
+      `SELECT pg.id, printf('CP%06d', c.codigo) AS titulo,
+         CASE WHEN UPPER(COALESCE(c.documento_origem,'')) LIKE 'NF%' THEN c.documento_numero END AS numero_nf,
+         COALESCE(f.nome_sistema, c.favorecido, '—') AS fornecedor,
          p.numero AS parcela, pg.data_pagamento AS dataEfetiva, pg.criado_em AS registradoEm,
          pg.valor_centavos/100.0 AS valor, pg.forma_pagamento AS forma, pg.documento, pg.usuario_nome AS usuario
        FROM contas_pagar_pagamentos pg
@@ -1076,10 +1088,41 @@ export function exportarRelatorioContasPagarCsv(rel) {
   const esc = (v) => `"${String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
   const linhas = rel?.linhas || rel?.parcelas || [];
   if (!linhas.length) return '\uFEFF"Sem registros"\r\n';
-  const chaves = Object.keys(linhas[0]);
+  const moeda = (v) => Number(v || 0).toFixed(2).replace('.', ',');
+  const dataBr = (v) => {
+    if (v == null || v === '') return '';
+    const s = String(v).trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) {
+      const dt = new Date(s);
+      if (!Number.isNaN(dt.getTime())) {
+        return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(dt).replace(',', '');
+      }
+    }
+    return v;
+  };
+  const fmt = (row) => {
+    const out = {};
+    for (const k of ['numero_nf', 'titulo', 'conta_numero', 'numero']) if (k in row) out[k] = row[k] ?? '';
+    for (const [k, v] of Object.entries(row)) {
+      if (k in out) continue;
+      if (k.endsWith('_centavos')) { out[k.slice(0, -'_centavos'.length)] = moeda(Number(v || 0) / 100); continue; }
+      if (typeof v === 'number' && ['valor', 'total'].includes(k)) { out[k] = moeda(v); continue; }
+      if (v !== null && typeof v === 'object') continue;
+      out[k] = dataBr(v);
+    }
+    return out;
+  };
+  const linhasFmt = linhas.map(fmt);
+  const chaves = Object.keys(linhasFmt[0]);
   const cabecalho = chaves.map(esc).join(';');
-  const corpo = linhas.map((row) => chaves.map((k) => esc(row[k])).join(';'));
+  const corpo = linhasFmt.map((row) => chaves.map((k) => esc(row[k])).join(';'));
   return `\uFEFF${[cabecalho, ...corpo].join('\r\n')}`;
+}
+
+function numeroNfDoTitulo(documentoOrigem, documentoNumero) {
+  return /^NF/i.test(String(documentoOrigem || '')) && documentoNumero ? String(documentoNumero) : null;
 }
 
 export async function listarOrdensParaReconhecimento() {

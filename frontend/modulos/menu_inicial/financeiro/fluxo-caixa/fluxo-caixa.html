@@ -32,7 +32,10 @@
         </select>
       </div>
       <div><label for="fcBanco">Conta Bancária</label><select id="fcBanco"><option value="">Todas as contas</option></select></div>
-      <div style="display:flex;align-items:end;"><button id="btnAtualizarFC" type="button">Atualizar</button></div>
+      <div style="display:flex;gap:8px;align-items:end;">
+        <button id="btnAtualizarFC" type="button">Atualizar</button>
+        <button id="btnExportarCsvFC" type="button" class="sec">Exportar CSV</button>
+      </div>
     </div>
     <p class="sub" style="margin-top:8px;">O filtro de Conta Bancária aplica-se aos saldos e lançamentos realizados; os valores previstos exibem todas as parcelas em aberto da empresa.</p>
 
@@ -66,7 +69,10 @@
   </section>
 
   <section class="panel">
-    <h2>Lançamentos Realizados no Período</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;">
+      <h2 style="margin:0;">Lançamentos Realizados no Período</h2>
+      <button id="btnExportarLancCsvFC" type="button" class="sec" style="width:auto;">Exportar Lançamentos CSV</button>
+    </div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Data</th><th>Tipo</th><th>Origem</th><th>Banco</th><th>Descrição</th><th>Valor</th></tr></thead>

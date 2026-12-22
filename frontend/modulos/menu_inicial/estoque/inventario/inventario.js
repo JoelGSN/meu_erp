@@ -54,26 +54,45 @@
     state.lista = data.inventarios || [];
     const tbody = $('tbodyInventarios');
     if (!state.lista.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="muted">Nenhum inventário realizado.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'muted';
+      td.textContent = 'Nenhum inventário realizado.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
     } else {
       const permitirExclusao = podeExcluir();
       tbody.replaceChildren(...state.lista.map((inv) => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td></td><td></td><td></td><td></td><td></td><td></td>
-          <td><div class="acoes-linha">
-            <button type="button" class="sec" data-acao="consultar">Consultar</button>
-            <button type="button" class="sec" data-acao="excluir">Excluir</button>
-          </div></td>
-        `;
-        tr.children[0].textContent = inv.codigo;
-        tr.children[1].textContent = inv.dataInventario ? inv.dataInventario.split('-').reverse().join('/') : '—';
-        tr.children[2].textContent = new Date(inv.criadoEm).toLocaleString('pt-BR');
-        tr.children[3].textContent = inv.usuarioResponsavel || '—';
-        tr.children[4].textContent = fmt(inv.totalProdutos);
-        tr.children[5].textContent = fmt(inv.totalDivergencias);
-        tr.querySelectorAll('button').forEach((b) => { b.dataset.id = inv.id; b.dataset.codigo = inv.codigo; });
-        tr.querySelector('[data-acao="excluir"]').hidden = !permitirExclusao;
+        [
+          inv.codigo,
+          inv.dataInventario ? inv.dataInventario.split('-').reverse().join('/') : '—',
+          new Date(inv.criadoEm).toLocaleString('pt-BR'),
+          inv.usuarioResponsavel || '—',
+          fmt(inv.totalProdutos),
+          fmt(inv.totalDivergencias),
+        ].forEach((val) => {
+          const td = document.createElement('td');
+          td.textContent = val;
+          tr.appendChild(td);
+        });
+        const tdAc = document.createElement('td');
+        const box = document.createElement('div');
+        box.className = 'acoes-linha';
+        [['consultar', 'Consultar'], ['excluir', 'Excluir']].forEach(([acao, txt]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sec';
+          btn.dataset.acao = acao;
+          btn.dataset.id = inv.id;
+          btn.dataset.codigo = inv.codigo;
+          btn.textContent = txt;
+          if (acao === 'excluir') btn.hidden = !permitirExclusao;
+          box.appendChild(btn);
+        });
+        tdAc.appendChild(box);
+        tr.appendChild(tdAc);
         return tr;
       }));
     }
@@ -88,30 +107,40 @@
     });
     const tbody = $('tbodyContagem');
     if (!filtrados.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="muted">Nenhum produto ativo encontrado.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'muted';
+      td.textContent = 'Nenhum produto ativo encontrado.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
       return;
     }
     tbody.replaceChildren(...filtrados.map((p) => {
       const vals = state.contagens.get(p.id) || { c1: '', c2: '', c3: '' };
       const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td></td><td></td><td></td><td></td>
-        <td><input type="number" min="0" step="0.000001" class="input-c3" data-campo="c1" required /></td>
-        <td><input type="number" min="0" step="0.000001" class="input-c3" data-campo="c2" required /></td>
-        <td><input type="number" min="0" step="0.000001" class="input-c3" data-campo="c3" required /></td>
-      `;
-      tr.children[0].textContent = p.codigo;
-      tr.children[1].textContent = p.nome;
-      tr.children[2].textContent = p.marca || '—';
-      tr.children[3].textContent = p.unidadeMedida;
+      [p.codigo, p.nome, p.marca || '—', p.unidadeMedida].forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
       ['c1', 'c2', 'c3'].forEach((campo) => {
-        const inp = tr.querySelector(`[data-campo="${campo}"]`);
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '0';
+        inp.step = '0.000001';
+        inp.className = 'input-c3';
+        inp.dataset.campo = campo;
+        inp.required = true;
         inp.value = vals[campo];
         inp.addEventListener('input', () => {
           const atual = state.contagens.get(p.id) || { c1: '', c2: '', c3: '' };
           atual[campo] = inp.value;
           state.contagens.set(p.id, atual);
         });
+        td.appendChild(inp);
+        tr.appendChild(td);
       });
       return tr;
     }));
@@ -209,7 +238,7 @@
     $('tbodyResultado').replaceChildren(...(inv.itens || []).map((it) => {
       const tr = document.createElement('tr');
       if (it.temDivergenciaContagens) tr.classList.add('linha-div-contagem');
-      tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+      for (let i = 0; i < 10; i += 1) tr.appendChild(document.createElement('td'));
       tr.children[0].textContent = it.produtoCodigo;
       tr.children[1].textContent = it.produtoNome;
       if (it.temDivergenciaContagens) {

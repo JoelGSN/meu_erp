@@ -115,6 +115,7 @@
 
     state.centros = centersResponse.centros;
     state.fornecedores = suppliersResponse.fornecedores;
+    state.condicoes = conditionsResponse.condicoes || [];
 
     fillSelect($('filtroCentro'), 'Todos', state.centros, (center) => center.id, (center) => center.nome);
     fillSelect($('centroDireta'), 'Selecione', state.centros, (center) => center.id, (center) => center.nome);
@@ -271,11 +272,71 @@
     el.textContent = `Total dos itens: ${formatMoney(totalItens)} | Total da Ordem: ${formatMoney(totalOrdem)}`;
   }
 
+  let ultimaChaveUltimasCompras = '';
+
+  async function carregarUltimasComprasElaboracao() {
+    const tbody = $('tbodyUltimasComprasElaboracao');
+    if (!tbody) return;
+    const ids = [...new Set(state.linhas.map((l) => l.produtoId).filter(Boolean))];
+    const chave = ids.join(',');
+    if (!ids.length) {
+      ultimaChaveUltimasCompras = '';
+      showEmptyRow(tbody, 10, 'Adicione produtos para ver as últimas compras.');
+      return;
+    }
+    if (chave === ultimaChaveUltimasCompras) return;
+    ultimaChaveUltimasCompras = chave;
+    try {
+      const resp = await api(`/api/compras/produtos/ultimas-compras?produtoIds=${encodeURIComponent(chave)}`);
+      const lista = resp.historico || [];
+      if (!lista.length) {
+        showEmptyRow(tbody, 10, 'Nenhuma compra anterior encontrada para os produtos desta ordem.');
+        return;
+      }
+      tbody.replaceChildren(...lista.map((h) => {
+        const tr = document.createElement('tr');
+        const tdOc = document.createElement('td');
+        if (h.ordemId && h.ordemNumero) {
+          const btnOc = document.createElement('button');
+          btnOc.type = 'button';
+          btnOc.className = 'sec';
+          btnOc.style.width = 'auto';
+          btnOc.textContent = h.ordemNumero;
+          btnOc.title = `Abrir detalhes de ${h.ordemNumero}`;
+          btnOc.addEventListener('click', () => openOrder(h.ordemId));
+          tdOc.appendChild(btnOc);
+        } else {
+          tdOc.textContent = h.ordemNumero || '—';
+        }
+        tr.appendChild(tdOc);
+        [
+          `${h.codigoProduto || ''} — ${h.nomeProduto || ''}`,
+          h.fornecedorNome || '—',
+          formatDate(h.dataCompra),
+          `${formatQuantity(h.quantidade)} ${formatUnit(h.unidadeMedida)}`,
+          formatMoney(h.valorUnitario),
+          h.teveFrete ? 'Sim' : 'Não',
+          h.teveFrete ? formatMoney(h.valorFrete) : 'R$ 0,00',
+          h.teveDesconto ? 'Sim' : 'Não',
+          h.teveDesconto ? formatMoney(h.valorDesconto) : 'R$ 0,00',
+        ].forEach((txt) => {
+          const td = document.createElement('td');
+          td.textContent = txt;
+          tr.appendChild(td);
+        });
+        return tr;
+      }));
+    } catch {
+      showEmptyRow(tbody, 10, 'Não foi possível carregar o histórico de compras.');
+    }
+  }
+
   function renderElaborationLines() {
     $('tbodyElaboracao').replaceChildren(
       ...state.linhas.map(createElaborationRow)
     );
     atualizarTotalElaboracao();
+    carregarUltimasComprasElaboracao();
   }
 
   function divideLine(index) {
@@ -296,6 +357,29 @@
     renderElaborationLines();
   }
 
+  function aplicarPadroesElaboracao() {
+    const condSel = $('condicaoPagamento');
+    if (condSel && !condSel.value) {
+      const condSalva = localStorage.getItem('compras_ultima_condicao') || '';
+      if (condSalva && state.condicoes?.some((c) => c.id === condSalva)) {
+        condSel.value = condSalva;
+      } else {
+        const avista = state.condicoes?.find((c) => /vista/i.test(c.nome || '')) || state.condicoes?.[0];
+        if (avista) condSel.value = avista.id;
+      }
+    }
+    const fornPadrao = localStorage.getItem('compras_ultimo_fornecedor')
+      || (state.fornecedores?.length === 1 ? state.fornecedores[0].id : '');
+    if (fornPadrao && state.fornecedores?.some((f) => f.id === fornPadrao)) {
+      if ($('fornecedorTodos')) $('fornecedorTodos').value = fornPadrao;
+      let alterou = false;
+      state.linhas.forEach((l) => {
+        if (!l.fornecedorId) { l.fornecedorId = fornPadrao; alterou = true; }
+      });
+      if (alterou) renderElaborationLines();
+    }
+  }
+
   async function openRequest(id) {
     try {
       const response = await api(`/api/compras/solicitacoes/${encodeURIComponent(id)}`);
@@ -313,7 +397,7 @@
           solicitado: item.quantidade,
           comprado: item.comprado,
           pendente: item.pendente,
-          quantidade: '',
+          quantidade: String(item.pendente),
           valorUnitario: '',
           desconto: '0'
         }));
@@ -328,6 +412,7 @@
       if ($('painelDetalheOrdem')) $('painelDetalheOrdem').hidden = true;
       $('painelElaboracao').hidden = false;
       renderElaborationLines();
+      aplicarPadroesElaboracao();
       $('painelElaboracao').scrollIntoView({ behavior: 'smooth' });
     } catch (error) {
       alert(error.message);
@@ -342,12 +427,13 @@
     $('tituloElaboracao').textContent = 'Nova Ordem de Compra Direta';
     $('infoSolicitacao').textContent = 'Ordem sem solicitação de origem. O centro de custo é obrigatório.';
     $('centroDireta').disabled = false;
-    $('centroDireta').value = '';
+    $('centroDireta').value = state.centros?.length === 1 ? state.centros[0].id : '';
     $('condicaoPagamento').value = '';
     $('diretaAdicionar').hidden = false;
     if ($('painelDetalheOrdem')) $('painelDetalheOrdem').hidden = true;
     $('painelElaboracao').hidden = false;
     renderElaborationLines();
+    aplicarPadroesElaboracao();
     $('painelElaboracao').scrollIntoView({ behavior: 'smooth' });
   }
 
@@ -731,6 +817,11 @@
       alert('Informe a quantidade recebida em pelo menos um item.');
       return;
     }
+    const docTxt = [$('tipoDocumentoRecebimento')?.value, $('documentoRecebimento')?.value?.trim()].filter(Boolean).join(' ') || 'Sem documento';
+    const depTxt = $('depositoRecebimento')?.selectedOptions?.[0]?.textContent || 'Depósito padrão';
+    if (!window.confirm(`Confirmar o recebimento físico da Ordem ${state.ordem?.numero || ''}?\nDocumento: ${docTxt}\nDepósito: ${depTxt}\nItens: ${items.length}`)) {
+      return;
+    }
 
     const invoiceDate = $('dataEmissaoNF').value || null;
 
@@ -905,7 +996,17 @@
     location.replace('/login.html');
     return;
   }
+  $('condicaoPagamento')?.addEventListener('change', () => {
+    if ($('condicaoPagamento').value) localStorage.setItem('compras_ultima_condicao', $('condicaoPagamento').value);
+  });
+  $('fornecedorTodos')?.addEventListener('change', () => {
+    if ($('fornecedorTodos').value) localStorage.setItem('compras_ultimo_fornecedor', $('fornecedorTodos').value);
+  });
   loadReferences()
-    .then(() => Promise.all([loadOrders(), loadRequests()]))
+    .then(async () => {
+      await Promise.all([loadOrders(), loadRequests()]);
+      const solId = new URLSearchParams(window.location.search).get('solicitacaoId');
+      if (solId) await openRequest(solId);
+    })
     .catch((error) => setStatus(error.message, true));
 })();

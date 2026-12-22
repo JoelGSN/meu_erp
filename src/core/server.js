@@ -51,7 +51,7 @@ app.use(express.json({
 
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
   next();
 });
@@ -68,6 +68,7 @@ const paginasHtml = {
   '/': 'modulos/acesso/login/login.html',
   '/login.html': 'modulos/acesso/login/login.html',
   '/menu.html': 'modulos/navegacao/menu/menu.html',
+  '/mapa-site.html': 'modulos/navegacao/mapa-site/mapa-site.html',
   '/menu-estoque.html': 'modulos/navegacao/menu/menu-estoque.html',
   '/estoque.html': 'modulos/menu_inicial/estoque/operacoes/estoque.html',
   '/inventario.html': 'modulos/menu_inicial/estoque/inventario/inventario.html',
@@ -96,6 +97,10 @@ const paginasHtml = {
   '/vendas-pdv.html': 'modulos/menu_inicial/vendas/pdv/pdv.html',
   '/vendas-relatorios.html': 'modulos/menu_inicial/vendas/relatorios/relatorios-vendas.html',
   '/fiscal-lancamento-nf.html': 'modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.html',
+  '/fiscal-sped.html': 'modulos/menu_inicial/fiscal/sped/sped.html',
+  '/fiscal-dre.html': 'modulos/menu_inicial/fiscal/dre/dre.html',
+  '/fiscal-fechamento.html': 'modulos/menu_inicial/fiscal/fechamento/fechamento.html',
+  '/fiscal-consulta-documento.html': 'modulos/menu_inicial/fiscal/consulta-documento/consulta-documento.html',
   '/contas-pagar.html': 'modulos/menu_inicial/financeiro/contas-a-pagar/contas-pagar.html',
   '/contas-receber.html': 'modulos/menu_inicial/financeiro/contas-a-receber/titulos/contas-receber.html',
   '/bancos-movimentacoes.html': 'modulos/menu_inicial/financeiro/bancos-movimentacoes/bancos-movimentacoes.html',

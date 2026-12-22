@@ -31,7 +31,10 @@
         <div class="linha-acoes"><button id="btnLimparCarrinho" class="sec" type="button" hidden>Limpar carrinho</button><button id="btnFinalizarSolicitacao" type="button">Finalizar solicitação</button></div>
       </section>
       <section class="panel painel-reposicao" id="painelReposicao" hidden>
-        <h2>Produtos abaixo do estoque mínimo / ponto de reposição</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Produtos abaixo do estoque mínimo / ponto de reposição</h2>
+          <button id="btnAdicionarTodosReposicao" type="button" class="sec" style="width:auto;">Adicionar Todos ao Carrinho</button>
+        </div>
         <p class="sub">Itens com saldo abaixo dos parâmetros cadastrados. Clique em Selecionar para preencher a quantidade sugerida.</p>
         <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Depósito</th><th>Saldo atual</th><th>Mínimo / Reposição</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="tbodyReposicao"></tbody></table></div>
       </section>

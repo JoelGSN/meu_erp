@@ -1,9 +1,27 @@
 (function () {
+  const CHAVE_TEMA = 'erp_tema';
+  function aplicarTemaSalvo(tema) {
+    const t = tema === 'claro' ? 'claro' : 'escuro';
+    document.documentElement.dataset.tema = t;
+    localStorage.setItem(CHAVE_TEMA, t);
+    const btn = document.getElementById('btnAlternarTemaErp');
+    if (btn) btn.textContent = t === 'claro' ? 'Tema: Claro (mudar p/ Escuro)' : 'Tema: Escuro (mudar p/ Claro)';
+  }
+  aplicarTemaSalvo(localStorage.getItem(CHAVE_TEMA) || 'escuro');
+
   const TOKEN_KEY = 'api_banco_sessao_token';
   const PREF_COLLAPSED_PREFIX = 'api_banco_sidebar_recolhida';
   const PREF_GROUPS_PREFIX = 'api_banco_sidebar_grupos';
 
   if (document.body?.classList.contains('pagina-login') || window.location.pathname.toLowerCase().endsWith('/login.html')) {
+    return;
+  }
+
+  const emIframe = (() => {
+    try { return window.self !== window.top; } catch { return true; }
+  })();
+  const modoPopup = new URLSearchParams(window.location.search).get('popup') === '1';
+  if (emIframe || modoPopup) {
     return;
   }
 
@@ -37,6 +55,7 @@
       fixo: true,
       itens: [
         { label: 'Início', href: '/menu.html', icone: 'home', livre: true },
+        { label: 'Mapa do Site / Guia', href: '/mapa-site.html', icone: 'file', livre: true },
       ],
     },
     {
@@ -63,8 +82,14 @@
       itens: [
         { label: 'Orçamentos de Venda', href: '/vendas-orcamentos.html', icone: 'clipboard', anyPerm: ['vendas.orcamento.visualizar', 'vendas.orcamento.criar', 'vendas.orcamento.aprovar', 'vendas.orcamento.reabrir', 'vendas.orcamento.cancelar'] },
         { label: 'Pedidos de Venda', href: '/vendas-pedidos.html', icone: 'cart', anyPerm: ['vendas.pedido.visualizar', 'vendas.pedido.criar', 'vendas.pedido.confirmar', 'vendas.pedido.faturar', 'vendas.pedido.cancelar', 'vendas.reserva.consultar', 'vendas.reserva.criar', 'vendas.reserva.liberar'] },
-        { label: 'PDV (Venda Rápida)', href: '/vendas-pdv.html', icone: 'cart', anyPerm: ['vendas.pdv.operar'] },
         { label: 'Relatórios de Vendas', href: '/vendas-relatorios.html', icone: 'chart', anyPerm: ['vendas.relatorios.visualizar', 'vendas.relatorios.exportar'] },
+      ],
+    },
+    {
+      id: 'pdv',
+      titulo: 'Vendas (PDV)',
+      itens: [
+        { label: 'Frente de Caixa (PDV)', href: '/vendas-pdv.html', icone: 'cart', anyPerm: ['vendas.pdv.operar'] },
       ],
     },
     {
@@ -72,6 +97,10 @@
       titulo: 'Fiscal',
       itens: [
         { label: 'Lançamento de NF', href: '/fiscal-lancamento-nf.html', icone: 'file', anyPerm: ['fiscal.nf.lancar', 'financeiro.contas_pagar.conferir'] },
+        { label: 'SPED Gerencial', href: '/fiscal-sped.html', icone: 'chart', anyPerm: ['fiscal.sped.visualizar', 'fiscal.nf.lancar'] },
+        { label: 'DRE Gerencial', href: '/fiscal-dre.html', icone: 'chart', anyPerm: ['fiscal.sped.visualizar', 'fiscal.nf.lancar', 'financeiro.fluxo_caixa.visualizar'] },
+        { label: 'Consulta de Documento', href: '/fiscal-consulta-documento.html', icone: 'search', anyPerm: ['fiscal.sped.visualizar', 'fiscal.nf.lancar', 'fiscal.fechamento.gerenciar'] },
+        { label: 'Fechamento Fiscal', href: '/fiscal-fechamento.html', icone: 'check', anyPerm: ['fiscal.fechamento.gerenciar'] },
       ],
     },
     {
@@ -255,7 +284,91 @@
     else topbar.prepend(btn);
   }
 
+  function bindConfirmacaoBotao(btn, { idDlg, titulo, mensagem, textoConfirmar, corBtn }) {
+    if (!btn || btn.__confirmacaoBound) return;
+    btn.__confirmacaoBound = true;
+    btn.addEventListener('click', (ev) => {
+      if (btn.__acaoConfirmada) {
+        btn.__acaoConfirmada = false;
+        return;
+      }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      let dlg = document.getElementById(idDlg);
+      if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = idDlg;
+        dlg.style.cssText = 'max-width:420px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);';
+        const h3 = document.createElement('h3');
+        h3.style.cssText = 'margin:0 0 8px;color:#fde047;';
+        h3.textContent = titulo;
+        const p = document.createElement('p');
+        p.style.cssText = 'margin:0 0 16px;line-height:1.45;';
+        p.textContent = mensagem;
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
+        const btnNao = document.createElement('button');
+        btnNao.type = 'button';
+        btnNao.className = 'sec';
+        btnNao.style.width = 'auto';
+        btnNao.textContent = 'Cancelar';
+        const btnSim = document.createElement('button');
+        btnSim.type = 'button';
+        btnSim.style.cssText = corBtn || 'width:auto;background:#dc2626;color:#fff;border-color:#ef4444;';
+        btnSim.textContent = textoConfirmar;
+        btnNao.addEventListener('click', () => { if (dlg.open) dlg.close(); });
+        btnSim.addEventListener('click', () => {
+          if (dlg.open) dlg.close();
+          btn.__acaoConfirmada = true;
+          btn.click();
+        });
+        row.append(btnNao, btnSim);
+        dlg.append(h3, p, row);
+        document.body.appendChild(dlg);
+      }
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else if (window.confirm(mensagem)) {
+        btn.__acaoConfirmada = true;
+        btn.click();
+      }
+    }, true);
+  }
+
+  function padronizarBotoesSistemaTopbar() {
+    const btnSair = document.getElementById('botaoSair');
+    const btnHard = document.getElementById('botaoHardRefresh');
+    if (btnSair) {
+      btnSair.textContent = 'Logout';
+      bindConfirmacaoBotao(btnSair, {
+        idDlg: 'dlgConfirmarLogoutGlobal',
+        titulo: 'Confirmar Logout',
+        mensagem: 'Tem certeza que deseja sair do sistema?',
+        textoConfirmar: 'Sim, sair',
+      });
+    }
+    if (btnHard && !document.getElementById('dlgConfirmarHardRefreshPdv')) {
+      bindConfirmacaoBotao(btnHard, {
+        idDlg: 'dlgConfirmarHardRefreshGlobal',
+        titulo: 'Confirmar Hard Refresh',
+        mensagem: 'Tem certeza que deseja executar o Hard Refresh? Dados não salvos na tela serão recarregados.',
+        textoConfirmar: 'Sim, recarregar',
+        corBtn: 'width:auto;background:#eab308;color:#111827;border-color:#facc15;',
+      });
+    }
+    const container = (btnHard || btnSair)?.closest('.topbar-acoes');
+    if (container && !container.querySelector('.topbar-acoes-sistema')) {
+      const grupo = document.createElement('span');
+      grupo.className = 'topbar-acoes-sistema';
+      if (btnHard) grupo.appendChild(btnHard);
+      if (btnSair) grupo.appendChild(btnSair);
+      const outros = Array.from(container.children).filter((el) => el !== grupo);
+      if (outros.length > 0) grupo.classList.add('com-separador');
+      container.appendChild(grupo);
+    }
+  }
+
   function montarSidebar(usuario) {
+    padronizarBotoesSistemaTopbar();
     if (document.getElementById('appSidebar')) return;
     const rotaAtual = rotaAtualNormalizada();
     const gruposSalvos = lerGruposAbertos(usuario) || {};
@@ -390,8 +503,17 @@
           <div style="font-size:11px;opacity:.75">${perfilUsuario}</div>
         </div>
       </div>
+      <button id="btnAlternarTemaErp" type="button" class="btn-tema-sidebar"></button>
     `;
     rodape.querySelector('.sidebar-usuario-nome').textContent = nomeUsuario;
+    const btnTema = rodape.querySelector('#btnAlternarTemaErp');
+    if (btnTema) {
+      aplicarTemaSalvo(localStorage.getItem(CHAVE_TEMA) || 'escuro');
+      btnTema.addEventListener('click', () => {
+        const atual = document.documentElement.dataset.tema === 'claro' ? 'claro' : 'escuro';
+        aplicarTemaSalvo(atual === 'claro' ? 'escuro' : 'claro');
+      });
+    }
 
     aside.append(topo, nav, rodape);
     document.body.prepend(backdrop, aside);

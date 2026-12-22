@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>SPED Gerencial</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.css" />
+</head>
+<body data-any-permission="fiscal.sped.visualizar,fiscal.nf.lancar">
+<div class="wrap">
+  <header class="topbar compras-topo">
+    <div>
+      <h1>SPED Gerencial</h1>
+      <p class="sub">Relatório fiscal e gerencial consolidado de vendas, recebimentos, notas de entrada e movimentações de estoque.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+      <a class="link-botao sec btn-topo nav-contexto" href="/fiscal-fechamento.html">Fechamento Fiscal</a>
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+      <h2 style="margin:0;">Período do Relatório</h2>
+      <span id="badgeStatusPeriodo" class="tag">Status: —</span>
+    </div>
+    <div class="grade-campos">
+      <div>
+        <label for="spedCompetencia">Competência (Mês)</label>
+        <input id="spedCompetencia" type="month" />
+      </div>
+      <div>
+        <label for="spedDataInicial">Data Inicial</label>
+        <input id="spedDataInicial" type="date" />
+      </div>
+      <div>
+        <label for="spedDataFinal">Data Final</label>
+        <input id="spedDataFinal" type="date" />
+      </div>
+    </div>
+    <div class="linha-acoes" style="margin-top:12px;">
+      <button id="btnConsultarSped" type="button">Consultar SPED</button>
+      <button id="btnExportarSpedTxt" class="sec" type="button">Exportar TXT (SPED)</button>
+      <button id="btnExportarSpedCsv" class="sec" type="button">Exportar CSV</button>
+      <button id="btnImprimirSped" class="sec" type="button">Imprimir / PDF</button>
+    </div>
+    <p id="statusSped" class="status-compras" role="status"></p>
+
+    <div class="indicadores-fin" style="margin-top:14px;">
+      <div class="card">Total Vendido<strong id="kpiSpedVendido">R$ 0,00</strong><small id="subSpedVendido" class="sub"></small></div>
+      <div class="card">Total Recebido<strong id="kpiSpedRecebido">R$ 0,00</strong><small id="subSpedRecebido" class="sub"></small></div>
+      <div class="card">Entradas (NF/Docs)<strong id="kpiSpedEntradas">R$ 0,00</strong><small id="subSpedEntradas" class="sub"></small></div>
+      <div class="card">Total Pago<strong id="kpiSpedPago">R$ 0,00</strong><small id="subSpedPago" class="sub"></small></div>
+      <div class="card">Resultado Caixa<strong id="kpiSpedCaixa">R$ 0,00</strong></div>
+      <div class="card">Vendas - Entradas<strong id="kpiSpedOperacional">R$ 0,00</strong></div>
+      <div class="card">Estoque Atual (Bloco H)<strong id="kpiSpedEstoqueValor">R$ 0,00</strong><small id="subSpedEstoqueValor" class="sub"></small></div>
+      <div class="card">Em Aberto (CR / CP)<strong id="kpiSpedEmAberto">R$ 0,00</strong><small id="subSpedEmAberto" class="sub"></small></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Entradas por Tipo de Nota / Documento</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px;">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tipo Documento (Fiscal/CP)</th><th>Qtd.</th><th>Total (R$)</th></tr></thead>
+          <tbody id="tbodySpedTiposEntrada"></tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tipo Documento (Receb. Físico)</th><th>Qtd. Recebimentos</th></tr></thead>
+          <tbody id="tbodySpedRecebTipos"></tbody>
+        </table>
+      </div>
+    </div>
+    <h3>Detalhamento das Notas / Obrigações de Entrada</h3>
+    <div class="table-wrap" style="max-height:300px;">
+      <table>
+        <thead><tr><th>Título</th><th>Tipo</th><th>Nº Documento</th><th>Fornecedor</th><th>Emissão</th><th>Conferência</th><th>Valor</th></tr></thead>
+        <tbody id="tbodySpedEntradasLista"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Saídas — Vendas (Pedidos + PDV) e Produtos Vendidos</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;">
+      <div class="table-wrap" style="max-height:320px;">
+        <table>
+          <thead><tr><th>Pedido / PDV</th><th>Origem</th><th>Cliente</th><th>Data</th><th>Status</th><th>Valor</th></tr></thead>
+          <tbody id="tbodySpedVendas"></tbody>
+        </table>
+      </div>
+      <div class="table-wrap" style="max-height:320px;">
+        <table>
+          <thead><tr><th>Código</th><th>Produto</th><th>Qtd.</th><th>Total</th></tr></thead>
+          <tbody id="tbodySpedProdutos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Bloco H — Saldo Valorizado em Estoque (Patrimônio)</h2>
+    <div class="table-wrap" style="max-height:280px;">
+      <table>
+        <thead><tr><th>Código</th><th>Produto</th><th>Saldo Atual</th><th>Custo Unitário</th><th>Valor Total em Estoque</th></tr></thead>
+        <tbody id="tbodySpedEstoqueValorizado"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Movimentações de Estoque (Entradas e Saídas por Tipo/Motivo)</h2>
+    <div class="table-wrap" style="max-height:280px;">
+      <table>
+        <thead><tr><th>Direção</th><th>Origem</th><th>Motivo</th><th>Qtd. Movimentos</th><th>Quantidade Total</th></tr></thead>
+        <tbody id="tbodySpedEstoque"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Movimentação Financeira do Período (Recebimentos e Pagamentos)</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;">
+      <div class="table-wrap" style="max-height:280px;">
+        <table>
+          <thead><tr><th>Título CR</th><th>Cliente</th><th>Forma</th><th>Data</th><th>Valor</th></tr></thead>
+          <tbody id="tbodySpedRecebimentos"></tbody>
+        </table>
+      </div>
+      <div class="table-wrap" style="max-height:280px;">
+        <table>
+          <thead><tr><th>Título CP</th><th>Fornecedor</th><th>Forma</th><th>Data</th><th>Valor</th></tr></thead>
+          <tbody id="tbodySpedPagamentos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
+<script src="/modulos/menu_inicial/fiscal/sped/sped.js"></script>
+</body>
+</html>

@@ -223,7 +223,7 @@ function renderizarContas(contas) {
   estado.contas.forEach(conta => {
     const opcao = clonarTemplate('templateOpcaoConta');
     const elemento = opcao.querySelector('option');
-    elemento.value = conta.id; elemento.textContent = `${conta.nome || conta.id} (${conta.tipo || ''})`;
+    elemento.value = conta.id; elemento.textContent = `${conta.nome || banco?.nomeBanco || conta.numero || 'Conta'} (${conta.tipo || ''})`;
     opcoes.push(opcao);
   });
   sel.replaceChildren(...opcoes);
@@ -297,7 +297,36 @@ function aplicarFiltrosLocais() {
     if (ate !== null && ms > ate) return false;
     return true;
   });
+  estado.transacoesFiltradas = filtradas;
   renderizarTransacoes(filtradas);
+}
+
+function exportarExtratoCsv() {
+  const lista = estado.transacoesFiltradas || estado.transacoesCarregadas || [];
+  if (!lista.length) return setStatus('Consulte o extrato antes de exportar CSV.', true);
+  const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const linhas = [
+    ['Data', 'Conta', 'Tipo_Conta', 'Descricao', 'Categoria', 'Metodo_Pagamento', 'Valor_BRL'],
+    ...lista.map((t) => [
+      formatarDataBR(t.data),
+      nomeConta(t.account_id),
+      t.tipo_conta || '',
+      t.descricao || '',
+      t.categoria || '',
+      t.metodo_pagamento || '',
+      Number(t.valor || 0).toFixed(2).replace('.', ','),
+    ]),
+  ];
+  const csv = '\uFEFF' + linhas.map((l) => l.map(escCsv).join(';')).join('\r\n') + '\r\n';
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `extrato-bancario-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function obterItemIdBancoSelecionado() {
@@ -487,6 +516,7 @@ function configurarEventos() {
   const btnSync = el('botaoSincronizarBanco');
   if (btnSync) btnSync.addEventListener('click', sincronizarBancoSelecionado);
   el('botaoConsultarExtrato').addEventListener('click', consultarExtratoComSenha);
+  el('botaoExportarExtratoCsv')?.addEventListener('click', exportarExtratoCsv);
   el('botaoLimparFiltros').addEventListener('click', limparFiltros);
   el('botaoHardRefresh').addEventListener('click', hardRefreshSeguro);
   const btnSair = el('botaoSair'); if (btnSair && !btnSair.__sairBound) { btnSair.__sairBound = true; btnSair.addEventListener('click', sair); }

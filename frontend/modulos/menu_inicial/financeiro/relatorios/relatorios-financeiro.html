@@ -38,8 +38,9 @@
           <label for="resFinDataFim">Até</label>
           <input id="resFinDataFim" type="date" />
         </div>
-        <div style="display:flex;align-items:end;">
+        <div style="display:flex;gap:8px;align-items:end;">
           <button id="btnAtualizarResFin" type="button">Atualizar Resumo</button>
+          <button id="btnExportarResFinCsv" class="sec" type="button">Exportar CSV</button>
         </div>
       </div>
       <div class="indicadores-fin">
@@ -74,7 +75,7 @@
         </div>
         <div><label for="crRelDataIni">Data Inicial</label><input id="crRelDataIni" type="date" /></div>
         <div><label for="crRelDataFim">Data Final</label><input id="crRelDataFim" type="date" /></div>
-        <div><label for="crRelBusca">Busca (CR, Sacado, Documento)</label><input id="crRelBusca" type="search" placeholder="Opcional..." /></div>
+        <div><label for="crRelBusca">Busca (NF, CR, Cliente, Documento)</label><input id="crRelBusca" type="search" placeholder="Nº da NF ou outro termo..." /></div>
       </div>
       <div class="acoes-linha sem-impressao">
         <button id="btnConsultarRelCR" type="button">Consultar</button>
@@ -108,7 +109,7 @@
         </div>
         <div><label for="cpRelDataIni">Data Inicial</label><input id="cpRelDataIni" type="date" /></div>
         <div><label for="cpRelDataFim">Data Final</label><input id="cpRelDataFim" type="date" /></div>
-        <div><label for="cpRelBusca">Busca (CP, Fornecedor, Descrição)</label><input id="cpRelBusca" type="search" placeholder="Opcional..." /></div>
+        <div><label for="cpRelBusca">Busca (NF, CP, Fornecedor, Descrição)</label><input id="cpRelBusca" type="search" placeholder="Nº da NF ou outro termo..." /></div>
       </div>
       <div class="acoes-linha sem-impressao">
         <button id="btnConsultarRelCP" type="button">Consultar</button>

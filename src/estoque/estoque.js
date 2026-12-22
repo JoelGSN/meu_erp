@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { all, get, run, withTransaction } from '../core/db.js';
+import { verificarPeriodoFiscalAberto } from '../fiscal/spedFiscal.js';
 
 const MAX_QUANTIDADE_MICROS = 1_000_000_000_000;
 
@@ -427,6 +428,7 @@ export async function registrarMovimentacaoEstoque(idProduto, payload = {}, usua
   const referencia = texto(payload.referencia, 120, 'a referência');
   const observacoes = texto(payload.observacoes, 1000, 'as observações');
   const dataMovimentacao = normalizarDataMovimentacao(payload.dataMovimentacao);
+  await verificarPeriodoFiscalAberto(dataMovimentacao);
   const origem = String(payload.origem || 'MANUAL').trim().toUpperCase().slice(0, 40) || 'MANUAL';
   const opId = operacaoIdValido(payload.operacaoId);
   const depositoId = String(payload.depositoId || '').trim() || null;

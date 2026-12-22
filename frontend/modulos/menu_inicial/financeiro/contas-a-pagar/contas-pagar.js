@@ -418,6 +418,33 @@
     setStatus('statusConta', `Geradas ${lista.length} parcela(s) conforme a condição "${cond.nome}".`);
   }
 
+  function gerarDespesaRecorrenteMensal() {
+    const meses = Math.trunc(Number($('cpRepeticaoMeses')?.value || 0));
+    if (!Number.isFinite(meses) || meses < 2 || meses > 36) {
+      return setStatus('statusConta', 'Informe entre 2 e 36 meses para gerar a despesa fixa.', true);
+    }
+    const valorMensal = Number($('valorOriginal')?.value || $('valorReconhecido')?.value || 0);
+    if (!Number.isFinite(valorMensal) || valorMensal <= 0) {
+      return setStatus('statusConta', 'Informe o valor mensal em "Valor original (R$)" antes de gerar os meses.', true);
+    }
+    const dataBase = $('dataEmissao')?.value || $('dataLancamento')?.value || hoje();
+    const [ano0, mes0, dia0] = dataBase.split('-').map(Number);
+    const totalContrato = valorMensal * meses;
+    if ($('valorOriginal')) {
+      $('valorOriginal').value = totalContrato.toFixed(2);
+      $('valorOriginal').dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const lista = [];
+    for (let i = 0; i < meses; i += 1) {
+      const dt = new Date(Date.UTC(ano0, (mes0 - 1) + i, 1));
+      const ultimoDia = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+      dt.setUTCDate(Math.min(dia0, ultimoDia));
+      lista.push({ vencimento: dt.toISOString().slice(0, 10), valor: valorMensal.toFixed(2) });
+    }
+    parcelasForm(lista);
+    setStatus('statusConta', `Geradas ${meses} parcelas mensais de ${money(valorMensal)} (Total: ${money(totalContrato)}).`);
+  }
+
   function aplicarPermissoesOrigemFormulario() {
     const podeCriarManual = tem('financeiro.contas_pagar.criar');
     const podeLancarNF = tem('financeiro.contas_pagar.conferir');
@@ -480,8 +507,11 @@
 
   function abrirFormulario() {
     resetForm();
+    if ($('painelListaContas')) $('painelListaContas').hidden = true;
+    if ($('painelRelatoriosCP')) $('painelRelatoriosCP').hidden = true;
+    if ($('painelDetalheConta')) $('painelDetalheConta').hidden = true;
     $('painelCadastroConta').hidden = false;
-    $('painelCadastroConta').scrollIntoView({ behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function alternarOrigem() {
@@ -566,6 +596,7 @@
       }
       setStatus('statusConta', idConta ? 'Título atualizado.' : 'Obrigação cadastrada.');
       $('painelCadastroConta').hidden = true;
+      if ($('painelListaContas') && tem('financeiro.contas_pagar.visualizar')) $('painelListaContas').hidden = false;
       await Promise.all([carregarContas(), carregarReferencias()]);
     } catch (e) {
       setStatus('statusConta', e.message, true);
@@ -852,8 +883,11 @@
     parcelasForm(c.parcelas.map((p) => ({ vencimento: p.vencimento, valor: p.valorOriginal.toFixed(2) })));
     $('btnCancelarEdicaoConta').hidden = false;
     alternarOrigem();
+    if ($('painelListaContas')) $('painelListaContas').hidden = true;
+    if ($('painelRelatoriosCP')) $('painelRelatoriosCP').hidden = true;
+    if ($('painelDetalheConta')) $('painelDetalheConta').hidden = true;
     $('painelCadastroConta').hidden = false;
-    $('painelCadastroConta').scrollIntoView({ behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function gerarRelatorioGerencial() {
@@ -920,8 +954,12 @@
     if ($('condicaoPagamentoConta').value) aplicarCondicaoPagamento();
   });
   $('btnAplicarCondicao').addEventListener('click', aplicarCondicaoPagamento);
+  $('btnGerarRecorrenciaCp')?.addEventListener('click', gerarDespesaRecorrenteMensal);
   $('btnNovoTitulo').addEventListener('click', abrirFormulario);
-  $('btnFecharFormConta').addEventListener('click', () => { $('painelCadastroConta').hidden = true; });
+  $('btnFecharFormConta').addEventListener('click', () => {
+    $('painelCadastroConta').hidden = true;
+    if ($('painelListaContas') && tem('financeiro.contas_pagar.visualizar')) $('painelListaContas').hidden = false;
+  });
   $('btnSalvarConta').addEventListener('click', salvarConta);
   $('btnCancelarEdicaoConta').addEventListener('click', resetForm);
   $('btnAdicionarParcela').addEventListener('click', () => { $('tbodyParcelasForm').append(novaLinhaParcela($('tbodyParcelasForm').rows.length + 1)); renumerarParcelas(); });
@@ -936,13 +974,40 @@
     $('tbodyContasPagar').querySelectorAll('.chk-item-lote').forEach((cb) => { if (!cb.disabled) cb.checked = e.target.checked; });
   });
   $('btnFiltrarContas').addEventListener('click', carregarContas);
+  $('btnVencendoHojeCP')?.addEventListener('click', () => {
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    $('filtroDataInicial').value = hoje;
+    $('filtroDataFinal').value = hoje;
+    if (['PAGO', 'CANCELADO', 'VENCIDO'].includes($('filtroStatus').value)) {
+      $('filtroStatus').value = '';
+    }
+    carregarContas();
+  });
+  ['filtroBusca', 'filtroDataInicial', 'filtroDataFinal'].forEach((id) => {
+    $(id)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        carregarContas();
+      }
+    });
+  });
   $('btnLimparContas').addEventListener('click', () => {
     ['filtroBusca', 'filtroStatus', 'filtroConferencia', 'filtroOrigem', 'filtroFornecedor', 'filtroCentro', 'filtroCategoria', 'filtroDataInicial', 'filtroDataFinal'].forEach((i) => { $(i).value = ''; });
     $('filtroOrdenacao').value = 'vencimento';
     carregarContas();
   });
-  $('btnAbrirRelatorios').addEventListener('click', () => { $('painelRelatoriosCP').hidden = false; gerarRelatorioGerencial(); });
-  $('btnFecharRelatorios').addEventListener('click', () => { $('painelRelatoriosCP').hidden = true; });
+  $('btnAbrirRelatorios').addEventListener('click', () => {
+    if ($('painelListaContas')) $('painelListaContas').hidden = true;
+    if ($('painelCadastroConta')) $('painelCadastroConta').hidden = true;
+    if ($('painelDetalheConta')) $('painelDetalheConta').hidden = true;
+    $('painelRelatoriosCP').hidden = false;
+    gerarRelatorioGerencial();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('btnFecharRelatorios').addEventListener('click', () => {
+    $('painelRelatoriosCP').hidden = true;
+    if ($('painelListaContas') && tem('financeiro.contas_pagar.visualizar')) $('painelListaContas').hidden = false;
+  });
   $('btnGerarRelatorioCP').addEventListener('click', gerarRelatorioGerencial);
   $('btnImprimirRelatorioCP').addEventListener('click', () => window.print());
   $('btnExportarRelatorioCP').addEventListener('click', exportarRelatorioCP);

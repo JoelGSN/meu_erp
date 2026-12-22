@@ -3,6 +3,7 @@ import { all, get, run, withTransaction } from '../core/db.js';
 import { AppError } from '../core/erros.js';
 import { usuarioTemPermissaoEspecial, verificarTokenOperadorPdv } from '../auth/auth.js';
 import { registrarEventoOutbox } from '../core/outbox.js';
+import { verificarPeriodoFiscalAberto } from '../fiscal/spedFiscal.js';
 import {
   consumirReservaEstoque,
   criarReservaEstoque,
@@ -1200,6 +1201,7 @@ export async function faturarPedidoVenda(id, payload = {}, usuario) {
   }
   const pedidoId = String(id || '').trim();
   if (!pedidoId) throw erro('Informe o identificador do pedido de venda.');
+  await verificarPeriodoFiscalAberto(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }));
 
   const opBruto = String(payload?.operacaoId || payload?.operacao_id || '').trim();
   if (opBruto && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(opBruto)) {
@@ -1645,7 +1647,7 @@ export async function gerarRelatorioVendas(filtros = {}) {
 
   const limite = Math.min(Math.max(Number(filtros.limite) || 500, 1), 2000);
   const whereSql = where.join(' AND ');
-  const [rows, resumoRow] = await Promise.all([
+  const [rows, resumoRow, origemRow, abcRows] = await Promise.all([
     all(
       `SELECT p.id, p.codigo, p.codigo_pdv_formatado, p.observacoes, p.status, p.valor_total_centavos, p.criado_em, p.faturado_em, p.conta_receber_id,
               date(p.criado_em, '-3 hours') AS data_pedido,
@@ -1673,6 +1675,31 @@ export async function gerarRelatorioVendas(filtros = {}) {
        FROM pedidos_venda p
        JOIN clientes c ON c.id = p.cliente_id
        WHERE ${whereSql}`,
+      params
+    ),
+    get(
+      `SELECT
+         COALESCE(SUM(CASE WHEN NOT ${condicaoPdvSql} THEN 1 ELSE 0 END), 0) AS qtdPedidos,
+         COALESCE(SUM(CASE WHEN NOT ${condicaoPdvSql} AND p.status <> 'CANCELADO' THEN p.valor_total_centavos ELSE 0 END), 0) AS valPedidosCentavos,
+         COALESCE(SUM(CASE WHEN ${condicaoPdvSql} THEN 1 ELSE 0 END), 0) AS qtdPdv,
+         COALESCE(SUM(CASE WHEN ${condicaoPdvSql} AND p.status <> 'CANCELADO' THEN p.valor_total_centavos ELSE 0 END), 0) AS valPdvCentavos
+       FROM pedidos_venda p
+       JOIN clientes c ON c.id = p.cliente_id
+       WHERE ${whereSql}`,
+      params
+    ),
+    all(
+      `SELECT pr.id AS produto_id, pr.codigo AS produto_codigo, pr.nome AS produto_nome, pr.unidade_medida,
+              SUM(i.quantidade_micros) AS quantidade_micros,
+              SUM(i.total_centavos) AS valor_total_centavos
+       FROM pedidos_venda_itens i
+       JOIN pedidos_venda p ON p.id = i.pedido_id
+       JOIN clientes c ON c.id = p.cliente_id
+       JOIN produtos pr ON pr.id = i.produto_id
+       WHERE ${whereSql} AND p.status <> 'CANCELADO'
+       GROUP BY pr.id, pr.codigo, pr.nome, pr.unidade_medida
+       ORDER BY valor_total_centavos DESC, quantidade_micros DESC
+       LIMIT 20`,
       params
     ),
   ]);
@@ -1707,6 +1734,20 @@ export async function gerarRelatorioVendas(filtros = {}) {
   const valorNaoFaturadosCentavos = Number(resumoRow?.valorNaoFaturadosCentavos || 0);
   const quantidadeCancelados = Number(resumoRow?.quantidadeCancelados || 0);
 
+  const totalAbcCentavos = (abcRows || []).reduce((s, r) => s + Number(r.valor_total_centavos || 0), 0);
+  const curvaAbcProdutos = (abcRows || []).map((r) => {
+    const val = Number(r.valor_total_centavos || 0);
+    return {
+      produtoId: r.produto_id,
+      codigo: r.produto_codigo ? formatarCodigo('PROD', r.produto_codigo) : null,
+      nome: r.produto_nome,
+      unidadeMedida: r.unidade_medida,
+      quantidadeTotal: Number(r.quantidade_micros || 0) / 1_000_000,
+      valorTotalCentavos: val,
+      percentualParticipacao: totalAbcCentavos > 0 ? Number(((val * 100) / totalAbcCentavos).toFixed(2)) : 0,
+    };
+  });
+
   return {
     filtros: {
       dataInicial: dataInicial || null,
@@ -1718,6 +1759,17 @@ export async function gerarRelatorioVendas(filtros = {}) {
       origemVenda: origemVenda || 'TODOS',
     },
     linhas,
+    comparativoOrigem: {
+      pedidos: {
+        quantidade: Number(origemRow?.qtdPedidos || 0),
+        valorTotalCentavos: Number(origemRow?.valPedidosCentavos || 0),
+      },
+      pdv: {
+        quantidade: Number(origemRow?.qtdPdv || 0),
+        valorTotalCentavos: Number(origemRow?.valPdvCentavos || 0),
+      },
+    },
+    curvaAbcProdutos,
     resumo: {
       quantidadePedidos,
       valorTotalCentavos,
@@ -1775,17 +1827,40 @@ export async function finalizarVendaPdv(payload = {}, usuario) {
     throw erro('Identificador de operação inválido.');
   }
   const opId = opBruto ? opBruto.toLowerCase() : crypto.randomUUID();
+  const caixaAberto = await get(`SELECT id FROM pdv_caixas WHERE status = 'ABERTO' LIMIT 1`);
+  if (!caixaAberto) {
+    throw erro('É necessário abrir o caixa antes de finalizar vendas no PDV.', 409);
+  }
   const depositoId = String(payload?.depositoId || payload?.deposito_id || '').trim();
   if (!depositoId) throw erro('Selecione o depósito para baixa de estoque.');
 
   const receberAgora = Boolean(payload?.receberAgora);
   const contaBancariaId = String(payload?.contaBancariaId || payload?.conta_bancaria_id || '').trim();
   const formaPagamento = String(payload?.formaPagamento || payload?.forma_pagamento || 'DINHEIRO').trim().toUpperCase();
+  const pagamentosMistoRaw = Array.isArray(payload?.pagamentos) ? payload.pagamentos : [];
+  const pagamentosMisto = pagamentosMistoRaw
+    .map((pg) => ({
+      formaPagamento: String(pg?.formaPagamento || pg?.forma_pagamento || '').trim().toUpperCase(),
+      contaBancariaId: String(pg?.contaBancariaId || pg?.conta_bancaria_id || '').trim(),
+      valorCentavos: Number(pg?.valorCentavos ?? pg?.valor_centavos ?? 0),
+    }))
+    .filter((pg) => pg.valorCentavos > 0);
+
   if (receberAgora) {
     if (!temPermPdv && !usuarioTemPermissaoEspecial(usuario, 'financeiro.contas_receber.receber')) {
       throw erro('Acesso negado: permissão financeiro.contas_receber.receber necessária para baixar no ato.', 403);
     }
-    if (!contaBancariaId) throw erro('Selecione a conta bancária para recebimento no PDV.');
+    if (pagamentosMisto.length > 0) {
+      for (const pg of pagamentosMisto) {
+        if (!pg.formaPagamento) throw erro('Informe a forma de pagamento de todas as parcelas do pagamento misto.');
+        if (!pg.contaBancariaId) throw erro('Selecione a conta bancária de todas as formas do pagamento misto.');
+        if (!Number.isInteger(pg.valorCentavos) || pg.valorCentavos <= 0) {
+          throw erro('Informe valores válidos em centavos no pagamento misto.');
+        }
+      }
+    } else if (!contaBancariaId) {
+      throw erro('Selecione a conta bancária para recebimento no PDV.');
+    }
   }
 
   const semIdentificacaoCliente = !String(payload?.clienteId || payload?.cliente_id || '').trim();
@@ -1879,22 +1954,48 @@ export async function finalizarVendaPdv(payload = {}, usuario) {
       const parc = contaReceber.parcelas[0];
       const valorRec = Number(parc.saldo_centavos ?? parc.saldoCentavos ?? parc.valor_original_centavos ?? parc.valorOriginalCentavos ?? 0);
       if (valorRec > 0) {
-        const opRec = gerarUuidV4Deterministico('PDV_RECEBIMENTO', opId);
-        const recRes = await registrarRecebimento(
-          contaReceber.id,
-          parc.id,
-          {
-            operacaoId: opRec,
-            contaBancariaId,
-            formaPagamento,
-            valorCentavos: valorRec,
-            dataRecebimento: hojeLocal,
-            observacoes: `Recebimento automático PDV (${pedido.codigoFormatado})`,
-          },
-          usuarioVenda
-        );
-        contaReceber = recRes.conta || contaReceber;
-        recebimentoRealizado = true;
+        if (pagamentosMisto.length > 0) {
+          const somaMisto = pagamentosMisto.reduce((acc, pg) => acc + pg.valorCentavos, 0);
+          if (somaMisto !== valorRec) {
+            throw erro(`A soma do pagamento misto (${(somaMisto / 100).toFixed(2)}) deve ser igual ao total da venda (${(valorRec / 100).toFixed(2)}).`);
+          }
+          for (let i = 0; i < pagamentosMisto.length; i += 1) {
+            const pg = pagamentosMisto[i];
+            const opRec = gerarUuidV4Deterministico('PDV_RECEBIMENTO', `${opId}_${i}`);
+            const recRes = await registrarRecebimento(
+              contaReceber.id,
+              parc.id,
+              {
+                operacaoId: opRec,
+                contaBancariaId: pg.contaBancariaId,
+                formaPagamento: pg.formaPagamento,
+                valorCentavos: pg.valorCentavos,
+                dataRecebimento: hojeLocal,
+                observacoes: `Recebimento misto PDV (${pedido.codigoFormatado}) - ${pg.formaPagamento}`,
+              },
+              usuarioVenda
+            );
+            contaReceber = recRes.conta || contaReceber;
+          }
+          recebimentoRealizado = true;
+        } else {
+          const opRec = gerarUuidV4Deterministico('PDV_RECEBIMENTO', opId);
+          const recRes = await registrarRecebimento(
+            contaReceber.id,
+            parc.id,
+            {
+              operacaoId: opRec,
+              contaBancariaId,
+              formaPagamento,
+              valorCentavos: valorRec,
+              dataRecebimento: hojeLocal,
+              observacoes: `Recebimento automático PDV (${pedido.codigoFormatado})`,
+            },
+            usuarioVenda
+          );
+          contaReceber = recRes.conta || contaReceber;
+          recebimentoRealizado = true;
+        }
       }
     }
 
@@ -1917,19 +2018,29 @@ export async function finalizarVendaPdv(payload = {}, usuario) {
       `SELECT id FROM pdv_caixas WHERE status = 'ABERTO' ORDER BY datetime(aberto_em) DESC LIMIT 1`
     );
     if (caixaAberto?.id) {
-      const formaVenda = receberAgora ? formaPagamento : 'A_PRAZO';
-      await run(
-        `INSERT INTO pdv_caixa_vendas (id, caixa_id, pedido_id, forma_pagamento, valor_centavos, criado_em)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          crypto.randomUUID(),
-          caixaAberto.id,
-          pedidoFinal.id,
-          formaVenda,
-          Number(pedidoFinal.valorTotalCentavos || 0),
-          agoraIso(),
-        ]
-      );
+      if (receberAgora && pagamentosMisto.length > 0) {
+        for (const pg of pagamentosMisto) {
+          await run(
+            `INSERT INTO pdv_caixa_vendas (id, caixa_id, pedido_id, forma_pagamento, valor_centavos, criado_em)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [crypto.randomUUID(), caixaAberto.id, pedidoFinal.id, pg.formaPagamento, pg.valorCentavos, agoraIso()]
+          );
+        }
+      } else {
+        const formaVenda = receberAgora ? formaPagamento : 'A_PRAZO';
+        await run(
+          `INSERT INTO pdv_caixa_vendas (id, caixa_id, pedido_id, forma_pagamento, valor_centavos, criado_em)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            crypto.randomUUID(),
+            caixaAberto.id,
+            pedidoFinal.id,
+            formaVenda,
+            Number(pedidoFinal.valorTotalCentavos || 0),
+            agoraIso(),
+          ]
+        );
+      }
     }
 
     return {
@@ -2112,6 +2223,10 @@ export async function fecharCaixaPdv(payload = {}, usuario) {
   return calcularResumoCaixaPdv(fechado);
 }
 
+function codigoPdvExibicao(pedido) {
+  return pedido?.codigo_pdv_formatado || `PV${String(pedido?.codigo || 0).padStart(6, '0')}`;
+}
+
 export async function estornarVendaPdv(pedidoId, payload = {}, usuario) {
   const temPermEstorno = usuarioTemPermissaoEspecial(usuario, 'vendas.pdv.estornar');
   if (!temPermEstorno && !usuarioTemPermissaoEspecial(usuario, 'vendas.pedido.cancelar')) {
@@ -2199,8 +2314,8 @@ export async function estornarVendaPdv(pedidoId, payload = {}, usuario) {
           operacaoId: gerarUuidV4Deterministico('PDV_ESTORNO_EST', r.id),
           depositoId: r.deposito_id,
           quantidade: qtdDecimal,
-          motivo: `Estorno de venda PDV ${atual.codigo_formatado}`,
-          referencia: atual.codigo_formatado,
+          motivo: `Estorno de venda PDV ${codigoPdvExibicao(atual)}`,
+          referencia: codigoPdvExibicao(atual),
           origem: 'ESTORNO_PDV',
         },
         usuarioAcao
@@ -2216,7 +2331,7 @@ export async function estornarVendaPdv(pedidoId, payload = {}, usuario) {
       entidade: 'PEDIDO_VENDA',
       entidadeId: atual.id,
       evento: 'ESTORNADO_PDV',
-      dados: { codigo: atual.codigo_formatado, motivo },
+      dados: { codigo: codigoPdvExibicao(atual), motivo },
       usuario: usuarioAcao,
       permissaoUtilizada: 'vendas.pdv.estornar',
     });
@@ -2247,7 +2362,7 @@ export async function listarVendasPdv({ limite = 50 } = {}) {
   return rows.map((r) => ({
     id: r.id,
     codigo: r.codigo,
-    codigoFormatado: r.codigo_formatado,
+    codigoFormatado: `PV${String(r.codigo || 0).padStart(6, '0')}`,
     codigoPdvNumero: r.codigo_pdv_numero || null,
     codigoPdvFormatado: r.codigo_pdv_formatado || null,
     clienteId: String(r.observacoes || '').includes('[SEM_CLIENTE]') ? null : r.cliente_id,

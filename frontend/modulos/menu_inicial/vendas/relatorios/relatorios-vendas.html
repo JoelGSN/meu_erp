@@ -65,11 +65,14 @@
       <div class="acoes-linha">
         <button id="btnConsultarRelVendas" type="button" data-permissao="vendas.relatorios.visualizar">Consultar</button>
         <button id="btnExportarCsvVendas" class="sec" type="button" data-permissao="vendas.relatorios.exportar">Exportar CSV</button>
+        <button id="btnImprimirRelVendas" class="sec" type="button" data-permissao="vendas.relatorios.visualizar">Imprimir / PDF</button>
       </div>
       <p id="statusRelVendas" class="status-msg" role="status"></p>
 
       <div class="resumo-totais" style="margin-top:12px;">
         <span>Pedidos listados: <strong id="resQtdPedidos">0</strong></span>
+        <span>Por Pedidos: <strong id="resQtdOrigemPedido">0</strong> (<strong id="resValorOrigemPedido">R$ 0,00</strong>)</span>
+        <span>Por PDV: <strong id="resQtdOrigemPdv">0</strong> (<strong id="resValorOrigemPdv">R$ 0,00</strong>)</span>
         <span>Faturados: <strong id="resQtdFaturados">0</strong> (<strong id="resValorFaturados">R$ 0,00</strong>)</span>
         <span>Não faturados: <strong id="resQtdNaoFaturados">0</strong> (<strong id="resValorNaoFaturados">R$ 0,00</strong>)</span>
         <span>Cancelados: <strong id="resQtdCancelados">0</strong></span>
@@ -91,6 +94,22 @@
           </tr>
         </thead>
         <tbody id="tbodyRelVendas"></tbody>
+      </table>
+
+      <h3 style="margin-top:20px;">Curva ABC — Produtos Mais Vendidos (Top 20)</h3>
+      <table style="margin-top:8px;">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Código</th>
+            <th>Produto</th>
+            <th>Unidade</th>
+            <th>Quantidade</th>
+            <th>Valor Total</th>
+            <th>Participação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyCurvaAbcVendas"></tbody>
       </table>
     </section>
   </div>

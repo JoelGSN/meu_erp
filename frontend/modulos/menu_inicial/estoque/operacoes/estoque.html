@@ -25,7 +25,7 @@
     <section class="indicadores" aria-label="Indicadores do estoque" data-any-permissao="estoque.posicao.visualizar,estoque.movimentacao.registrar">
       <div class="card"><div class="meta">Produtos ativos</div><div class="bal" id="indAtivos">0</div></div>
       <div class="card" id="cardSemSaldo"><div class="meta">Sem saldo</div><div class="bal" id="indSemSaldo">0</div></div>
-      <div class="card" id="cardAbaixoMinimo"><div class="meta">Abaixo do mínimo</div><div class="bal" id="indAbaixoMinimo">0</div></div>
+      <div class="card" id="cardAbaixoMinimo" style="cursor:pointer;" title="Clique para filtrar itens abaixo do mínimo"><div class="meta">Abaixo do mínimo</div><div class="bal" id="indAbaixoMinimo">0</div></div>
       <div class="card" id="cardPontoReposicao"><div class="meta">Ponto de reposição</div><div class="bal" id="indPontoReposicao">0</div></div>
       <div class="card" id="cardAcimaMaximo"><div class="meta">Acima do máximo</div><div class="bal" id="indAcimaMaximo">0</div></div>
       <div class="card" id="cardSemDeposito"><div class="meta">Em Sem depósito</div><div class="bal" id="indSemDeposito">0</div></div>
@@ -59,6 +59,7 @@
           <div><label for="filtroSaldo">Saldo</label><select id="filtroSaldo"><option value="TODOS">Todos</option><option value="POSITIVO">Saldo positivo</option><option value="ZERADO">Sem saldo</option><option value="SEM_DEPOSITO">Com saldo em Sem depósito</option></select></div>
           <div><label for="filtroStatus">Status</label><select id="filtroStatus"><option value="ATIVO">Ativos</option><option value="TODOS">Todos</option><option value="INATIVO">Inativos</option></select></div>
           <button id="btnFiltrar" class="sec" type="button">Filtrar</button>
+          <a id="btnSolicitarReposicaoEstoque" class="link-botao sec" href="/solicitacao-compra.html?reposicao=1" data-permissao="compras.solicitacao.criar">Solicitar Compra (Mínimo)</a>
         </div>
         <div id="statusPosicao" class="status" role="status"></div>
         <div class="table-wrap">

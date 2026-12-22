@@ -67,6 +67,8 @@ const CATALOGO_PERMISSOES = [
   { codigo: 'vendas.relatorios.exportar', modulo: 'VENDAS', descricao: 'Exportar relatórios de vendas em CSV' },
 
   { codigo: 'fiscal.nf.lancar', modulo: 'FISCAL', descricao: 'Lançar Notas Fiscais no módulo Fiscal' },
+  { codigo: 'fiscal.sped.visualizar', modulo: 'FISCAL', descricao: 'Visualizar e exportar SPED Gerencial / Relatório Fiscal completo' },
+  { codigo: 'fiscal.fechamento.gerenciar', modulo: 'FISCAL', descricao: 'Fechar e reabrir períodos fiscais (trava de alterações)' },
 
   { codigo: 'financeiro.contas_pagar.visualizar', modulo: 'FINANCEIRO_PAGAR', descricao: 'Visualizar Contas a Pagar' },
   { codigo: 'financeiro.contas_pagar.criar', modulo: 'FINANCEIRO_PAGAR', descricao: 'Criar títulos manuais no Contas a Pagar' },
@@ -130,7 +132,7 @@ const PERFIS_PADRAO = [
     nome: 'Fiscal',
     setor: 'FISCAL',
     descricao: 'Lançamento de Notas Fiscais vinculadas a recebimentos e consulta de tipos de documento.',
-    permissoes: ['fiscal.nf.lancar', 'cadastros.tipos_documento.acessar'],
+    permissoes: ['fiscal.nf.lancar', 'fiscal.sped.visualizar', 'fiscal.fechamento.gerenciar', 'cadastros.tipos_documento.acessar'],
   },
   {
     codigo: 'FINANCEIRO_PAGAR',

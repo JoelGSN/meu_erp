@@ -8,6 +8,7 @@ import {
   criarSolicitacaoCompra, listarSolicitacoesCompra, obterSolicitacaoCompra,
   criarOrdensCompra, listarOrdensCompra, obterOrdemCompra, cancelarOrdemCompra,
   registrarRecebimentoCompra, estornarRecebimentoCompra, listarHistoricoCompras,
+  listarUltimasComprasProdutos,
 } from '../compras/compras.js';
 import { exigirAlgumaPermissaoEspecial, exigirPermissaoEspecial, ipDoReq } from './helpers.js';
 
@@ -32,6 +33,13 @@ export function criarRouterCompras() {
 
   router.get('/api/compras/produtos-reposicao', exigirAlgumaPermissaoEspecial(['compras.solicitacao.criar', 'compras.ordem.visualizar', 'compras.ordem.criar']), async (_req, res, next) => {
     try { res.json({ ok: true, produtos: await listarProdutosReposicaoCompras() }); } catch (e) { next(e); }
+  });
+
+  router.get('/api/compras/produtos/ultimas-compras', exigirAlgumaPermissaoEspecial(['compras.ordem.visualizar', 'compras.ordem.criar']), async (req, res, next) => {
+    try {
+      const ids = String(req.query?.produtoIds || '').split(',').map((s) => s.trim()).filter(Boolean);
+      res.json({ ok: true, historico: await listarUltimasComprasProdutos(ids) });
+    } catch (e) { next(e); }
   });
 
   router.get('/api/compras/fornecedores', exigirAlgumaPermissaoEspecial(['compras.ordem.visualizar', 'compras.ordem.criar']), async (req, res, next) => {

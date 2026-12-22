@@ -56,6 +56,8 @@
     }
   }
 
+  let ultimasContasResumo = [];
+
   async function carregarResumo() {
     setStatus('statusResFin', 'Carregando posição financeira...');
     const params = new URLSearchParams();
@@ -63,10 +65,11 @@
     if (el('resFinDataFim')?.value) params.set('dataFinal', el('resFinDataFim').value);
     const [fc, bancosRes] = await Promise.all([
       api(`/api/financeiro/fluxo-caixa?${params.toString()}`),
-      api('/api/financeiro/bancos').catch(() => ({ contas: [] })),
+      api('/api/financeiro/bancos/saldos').catch(() => ({ contas: [] })),
     ]);
     const res = fc.resumo || {};
     const contas = bancosRes.contas || [];
+    ultimasContasResumo = contas;
     const totalBancos = contas.reduce((s, b) => s + Number(b.saldoAtualCentavos || 0), 0);
 
     el('resFinBancos').textContent = moeda(totalBancos);
@@ -89,11 +92,11 @@
       for (const b of contas) {
         const tr = document.createElement('tr');
         [
-          b.nome || '—',
-          b.bancoNome || b.codigo || '—',
+          b.nome || b.nomeBanco || '—',
+          b.nomeBanco || b.bancoNome || b.codigo || '—',
           moeda(b.saldoInicialCentavos || 0),
-          moeda(b.entradasCentavos || 0),
-          moeda(b.saidasCentavos || 0),
+          moeda(b.totalEntradasCentavos ?? b.entradasCentavos ?? 0),
+          moeda(b.totalSaidasCentavos ?? b.saidasCentavos ?? 0),
           moeda(b.saldoAtualCentavos || 0),
         ].forEach((txt) => {
           const td = document.createElement('td');
@@ -104,6 +107,10 @@
       }
     }
     setStatus('statusResFin', '');
+  }
+
+  function nfTxt(l) {
+    return l?.numero_nf ? `${l.numero_nf}${l.serie_nf ? `/${l.serie_nf}` : ''}` : '—';
   }
 
   async function consultarCR() {
@@ -126,8 +133,8 @@
 
     const trH = document.createElement('tr');
     const cols = tipo === 'RECEBIMENTOS_PERIODO'
-      ? ['Título', 'Sacado', 'Parcela', 'Data Recebimento', 'Forma', 'Valor', 'Usuário']
-      : ['Título', 'Sacado', 'Descrição', 'Próx. Vencimento', 'Valor', 'Recebido', 'Saldo', 'Status'];
+      ? ['NF', 'Título', 'Cód. Cliente', 'Cliente', 'Descrição', 'Documento', 'Parcela', 'Data Recebimento', 'Forma', 'Valor', 'Usuário']
+      : ['NF', 'Título', 'Cód. Cliente', 'Cliente', 'Descrição', 'Documento', 'Próx. Vencimento', 'Valor', 'Recebido', 'Saldo', 'Status'];
     cols.forEach((c) => { const th = document.createElement('th'); th.textContent = c; trH.appendChild(th); });
     thead.appendChild(trH);
 
@@ -145,8 +152,8 @@
     for (const l of linhas) {
       const tr = document.createElement('tr');
       const vals = tipo === 'RECEBIMENTOS_PERIODO'
-        ? [l.titulo || '—', l.sacado || '—', String(l.parcela || '—'), dataBr(l.dataEfetiva), l.forma || '—', moedaReais(l.valor), l.usuario || '—']
-        : [l.numero || '—', l.sacado || '—', l.descricao || '—', dataBr(l.proximo_vencimento), moeda(l.valor_reconhecido_centavos), moeda(l.recebido_centavos), moeda(l.saldo_centavos), l.status_exibicao || l.status || '—'];
+        ? [nfTxt(l), l.titulo || '—', l.cliente_codigo || '—', l.sacado || '—', l.descricao || '—', l.numero_documento || '—', String(l.parcela || '—'), dataBr(l.dataEfetiva), l.forma || '—', moedaReais(l.valor), l.usuario || '—']
+        : [nfTxt(l), l.numero || '—', l.cliente_codigo || '—', l.sacado || '—', l.descricao || '—', l.numero_documento || '—', dataBr(l.proximo_vencimento), moeda(l.valor_reconhecido_centavos), moeda(l.recebido_centavos), moeda(l.saldo_centavos), l.status_exibicao || l.status || '—'];
       vals.forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
       tbody.appendChild(tr);
     }
@@ -177,10 +184,10 @@
 
     const trH = document.createElement('tr');
     const cols = tipo === 'PAGAMENTOS_REALIZADOS'
-      ? ['Título', 'Fornecedor', 'Parcela', 'Data Pagamento', 'Forma', 'Documento', 'Valor', 'Usuário']
+      ? ['NF', 'Título', 'Fornecedor', 'Parcela', 'Data Pagamento', 'Forma', 'Documento', 'Valor', 'Usuário']
       : (tipo === 'HISTORICO_ESTORNOS'
         ? ['Título', 'Fornecedor', 'Parcela', 'Valor Estornado', 'Justificativa', 'Usuário']
-        : ['Título', 'Parcela', 'Fornecedor', 'Descrição', 'Vencimento', 'Valor', 'Pago', 'Saldo', 'Status']);
+        : ['NF', 'Título', 'Parcela', 'Fornecedor', 'Descrição', 'Vencimento', 'Valor', 'Pago', 'Saldo', 'Status']);
     cols.forEach((c) => { const th = document.createElement('th'); th.textContent = c; trH.appendChild(th); });
     thead.appendChild(trH);
 
@@ -198,10 +205,10 @@
     for (const l of linhas) {
       const tr = document.createElement('tr');
       const vals = tipo === 'PAGAMENTOS_REALIZADOS'
-        ? [l.titulo || '—', l.fornecedor || '—', String(l.parcela || '—'), dataBr(l.dataEfetiva), l.forma || '—', l.documento || '—', moedaReais(l.valor), l.usuario || '—']
+        ? [nfTxt(l), l.titulo || '—', l.fornecedor || '—', String(l.parcela || '—'), dataBr(l.dataEfetiva), l.forma || '—', l.documento || '—', moedaReais(l.valor), l.usuario || '—']
         : (tipo === 'HISTORICO_ESTORNOS'
           ? [l.titulo || '—', l.fornecedor || '—', String(l.parcela || '—'), moedaReais(l.valor), l.justificativa || '—', l.usuario || '—']
-          : [l.conta_numero || l.numero || '—', `${l.numero || ''}/${l.total_parcelas || ''}`, l.fornecedor || l.fornecedor_nome || l.favorecido || '—', l.descricao || '—', dataBr(l.vencimento), moeda(l.valor_parcela_centavos || l.valor_original_centavos), moeda(l.valor_pago_centavos || 0), moeda(l.saldo_centavos || 0), l.status_exibicao || l.status || '—']);
+          : [nfTxt(l), l.conta_numero || l.numero || '—', `${l.numero || ''}/${l.total_parcelas || ''}`, l.fornecedor || l.fornecedor_nome || l.favorecido || '—', l.descricao || '—', dataBr(l.vencimento), moeda(l.valor_parcela_centavos || l.valor_original_centavos), moeda(l.valor_pago_centavos || 0), moeda(l.saldo_centavos || 0), l.status_exibicao || l.status || '—']);
       vals.forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
       tbody.appendChild(tr);
     }
@@ -242,6 +249,32 @@
   });
 
   el('btnAtualizarResFin')?.addEventListener('click', () => carregarResumo().catch((e) => setStatus('statusResFin', e.message, true)));
+  el('btnExportarResFinCsv')?.addEventListener('click', () => {
+    if (!ultimasContasResumo.length) return setStatus('statusResFin', 'Nenhuma conta carregada para exportar.', true);
+    const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const num = (c) => (Number(c || 0) / 100).toFixed(2).replace('.', ',');
+    const linhas = [
+      ['Conta', 'Banco', 'Saldo_Inicial_BRL', 'Entradas_BRL', 'Saidas_BRL', 'Saldo_Atual_BRL'],
+      ...ultimasContasResumo.map((b) => [
+        b.nome || b.nomeBanco || '',
+        b.nomeBanco || b.bancoNome || b.codigo || '',
+        num(b.saldoInicialCentavos),
+        num(b.totalEntradasCentavos ?? b.entradasCentavos ?? 0),
+        num(b.totalSaidasCentavos ?? b.saidasCentavos ?? 0),
+        num(b.saldoAtualCentavos),
+      ]),
+    ];
+    const csv = '\uFEFF' + linhas.map((l) => l.map(escCsv).join(';')).join('\r\n') + '\r\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `resumo-bancos-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
   el('btnConsultarRelCR')?.addEventListener('click', () => consultarCR().catch((e) => setStatus('statusRelCR', e.message, true)));
   el('btnConsultarRelCP')?.addEventListener('click', () => consultarCP().catch((e) => setStatus('statusRelCP', e.message, true)));
   el('btnImprimirRelFin')?.addEventListener('click', () => window.print());

@@ -7,6 +7,8 @@
     <nav class="topbar-acoes">
       <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
       <a class="link-botao sec btn-topo nav-contexto" href="/menu-financeiro.html">Financeiro</a>
+      <button id="btnAbrirRelatorios" class="sec btn-topo" data-permissao="financeiro.contas_pagar.relatorios" type="button">Relatórios Gerenciais</button>
+      <button id="btnNovoTitulo" class="btn-topo" data-permissao="financeiro.contas_pagar.criar" type="button">Novo lançamento / NF</button>
       <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
       <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
     </nav>
@@ -25,7 +27,7 @@
     </div>
 
     <div class="grade-campos">
-      <div><label for="filtroBusca">Busca geral</label><input id="filtroBusca" placeholder="Título, fornecedor, documento ou Ordem"/></div>
+      <div><label for="filtroBusca">Busca geral</label><input id="filtroBusca" type="search" placeholder="Título, fornecedor, NF/documento ou Ordem"/></div>
       <div><label for="filtroStatus">Situação</label><select id="filtroStatus"><option value="">Ativos (todos)</option><option value="EM_ABERTO">Em aberto</option><option value="PARCIALMENTE_PAGO">Parcialmente pago</option><option value="VENCIDO">Vencido</option><option value="PAGO">Pago</option><option value="CANCELADO">Cancelados</option></select></div>
       <div><label for="filtroConferencia">Conferência</label><select id="filtroConferencia"><option value="">Todas</option><option value="PENDENTE_CONFERENCIA">Pendente de conferência</option><option value="CONFERIDO">Conferido</option></select></div>
       <div><label for="filtroOrigem">Origem</label><select id="filtroOrigem"><option value="">Todas</option><option value="MANUAL">Manual</option><option value="ORDEM_DE_COMPRA">Suprimentos / NF</option><option value="OUTRA_ORIGEM">Outra origem</option></select></div>
@@ -39,10 +41,9 @@
 
     <div class="linha-acoes">
       <button id="btnFiltrarContas" class="sec" type="button">Aplicar filtros</button>
+      <button id="btnVencendoHojeCP" class="sec" type="button">Vencendo hoje</button>
       <button id="btnLimparContas" class="sec" type="button">Limpar</button>
       <button id="btnPagarLote" class="sec" data-permissao="financeiro.contas_pagar.pagar" type="button">Pagar selecionadas (Lote)</button>
-      <button id="btnAbrirRelatorios" class="sec" data-permissao="financeiro.contas_pagar.relatorios" type="button">Relatórios Gerenciais</button>
-      <button id="btnNovoTitulo" data-permissao="financeiro.contas_pagar.criar" type="button">Novo lançamento / NF</button>
     </div>
 
     <div class="table-wrap">
@@ -107,6 +108,8 @@
       <div class="grade-campos" style="margin-bottom:8px;">
         <div><label for="condicaoPagamentoConta">Condição de pagamento (auto-preenchimento)</label><select id="condicaoPagamentoConta"><option value="">Definir parcelas manualmente</option></select></div>
         <div style="display:flex;align-items:end;"><button id="btnAplicarCondicao" class="sec" type="button" style="width:auto;margin:0;">Gerar parcelas</button></div>
+        <div><label for="cpRepeticaoMeses">Despesa fixa: repetir por (meses)</label><input id="cpRepeticaoMeses" type="number" min="2" max="36" value="12" /></div>
+        <div style="display:flex;align-items:end;"><button id="btnGerarRecorrenciaCp" class="sec" type="button" style="width:auto;margin:0;">Gerar despesa mensal</button></div>
       </div>
       <div class="table-wrap"><table><thead><tr><th>Nº</th><th>Vencimento</th><th>Valor</th><th>Ação</th></tr></thead><tbody id="tbodyParcelasForm"></tbody></table></div>
       <div class="linha-acoes"><button id="btnAdicionarParcela" class="sec" type="button">Adicionar parcela</button><span id="somaParcelas" class="permissao-aviso">Soma: R$ 0,00</span></div>

@@ -579,3 +579,55 @@ export async function estornarRecebimentoCompra(idOrdem,idRecebimento,payload,us
 export async function listarHistoricoCompras(entidade,idEntidade) {
   return all(`SELECT id,evento,dados_json,usuario_id,usuario_nome,permissao_utilizada,criado_em FROM compras_historico WHERE entidade=? AND entidade_id=? ORDER BY criado_em DESC`,[entidade,idEntidade]);
 }
+
+export async function listarUltimasComprasProdutos(produtoIds = []) {
+  const ids = [...new Set((Array.isArray(produtoIds) ? produtoIds : []).map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 50);
+  if (!ids.length) return [];
+  const ph = ids.map(() => '?').join(',');
+  const rows = await all(
+    `SELECT oi.produto_id,
+            oi.codigo_produto,
+            oi.nome_produto,
+            oi.unidade_medida,
+            oi.quantidade_micros,
+            oi.valor_unitario_centavos,
+            oi.desconto_centavos,
+            o.id AS ordem_id,
+            printf('OC%06d', o.codigo) AS ordem_numero,
+            o.criado_em AS data_compra,
+            o.frete_centavos,
+            f.nome_sistema AS fornecedor_nome
+     FROM ordens_compra_itens oi
+     JOIN ordens_compra o ON o.id = oi.ordem_id
+     JOIN fornecedores f ON f.id = o.fornecedor_id
+     WHERE o.status <> 'CANCELADA' AND oi.produto_id IN (${ph})
+     ORDER BY datetime(o.criado_em) DESC, o.codigo DESC, oi.criado_em DESC`,
+    ids
+  );
+  const contagemPorProd = new Map();
+  const resultado = [];
+  for (const r of rows) {
+    const qtd = contagemPorProd.get(r.produto_id) || 0;
+    if (qtd >= 2) continue;
+    contagemPorProd.set(r.produto_id, qtd + 1);
+    const freteCent = Number(r.frete_centavos || 0);
+    const descCent = Number(r.desconto_centavos || 0);
+    resultado.push({
+      produtoId: r.produto_id,
+      codigoProduto: r.codigo_produto,
+      nomeProduto: r.nome_produto,
+      unidadeMedida: r.unidade_medida,
+      ordemId: r.ordem_id,
+      ordemNumero: r.ordem_numero,
+      fornecedorNome: r.fornecedor_nome,
+      dataCompra: r.data_compra,
+      quantidade: Number(r.quantidade_micros || 0) / 1e6,
+      valorUnitario: Number(r.valor_unitario_centavos || 0) / 100,
+      teveFrete: freteCent > 0,
+      valorFrete: freteCent / 100,
+      teveDesconto: descCent > 0,
+      valorDesconto: descCent / 100,
+    });
+  }
+  return resultado;
+}

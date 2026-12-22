@@ -172,38 +172,49 @@
     const tbody = $('tbodyPosicao');
     const produtos = data.produtos || [];
     if (!produtos.length) {
-      tbody.innerHTML = '<tr><td colspan="10" class="muted">Nenhum produto encontrado para os filtros informados.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 10;
+      td.className = 'muted';
+      td.textContent = 'Nenhum produto encontrado para os filtros informados.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
     } else {
       tbody.replaceChildren(...produtos.map((p) => {
         const tr = document.createElement('tr');
         const minMax = (p.estoqueMinimo !== null || p.estoqueMaximo !== null)
           ? `${p.estoqueMinimo !== null ? fmt(p.estoqueMinimo) : '—'} / ${p.estoqueMaximo !== null ? fmt(p.estoqueMaximo) : '—'}`
           : '—';
-        tr.innerHTML = `
-          <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
-          <td><span class="badge-sit ${p.situacaoEstoque}"></span></td>
-          <td><div class="acoes-linha">
-            <button type="button" class="sec" data-rapida="entradas">Entrada</button>
-            <button type="button" class="sec" data-rapida="saidas">Saída</button>
-            <button type="button" class="sec" data-rapida="transferencias">Transferir</button>
-            <button type="button" class="sec" data-rapida="ajustes">Ajuste</button>
-          </div></td>
-        `;
-        tr.children[0].textContent = p.codigo;
-        tr.children[1].textContent = p.nome;
-        tr.children[2].textContent = p.marca || '—';
-        tr.children[3].textContent = p.modelo || '—';
-        tr.children[4].textContent = p.unidadeMedida;
-        tr.children[5].textContent = fmt(p.estoque);
-        tr.children[6].textContent = fmt(p.estoqueTotal);
-        tr.children[7].textContent = minMax;
-        tr.children[8].querySelector('span').textContent = SITUACAO_LABELS[p.situacaoEstoque] || p.situacaoEstoque;
-        const ativo = p.status === 'ATIVO';
-        tr.querySelectorAll('button').forEach((btn) => {
-          btn.dataset.id = p.id;
-          const mapa = { entradas: 'estoque.entrada.registrar', saidas: 'estoque.saida.registrar', transferencias: 'estoque.transferencia.registrar', ajustes: 'estoque.ajuste.registrar' };
-          btn.hidden = !ativo || !podeOperar(mapa[btn.dataset.rapida]);
+        [p.codigo, p.nome, p.marca || '—', p.modelo || '—', p.unidadeMedida, fmt(p.estoque), fmt(p.estoqueTotal), minMax].forEach((val) => {
+          const td = document.createElement('td');
+          td.textContent = val;
+          tr.appendChild(td);
         });
+        const tdSit = document.createElement('td');
+        const spSit = document.createElement('span');
+        spSit.className = 'badge-sit';
+        if (p.situacaoEstoque) spSit.classList.add(String(p.situacaoEstoque).replace(/[^A-Za-z0-9_-]/g, ''));
+        spSit.textContent = SITUACAO_LABELS[p.situacaoEstoque] || p.situacaoEstoque;
+        tdSit.appendChild(spSit);
+        tr.appendChild(tdSit);
+
+        const tdAc = document.createElement('td');
+        const box = document.createElement('div');
+        box.className = 'acoes-linha';
+        const ativo = p.status === 'ATIVO';
+        const mapa = { entradas: 'estoque.entrada.registrar', saidas: 'estoque.saida.registrar', transferencias: 'estoque.transferencia.registrar', ajustes: 'estoque.ajuste.registrar' };
+        [['entradas', 'Entrada'], ['saidas', 'Saída'], ['transferencias', 'Transferir'], ['ajustes', 'Ajuste']].forEach(([rapida, txt]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sec';
+          btn.dataset.rapida = rapida;
+          btn.dataset.id = p.id;
+          btn.textContent = txt;
+          btn.hidden = !ativo || !podeOperar(mapa[rapida]);
+          box.appendChild(btn);
+        });
+        tdAc.appendChild(box);
+        tr.appendChild(tdAc);
         return tr;
       }));
     }
@@ -411,7 +422,15 @@
     }
     tbody.replaceChildren(...lista.map((inv) => {
       const tr = document.createElement('tr');
-      tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td><button type="button" class="sec" data-inv-abrir>Abrir</button></td>';
+      for (let i = 0; i < 7; i += 1) tr.appendChild(document.createElement('td'));
+      const tdBtn = document.createElement('td');
+      const btnAbrir = document.createElement('button');
+      btnAbrir.type = 'button';
+      btnAbrir.className = 'sec';
+      btnAbrir.dataset.invAbrir = '';
+      btnAbrir.textContent = 'Abrir';
+      tdBtn.appendChild(btnAbrir);
+      tr.appendChild(tdBtn);
       tr.children[0].textContent = inv.codigo;
       tr.children[1].textContent = inv.depositoNome;
       tr.children[2].textContent = inv.status;
@@ -437,25 +456,44 @@
     const aberto = inv.status === 'ABERTO';
     $('tbodyInvItens').replaceChildren(...itens.map((it) => {
       const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td></td><td></td><td></td><td></td>
-        <td><input type="number" min="0" step="0.000001" class="input-contagem" data-contada /></td>
-        <td></td>
-        <td><input type="text" maxlength="500" class="input-contagem" style="width:160px;" data-obs /></td>
-      `;
-      tr.children[0].textContent = `${it.produtoCodigo} — ${it.produtoNome}`;
-      tr.children[1].textContent = it.unidadeMedida;
-      tr.children[2].textContent = it.saldoSistema === null ? 'Cega' : fmt(it.saldoSistema);
-      tr.children[3].textContent = it.movimentadoDurante === null ? 'Cega' : fmt(it.movimentadoDurante);
-      const inpContada = tr.querySelector('[data-contada]');
+      [
+        `${it.produtoCodigo} — ${it.produtoNome}`,
+        it.unidadeMedida,
+        it.saldoSistema === null ? 'Cega' : fmt(it.saldoSistema),
+        it.movimentadoDurante === null ? 'Cega' : fmt(it.movimentadoDurante),
+      ].forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      const tdCont = document.createElement('td');
+      const inpContada = document.createElement('input');
+      inpContada.type = 'number';
+      inpContada.min = '0';
+      inpContada.step = '0.000001';
+      inpContada.className = 'input-contagem';
+      inpContada.dataset.contada = '';
       inpContada.dataset.itemId = it.id;
       inpContada.value = it.quantidadeContada === null ? '' : it.quantidadeContada;
       inpContada.disabled = !aberto;
-      tr.children[5].textContent = it.diferenca === null ? (inv.contagemCega && aberto ? 'Cega' : '—') : fmt(it.diferenca);
-      const inpObs = tr.querySelector('[data-obs]');
+      tdCont.appendChild(inpContada);
+
+      const tdDif = document.createElement('td');
+      tdDif.textContent = it.diferenca === null ? (inv.contagemCega && aberto ? 'Cega' : '—') : fmt(it.diferenca);
+
+      const tdObs = document.createElement('td');
+      const inpObs = document.createElement('input');
+      inpObs.type = 'text';
+      inpObs.maxLength = 500;
+      inpObs.className = 'input-contagem';
+      inpObs.style.width = '160px';
+      inpObs.dataset.obs = '';
       inpObs.dataset.itemId = it.id;
       inpObs.value = it.observacao || '';
       inpObs.disabled = !aberto;
+      tdObs.appendChild(inpObs);
+
+      tr.append(tdCont, tdDif, tdObs);
       return tr;
     }));
   }
@@ -571,7 +609,7 @@
     } else {
       tbody.replaceChildren(...rows.map((m) => {
         const tr = document.createElement('tr');
-        tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+        for (let i = 0; i < 10; i += 1) tr.appendChild(document.createElement('td'));
         tr.children[0].textContent = new Date(m.criadoEm).toLocaleString('pt-BR');
         tr.children[1].textContent = `${m.codigoProduto} — ${m.produto}`;
         tr.children[2].textContent = m.tipo.replaceAll('_', ' ');
@@ -619,6 +657,10 @@
   $('btnFiltrar').addEventListener('click', () => { state.pagina = 1; carregarPosicao().catch((e) => mostrar('statusPosicao', e.message, true)); });
   ['filtroBusca', 'filtroMarca', 'filtroModelo'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('btnFiltrar').click(); } }));
   ['filtroDeposito', 'filtroSituacao', 'filtroSaldo', 'filtroStatus'].forEach((id) => $(id).addEventListener('change', () => $('btnFiltrar').click()));
+  $('cardAbaixoMinimo')?.addEventListener('click', () => {
+    $('filtroSituacao').value = 'ABAIXO_MINIMO';
+    $('btnFiltrar').click();
+  });
   $('btnAnterior').addEventListener('click', () => { if (state.pagina > 1) { state.pagina -= 1; carregarPosicao(); } });
   $('btnProxima').addEventListener('click', () => { if (state.pagina < state.paginas) { state.pagina += 1; carregarPosicao(); } });
 

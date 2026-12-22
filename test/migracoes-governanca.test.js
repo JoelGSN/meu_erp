@@ -45,16 +45,16 @@ test('Governança Migrações A & B: banco novo via migrate.js e idempotência e
   const res1 = await rodarCli('src/core/db/migrate.js', { dbPath });
   const json1 = JSON.parse(res1.stdout);
   assert.equal(json1.ok, true);
-  assert.equal(json1.totalRegistradas, 15);
+  assert.equal(json1.totalRegistradas, 17);
   assert.deepEqual(json1.integrityCheck, ['ok']);
   assert.equal(json1.foreignKeyErrors, 0);
 
   const db = abrirSqliteRo(dbPath);
   try {
     const migs = await allSql(db, 'SELECT versao, nome FROM schema_migrations ORDER BY versao');
-    assert.equal(migs.length, 15);
+    assert.equal(migs.length, 17);
     assert.deepEqual(migs[0], { versao: 1, nome: 'schema_base_erp' });
-    assert.deepEqual(migs[14], { versao: 15, nome: 'pdv_venda_numero' });
+    assert.deepEqual(migs[16], { versao: 17, nome: 'nota_fiscal_titulos' });
   } finally {
     await closeSqlite(db);
   }
@@ -64,7 +64,7 @@ test('Governança Migrações A & B: banco novo via migrate.js e idempotência e
   const json2 = JSON.parse(res2.stdout);
   assert.equal(json2.ok, true);
   assert.equal(json2.aplicadas, 'nenhuma (banco já atualizado)');
-  assert.equal(json2.totalRegistradas, 15);
+  assert.equal(json2.totalRegistradas, 17);
 });
 
 test('Governança Migrações C & E: banco 1..10 bloqueia startup e migrate aplica versões 11 e 12', async () => {
@@ -102,8 +102,8 @@ test('Governança Migrações C & E: banco 1..10 bloqueia startup e migrate apli
   // Cenário C: migrate aplica as versões 11, 12, 13, 14 e 15
   const resMig = await rodarCli('src/core/db/migrate.js', { dbPath });
   const jsonMig = JSON.parse(resMig.stdout);
-  assert.equal(jsonMig.aplicadas, '11 (tabela_margem_lucro), 12 (margem_lucro_vigencia), 13 (bancos_provedor_caixa), 14 (pdv_caixa_sessoes), 15 (pdv_venda_numero)');
-  assert.equal(jsonMig.totalRegistradas, 15);
+  assert.equal(jsonMig.aplicadas, '11 (tabela_margem_lucro), 12 (margem_lucro_vigencia), 13 (bancos_provedor_caixa), 14 (pdv_caixa_sessoes), 15 (pdv_venda_numero), 16 (fiscal_fechamentos), 17 (nota_fiscal_titulos)');
+  assert.equal(jsonMig.totalRegistradas, 17);
 });
 
 test('Governança Migrações D & F: startup não cria banco inexistente e aborta em banco parcial', async () => {
@@ -157,8 +157,8 @@ test('Governança Migrações G: bootstrap concorrente em dois processos simult�
   const j2 = JSON.parse(p2.stdout);
   assert.equal(j1.ok, true);
   assert.equal(j2.ok, true);
-  assert.equal(j1.totalRegistradas, 15);
-  assert.equal(j2.totalRegistradas, 15);
+  assert.equal(j1.totalRegistradas, 17);
+  assert.equal(j2.totalRegistradas, 17);
   assert.notEqual(j1.aplicadas, j2.aplicadas);
 });
 

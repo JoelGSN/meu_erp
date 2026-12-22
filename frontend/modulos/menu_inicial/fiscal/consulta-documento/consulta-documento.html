@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Consulta de Documento — Fiscal</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.css" />
+</head>
+<body data-any-permission="fiscal.sped.visualizar,fiscal.nf.lancar,fiscal.fechamento.gerenciar">
+<div class="wrap">
+  <header class="topbar compras-topo">
+    <div>
+      <h1>Consulta de Documento</h1>
+      <p class="sub">Rastreie qualquer número ou código de documento em todas as tabelas de movimentação (compras, vendas, PDV, financeiro, Pix e estoque).</p>
+    </div>
+    <nav class="topbar-acoes">
+      <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+      <a class="link-botao sec btn-topo nav-contexto" href="/fiscal-sped.html">SPED Gerencial</a>
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <h2>Consultar Documento</h2>
+    <div class="grade-campos">
+      <div style="grid-column: span 2;">
+        <label for="campoBuscaDocumento">Número ou Código do Documento (aceita 1 ou vários separados por vírgula ou quebra de linha)</label>
+        <textarea id="campoBuscaDocumento" rows="2" placeholder="Ex.: CP000001, PV000006, PDV000001, CR000002, NF 325797..." style="width:100%;resize:vertical;"></textarea>
+      </div>
+    </div>
+    <div class="linha-acoes" style="margin-top:12px;">
+      <button id="btnConsultarDocumento" type="button">Consultar Documento</button>
+      <button id="btnExportarConsultaDocCsv" class="sec" type="button">Exportar CSV</button>
+      <button id="btnLimparDocumento" class="sec" type="button">Limpar</button>
+    </div>
+    <p id="statusConsultaDoc" class="status-compras" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+      <h2 style="margin:0;">Resultados Encontrados</h2>
+      <span id="badgeTotalDocs" class="tag">0 registro(s)</span>
+    </div>
+    <div class="tabela-wrap">
+      <table class="tabela-compacta">
+        <thead>
+          <tr>
+            <th>Origem</th>
+            <th>Doc_Cod</th>
+            <th>Doc_Num</th>
+            <th>Tipo_Doc</th>
+            <th>Natureza</th>
+            <th>Fornecedor / Cliente / Produto</th>
+            <th>Data Inserção</th>
+            <th class="num">Valor (R$)</th>
+            <th>Status</th>
+            <th>Detalhes</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyConsultaDoc">
+          <tr><td colspan="11" class="vazio">Informe um número ou código de documento acima e clique em Consultar.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div id="modalAbrirDocumento" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.78);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#0f172a;border:1px solid #334155;border-radius:12px;width:95vw;max-width:1360px;height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.6);">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #1e293b;background:#111827;">
+      <div>
+        <strong id="modalDocTitulo" style="color:#f8fafc;font-size:15px;">Documento</strong>
+        <div id="modalDocSubtitulo" style="color:#94a3b8;font-size:12px;"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <a id="btnAbrirNovaAba" href="#" target="_blank" rel="noopener" class="link-botao sec btn-topo" style="text-decoration:none;">Abrir em nova aba</a>
+        <button id="btnFecharModalDoc" type="button" class="sec btn-topo">Fechar</button>
+      </div>
+    </div>
+    <iframe id="iframeDocumentoModulo" title="Módulo Original do Documento" style="flex:1;width:100%;border:0;background:#0b1220;"></iframe>
+  </div>
+</div>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
+<script src="/modulos/menu_inicial/fiscal/consulta-documento/consulta-documento.js"></script>
+</body>
+</html>

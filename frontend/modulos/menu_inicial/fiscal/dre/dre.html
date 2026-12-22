@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>DRE Gerencial — Competência e Caixa</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.css" />
+</head>
+<body data-any-permission="fiscal.sped.visualizar,fiscal.nf.lancar,financeiro.fluxo_caixa.visualizar">
+<div class="wrap">
+  <header class="topbar compras-topo">
+    <div>
+      <h1>DRE Gerencial</h1>
+      <p class="sub">Demonstração do Resultado do Exercício: apuração de lucro ou prejuízo por Competência (Receita - CMV - Despesas) e por Caixa (Recebimentos - Pagamentos).</p>
+    </div>
+    <nav class="topbar-acoes">
+      <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+      <a class="link-botao sec btn-topo nav-contexto" href="/fiscal-sped.html">SPED Gerencial</a>
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <h2>Período da Apuração</h2>
+    <div class="grade-campos">
+      <div>
+        <label for="dreCompetencia">Competência (Mês)</label>
+        <input id="dreCompetencia" type="month" />
+      </div>
+      <div>
+        <label for="dreDataInicial">Data Inicial</label>
+        <input id="dreDataInicial" type="date" />
+      </div>
+      <div>
+        <label for="dreDataFinal">Data Final</label>
+        <input id="dreDataFinal" type="date" />
+      </div>
+      <div>
+        <label for="dreRegime">Regime do DRE</label>
+        <select id="dreRegime">
+          <option value="AMBOS">Ambos (Competência e Caixa)</option>
+          <option value="COMPETENCIA">Somente Regime de Competência (Lucro/Prejuízo)</option>
+          <option value="CAIXA">Somente Regime de Caixa (Superávit/Déficit)</option>
+        </select>
+      </div>
+    </div>
+    <div class="linha-acoes" style="margin-top:12px;">
+      <button id="btnGerarDre" type="button">Gerar DRE</button>
+      <button id="btnExportarDreCsv" class="sec" type="button">Exportar CSV (Resumo)</button>
+      <button id="btnExportarDrePowerBi" class="sec" type="button">Exportar CSV (Power BI)</button>
+      <button id="btnImprimirDre" class="sec" type="button">Imprimir / PDF</button>
+    </div>
+    <p id="statusDre" class="status-compras" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Resumo Executivo — Lucro / Prejuízo</h2>
+    <div class="grade-campos">
+      <div id="cardDreComp" style="background:rgba(15,23,42,0.65);border:1px solid #334155;border-radius:10px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#e2e8f0;">Regime de Competência (Econômico)</strong>
+          <span id="badgeSitComp" class="tag">—</span>
+        </div>
+        <div id="valorResComp" style="font-size:24px;font-weight:700;margin-bottom:6px;">R$ 0,00</div>
+        <div id="detalheResComp" style="font-size:12px;color:#94a3b8;">Receita - CMV - Despesas Operacionais</div>
+      </div>
+
+      <div id="cardDreCaixa" style="background:rgba(15,23,42,0.65);border:1px solid #334155;border-radius:10px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#e2e8f0;">Regime de Caixa (Financeiro)</strong>
+          <span id="badgeSitCaixa" class="tag">—</span>
+        </div>
+        <div id="valorResCaixa" style="font-size:24px;font-weight:700;margin-bottom:6px;">R$ 0,00</div>
+        <div id="detalheResCaixa" style="font-size:12px;color:#94a3b8;">Recebimentos realizados - Pagamentos realizados</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="secDreCompetencia" class="panel">
+    <h2>Demonstrativo DRE — Regime de Competência</h2>
+    <div class="tabela-wrap">
+      <table class="tabela-compacta">
+        <thead>
+          <tr>
+            <th>Linha do Demonstrativo</th>
+            <th class="num">Valor (R$)</th>
+            <th>Observação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyDreCompetencia">
+          <tr><td colspan="3" class="vazio">Clique em Gerar DRE para carregar.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="secDreCaixa" class="panel">
+    <h2>Demonstrativo Financeiro — Regime de Caixa</h2>
+    <div class="tabela-wrap">
+      <table class="tabela-compacta">
+        <thead>
+          <tr>
+            <th>Linha do Fluxo</th>
+            <th class="num">Valor (R$)</th>
+            <th>Observação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyDreCaixa">
+          <tr><td colspan="3" class="vazio">Clique em Gerar DRE para carregar.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="secDreProdutos" class="panel">
+    <h2>Lucro Bruto e CMV por Produto Vendido</h2>
+    <div class="tabela-wrap">
+      <table class="tabela-compacta">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Produto</th>
+            <th class="num">Qtd. Vendida</th>
+            <th class="num">Receita (R$)</th>
+            <th class="num">Custo Unit. (R$)</th>
+            <th class="num">CMV Total (R$)</th>
+            <th class="num">Lucro Bruto (R$)</th>
+            <th class="num">Margem (%)</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyDreProdutos">
+          <tr><td colspan="8" class="vazio">Sem vendas no período.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Conciliação Patrimonial e Títulos em Aberto</h2>
+    <div class="tabela-wrap">
+      <table class="tabela-compacta">
+        <thead>
+          <tr>
+            <th>Indicador</th>
+            <th class="num">Valor (R$)</th>
+            <th>Explicação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyDreConciliacao">
+          <tr><td colspan="3" class="vazio">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
+<script src="/modulos/menu_inicial/fiscal/dre/dre.js"></script>
+</body>
+</html>

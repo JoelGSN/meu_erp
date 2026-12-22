@@ -62,16 +62,97 @@
     window.location.replace(u.toString());
   }
 
+  function bindConfirmacaoBotao(btn, { idDlg, titulo, mensagem, textoConfirmar, corBtn }) {
+    if (!btn || btn.__confirmacaoBound) return;
+    btn.__confirmacaoBound = true;
+    btn.addEventListener('click', function (ev) {
+      if (btn.__acaoConfirmada) {
+        btn.__acaoConfirmada = false;
+        return;
+      }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      let dlg = document.getElementById(idDlg);
+      if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = idDlg;
+        dlg.style.cssText = 'max-width:420px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);';
+        const h3 = document.createElement('h3');
+        h3.style.cssText = 'margin:0 0 8px;color:#fde047;';
+        h3.textContent = titulo;
+        const p = document.createElement('p');
+        p.style.cssText = 'margin:0 0 16px;line-height:1.45;';
+        p.textContent = mensagem;
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
+        const btnNao = document.createElement('button');
+        btnNao.type = 'button';
+        btnNao.className = 'sec';
+        btnNao.style.width = 'auto';
+        btnNao.textContent = 'Cancelar';
+        const btnSim = document.createElement('button');
+        btnSim.type = 'button';
+        btnSim.style.cssText = corBtn || 'width:auto;background:#dc2626;color:#fff;border-color:#ef4444;';
+        btnSim.textContent = textoConfirmar;
+        btnNao.addEventListener('click', function () { if (dlg.open) dlg.close(); });
+        btnSim.addEventListener('click', function () {
+          if (dlg.open) dlg.close();
+          btn.__acaoConfirmada = true;
+          btn.click();
+        });
+        row.append(btnNao, btnSim);
+        dlg.append(h3, p, row);
+        document.body.appendChild(dlg);
+      }
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else if (window.confirm(mensagem)) {
+        btn.__acaoConfirmada = true;
+        btn.click();
+      }
+    }, true);
+  }
+
   function bindTopbar() {
     const btnSair = document.getElementById('botaoSair');
     const btnHard = document.getElementById('botaoHardRefresh');
-    if (btnSair && !btnSair.__sairBound) {
-      btnSair.__sairBound = true;
-      btnSair.addEventListener('click', sair);
+    if (btnSair) {
+      btnSair.textContent = 'Logout';
+      bindConfirmacaoBotao(btnSair, {
+        idDlg: 'dlgConfirmarLogoutGlobal',
+        titulo: 'Confirmar Logout',
+        mensagem: 'Tem certeza que deseja sair do sistema?',
+        textoConfirmar: 'Sim, sair',
+      });
+      if (!btnSair.__sairBound) {
+        btnSair.__sairBound = true;
+        btnSair.addEventListener('click', sair);
+      }
     }
-    if (btnHard && !btnHard.__hardRefreshBound) {
-      btnHard.__hardRefreshBound = true;
-      btnHard.addEventListener('click', hardRefresh);
+    if (btnHard) {
+      if (!document.getElementById('dlgConfirmarHardRefreshPdv')) {
+        bindConfirmacaoBotao(btnHard, {
+          idDlg: 'dlgConfirmarHardRefreshGlobal',
+          titulo: 'Confirmar Hard Refresh',
+          mensagem: 'Tem certeza que deseja executar o Hard Refresh? Dados não salvos na tela serão recarregados.',
+          textoConfirmar: 'Sim, recarregar',
+          corBtn: 'width:auto;background:#eab308;color:#111827;border-color:#facc15;',
+        });
+      }
+      if (!btnHard.__hardRefreshBound) {
+        btnHard.__hardRefreshBound = true;
+        btnHard.addEventListener('click', hardRefresh);
+      }
+    }
+
+    const container = (btnHard || btnSair)?.closest('.topbar-acoes');
+    if (container && !container.querySelector('.topbar-acoes-sistema')) {
+      const grupo = document.createElement('span');
+      grupo.className = 'topbar-acoes-sistema';
+      if (btnHard) grupo.appendChild(btnHard);
+      if (btnSair) grupo.appendChild(btnSair);
+      const outros = Array.from(container.children).filter((el) => el !== grupo);
+      if (outros.length > 0) grupo.classList.add('com-separador');
+      container.appendChild(grupo);
     }
   }
 

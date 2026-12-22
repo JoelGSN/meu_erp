@@ -15,18 +15,21 @@
         <p id="pdvOperadorBadge" class="sub" style="margin:4px 0 2px;font-weight:600;color:var(--accent);">Operador: Não identificado</p>
         <p id="pdvCaixaBadge" class="sub" style="margin:0 0 2px;font-weight:600;color:var(--muted);">Caixa: Fechado</p>
         <p id="pdvNumeroVendaBadge" class="sub" style="margin:0 0 2px;font-weight:600;color:var(--text);">Venda PDV: —</p>
-        <p class="sub">Venda rápida de balcão com baixa automática de estoque e integração financeira.</p>
+        <p class="sub">Venda rápida de balcão com baixa automática de estoque e integração financeira. <span style="opacity:0.85;">(Atalhos: <strong>F2</strong> Finalizar · <strong>F4</strong> Nova Venda · <strong>F8</strong> Buscar · <strong>F9</strong> Pesquisar · <strong>Enter</strong> na busca adiciona/escolhe)</span></p>
       </div>
       <div class="topbar-acoes sem-impressao">
-        <button id="btnCaixaPdv" class="sec" type="button">Abrir Caixa</button>
-        <button id="btnEstornoVendasPdv" class="sec" type="button" data-permissao="vendas.pdv.estornar">Estorno de Vendas</button>
-        <button id="btnTrocarOperadorPdv" class="sec" type="button">Trocar Operador</button>
-        <button id="btnLogoutOperadorPdv" class="sec" type="button" hidden>Sair do Operador (PDV)</button>
-        <button id="btnNovaVendaPdv" type="button">Nova Venda</button>
-        <button id="btnImprimirPdv" class="sec" type="button">Imprimir Cupom / PDF</button>
         <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
-        <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+        <button id="botaoSair" class="sec btn-topo" type="button">Logout</button>
       </div>
+    </div>
+
+    <div class="acoes-linha sem-impressao" style="margin-bottom:10px;">
+      <button id="btnCaixaPdv" class="sec" type="button">Abrir Caixa</button>
+      <button id="btnEstornoVendasPdv" class="sec" type="button" data-permissao="vendas.pdv.estornar">Estorno de Vendas</button>
+      <button id="btnTrocarOperadorPdv" class="sec" type="button">Trocar Operador</button>
+      <button id="btnLogoutOperadorPdv" class="sec" type="button" hidden>Sair do Operador (PDV)</button>
+      <button id="btnNovaVendaPdv" type="button">Nova Venda</button>
+      <button id="btnImprimirPdv" class="sec" type="button">Imprimir Cupom / PDF</button>
     </div>
 
     <div class="pdv-grid">
@@ -51,12 +54,20 @@
             <input id="pdvEstoquePreview" type="text" readonly value="—" style="font-weight:600;text-align:center;" />
           </div>
           <div style="flex:0 0 100px;min-width:100px;">
-            <label for="pdvQtdRapida">Qtd.</label>
+            <label for="pdvQtdRapida">Qtd. / Peso</label>
             <input id="pdvQtdRapida" type="number" min="0.000001" step="any" value="1" />
           </div>
           <div style="flex:0 0 110px;min-width:110px;">
+            <label for="pdvValorDesejadoRapido" title="Digite o valor em R$ para calcular o peso automaticamente">R$ p/ Peso</label>
+            <input id="pdvValorDesejadoRapido" type="number" min="0" step="0.01" placeholder="Ex: 10,00" />
+          </div>
+          <div style="flex:0 0 100px;min-width:100px;">
             <label for="pdvDescRapido">Desc. (R$)</label>
             <input id="pdvDescRapido" type="number" min="0" step="0.01" value="0.00" />
+          </div>
+          <div style="flex:0 0 115px;min-width:115px;">
+            <label for="pdvTotalItemPreview">Total Item</label>
+            <input id="pdvTotalItemPreview" type="text" readonly value="—" style="font-weight:700;text-align:right;color:#38bdf8;" />
           </div>
           <button id="btnAddPdvItem" type="button">+ Adicionar</button>
         </div>
@@ -158,6 +169,39 @@
                 <input id="pdvTrocoTexto" type="text" readonly value="R$ 0,00" style="font-weight:700;color:#34d399;" />
               </div>
             </div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:4px;">
+              <input id="pdvPagamentoMisto" type="checkbox" style="width:auto;" />
+              <span>Dividir em 2 formas de pagamento (Pagamento Misto)</span>
+            </label>
+            <div id="boxPdvPagamentoMisto" hidden style="border:1px solid rgba(56,189,248,0.35);border-radius:8px;padding:10px;background:rgba(15,23,42,0.45);display:grid;gap:8px;">
+              <div class="grid-pdv-pag-2">
+                <div>
+                  <label for="pdvValorForma1">Valor na 1ª Forma (R$) *</label>
+                  <input id="pdvValorForma1" type="number" min="0.01" step="0.01" placeholder="0,00" />
+                </div>
+                <div>
+                  <label for="pdvValorForma2Texto">Restante na 2ª Forma</label>
+                  <input id="pdvValorForma2Texto" type="text" readonly value="R$ 0,00" style="font-weight:700;color:#38bdf8;" />
+                </div>
+              </div>
+              <div class="grid-pdv-pag-2">
+                <div>
+                  <label for="pdvFormaPagamento2">2ª Forma de Pagamento *</label>
+                  <select id="pdvFormaPagamento2">
+                    <option value="PIX">PIX</option>
+                    <option value="DINHEIRO">DINHEIRO</option>
+                    <option value="CARTAO">CARTÃO</option>
+                    <option value="TRANSFERENCIA">TRANSFERÊNCIA</option>
+                    <option value="BOLETO">BOLETO</option>
+                    <option value="OUTRO">OUTRO</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="pdvContaBancariaId2">2ª Conta Bancária / Caixa *</label>
+                  <select id="pdvContaBancariaId2"></select>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -173,6 +217,29 @@
       </section>
     </div>
   </div>
+
+  <dialog id="dlgEscolherProdutoPdv" style="max-width:760px;width:94%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;">
+      <h3 style="margin:0;">Escolher Produto</h3>
+      <button id="btnFecharEscolhaProdPdv" type="button" class="sec" style="width:auto;">Fechar</button>
+    </div>
+    <p id="subDlgEscolherProdPdv" class="sub" style="margin-bottom:10px;"></p>
+    <div style="max-height:360px;overflow:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Produto</th>
+            <th>UN</th>
+            <th>Estoque</th>
+            <th>Preço</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyEscolherProdutoPdv"></tbody>
+      </table>
+    </div>
+  </dialog>
 
   <dialog id="dlgOperadorPdv" style="max-width:420px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
     <form id="formOperadorPdv">
@@ -204,6 +271,24 @@
     </div>
   </dialog>
 
+  <dialog id="dlgConfirmarHardRefreshPdv" style="max-width:440px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <h3 style="margin-top:0;color:#fde047;">Confirmar Hard Refresh</h3>
+    <p style="margin:8px 0 16px;line-height:1.45;">O PDV será fechado/recarregado e qualquer venda em andamento não finalizada será perdida (será necessário autenticar o operador novamente). Deseja realmente executar?</p>
+    <div class="acoes-linha" style="justify-content:flex-end;">
+      <button id="btnNaoHardRefreshPdv" type="button" class="sec">Cancelar</button>
+      <button id="btnSimHardRefreshPdv" type="button" class="danger">Sim, executar Hard Refresh</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgConfirmarRemoverItemPdv" style="max-width:430px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+    <h3 id="tituloConfirmarAcaoPdv" style="margin-top:0;color:#fca5a5;">Confirmar ação</h3>
+    <p id="msgConfirmarRemoverItemPdv" style="margin:8px 0 16px;line-height:1.45;"></p>
+    <div class="acoes-linha" style="justify-content:flex-end;">
+      <button id="btnNaoRemoverItemPdv" type="button" class="sec">Cancelar</button>
+      <button id="btnSimRemoverItemPdv" type="button" class="danger">Confirmar</button>
+    </div>
+  </dialog>
+
   <dialog id="dlgAvisoPdv" style="max-width:420px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
     <h3 id="tituloDlgAvisoPdv" style="margin-top:0;color:#fca5a5;">Aviso</h3>
     <p id="msgDlgAvisoPdv" style="margin:8px 0 16px;line-height:1.45;"></p>
@@ -230,6 +315,23 @@
         <button id="btnConfirmarAbrirCaixaPdv" type="submit">Abrir Caixa</button>
       </div>
     </form>
+    <div id="boxHistoricoCaixasPdv" style="margin-top:14px;border-top:1px solid rgba(255,255,255,0.15);padding-top:10px;">
+      <h4 style="margin:0 0 8px;font-size:0.9rem;color:#cbd5e1;">Últimos Fechamentos de Caixa</h4>
+      <div class="table-wrap" style="max-height:170px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Fechado em</th>
+              <th>Operador</th>
+              <th>Esperado</th>
+              <th>Contado</th>
+              <th>Diferença</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHistoricoCaixasPdv"></tbody>
+        </table>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="dlgFecharCaixaPdv" style="max-width:500px;width:94%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">

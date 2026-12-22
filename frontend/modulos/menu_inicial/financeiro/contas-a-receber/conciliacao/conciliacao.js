@@ -42,6 +42,45 @@ function somarCheckboxesMarcados(selector){
   return total;
 }
 
+function sugerirParConciliacao() {
+  const extratos = Array.from(document.querySelectorAll('.ck-extrato'));
+  const contrapartes = Array.from(document.querySelectorAll('.ck-pix, .ck-cp, .ck-cr'));
+  extratos.forEach((c) => { c.checked = false; });
+  contrapartes.forEach((c) => { c.checked = false; });
+
+  const semGrupo = (cb) => {
+    const tr = cb.closest('tr');
+    const grupoTd = tr?.querySelector('td:nth-child(2)');
+    const txt = String(grupoTd?.textContent || '').trim();
+    return !txt || txt === '-';
+  };
+
+  let par = null;
+  for (const ext of extratos) {
+    if (!semGrupo(ext)) continue;
+    const centExt = Math.round(Math.abs(Number(ext.dataset.valor || 0)) * 100);
+    if (!centExt) continue;
+    const alvo = contrapartes.find((cp) => semGrupo(cp) && Math.round(Math.abs(Number(cp.dataset.valor || 0)) * 100) === centExt);
+    if (alvo) {
+      par = { ext, alvo, centavos: centExt };
+      break;
+    }
+  }
+
+  if (!par) {
+    atualizarSomatoriosSelecionados();
+    setStatus('Nenhum par sem grupo com valor idêntico foi encontrado nos itens visíveis.', true);
+    return;
+  }
+
+  par.ext.checked = true;
+  par.alvo.checked = true;
+  atualizarSomatoriosSelecionados();
+  par.ext.closest('tr')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  par.alvo.closest('tr')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  setStatus(`Par sugerido selecionado (${fmtMoeda(par.centavos / 100)}). Confira e clique em "Conciliar selecionados".`);
+}
+
 function atualizarSomatoriosSelecionados(){
   document.querySelectorAll('.ck-extrato, .ck-pix, .ck-cp, .ck-cr').forEach((cb) => {
     const tr = cb.closest('tr');
@@ -415,6 +454,7 @@ async function hardRefresh(ev){
   if(!token()){ window.location.replace('/login.html'); return; }
   try { await api('/api/auth/status'); } catch { limparSessao(); window.location.replace('/login.html'); return; }
   const btnConciliar = el('btnConciliar'); if (btnConciliar) btnConciliar.addEventListener('click', conciliar);
+  const btnSugerirPar = el('btnSugerirParConciliacao'); if (btnSugerirPar) btnSugerirPar.addEventListener('click', sugerirParConciliacao);
   const btnSalvarGrupos = el('btnSalvarGruposCaixa'); if (btnSalvarGrupos) btnSalvarGrupos.addEventListener('click', salvarGruposCaixa);
   const btnAtualizar = el('btnAtualizarConciliacao'); if (btnAtualizar) btnAtualizar.addEventListener('click', carregar);
   const btnDesfazer = el('btnDesfazerConciliacao'); if (btnDesfazer) btnDesfazer.addEventListener('click', desfazer);

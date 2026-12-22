@@ -195,7 +195,10 @@
       const info = document.createElement('div');
       const titulo = document.createElement('strong');
       const dataRec = rec.recebido_em ? String(rec.recebido_em).slice(0, 10).split('-').reverse().join('/') : '-';
-      titulo.textContent = `${rec.ordem_numero || 'Compra'} · Recebimento ${dataRec}`;
+      const docInfo = rec.documento_numero
+        ? ` · ${[rec.documento_tipo || 'NF', rec.documento_numero].filter(Boolean).join(' ')}`
+        : ' · Sem nº NF';
+      titulo.textContent = `${rec.ordem_numero || 'Compra'} · Recebimento ${dataRec}${docInfo}`;
       const detalhe = document.createElement('div');
       detalhe.className = 'sub';
       const resumoItens = (rec.itens || []).map((i) => `${i.produto}: ${i.quantidade}`).join(', ');

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Mapa do Site e Guia Passo a Passo</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.css" />
+  <style>
+    .guia-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .guia-card { background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 10px; padding: 14px; }
+    html[data-tema="claro"] .guia-card { background: #f8fafc; border-color: rgba(15, 23, 42, 0.14); }
+    .guia-card h3 { margin: 0 0 8px; font-size: 16px; color: var(--cor-destaque, #38bdf8); }
+    .guia-passos { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.45; }
+    .guia-passos a { color: var(--cor-destaque, #38bdf8); font-weight: 600; text-decoration: none; }
+    .guia-passos a:hover { text-decoration: underline; }
+    .mapa-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .mapa-links a { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.28); font-size: 12.5px; text-decoration: none; color: inherit; background: rgba(30, 41, 59, 0.45); }
+    html[data-tema="claro"] .mapa-links a { background: #ffffff; }
+    .mapa-links a:hover { border-color: var(--cor-destaque, #38bdf8); }
+    .dica-box { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); font-size: 13px; line-height: 1.45; }
+  </style>
+</head>
+<body data-livre="1">
+<div class="wrap">
+  <header class="topbar compras-topo">
+    <div>
+      <h1>Mapa do Site e Guia Operacional</h1>
+      <p class="sub">Passo a passo completo do sistema: de Compras ao Pagamento, de Vendas ao Recebimento, Fechamento de Mês, SPED e DRE.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+      <button id="btnImprimirMapaManual" class="sec btn-topo" type="button" onclick="window.print()">Imprimir / PDF Manual</button>
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Logout</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <h2>1. Fluxo Passo a Passo (Início ao Fim)</h2>
+    <div class="guia-grid">
+      <article class="guia-card">
+        <h3>Ciclo de Compras → Pagamento</h3>
+        <ol class="guia-passos">
+          <li><strong>Cadastros base:</strong> garanta <a href="/fornecedores.html">Fornecedores</a>, <a href="/produtos.html">Produtos</a>, <a href="/centros-custo.html">Centros de Custo</a> e <a href="/condicoes-pagamento.html">Condições de Pagamento</a> ativos.</li>
+          <li><strong>Solicitação de Compra:</strong> acesse <a href="/solicitacao-compra.html">Solicitações de Compra</a>, informe os itens/quantidades e envie a solicitação.</li>
+          <li><strong>Ordem de Compra (OC):</strong> em <a href="/ordens-compra.html">Ordens de Compra</a>, selecione a solicitação, defina fornecedor, preço (com referência das 2 últimas compras), frete, desconto e condição de pagamento.</li>
+          <li><strong>Recebimento Físico:</strong> em <a href="/recebimentos-compra.html">Recebimentos</a>, confira os itens recebidos e informe o depósito. Isso dá entrada física no estoque.</li>
+          <li><strong>Lançar Nota Fiscal (Fiscal):</strong> em <a href="/fiscal-lancamento-nf.html">Lançamento de NF</a>, vincule o recebimento à NF do fornecedor. Isso gera o título em <em>Contas a Pagar</em>.</li>
+          <li><strong>Conferência e Pagamento:</strong> em <a href="/contas-pagar.html">Contas a Pagar</a>, confira a NF, use o filtro <em>Vencendo hoje</em> quando precisar e registre o pagamento escolhendo o banco/caixa.</li>
+        </ol>
+      </article>
+
+      <article class="guia-card">
+        <h3>Ciclo de Vendas → Recebimento</h3>
+        <ol class="guia-passos">
+          <li><strong>Preços e Estoque:</strong> defina a margem/preço de venda em <a href="/cadastros-margens-lucro.html">Margens de Lucro</a> e confira saldo em <a href="/estoque.html">Operações de Estoque</a>.</li>
+          <li><strong>Venda por Pedido:</strong> opcionalmente crie um <a href="/vendas-orcamentos.html">Orçamento</a> e converta, ou lance direto em <a href="/vendas-pedidos.html">Pedidos de Venda</a>. Depois: <em>Confirmar → Reservar Estoque → Faturar</em> (baixa estoque e gera Contas a Receber).</li>
+          <li><strong>Venda no Balcão (PDV):</strong> em <a href="/vendas-pdv.html">Vendas (PDV)</a>, autentique o operador e faça a <em>Abertura de Caixa</em>. Use <code>F9</code> para pesquisar produtos (se houver parecidos, abre tela de escolha), informe quantidade ou peso (ex.: <code>0.350</code> para KG) e finalize (<code>F2</code>) em Dinheiro, Cartão ou Pix.</li>
+          <li><strong>Recebimento e Conciliação:</strong> acompanhe parcelas a receber em <a href="/contas-receber.html">Títulos a Receber</a>, valide Pix em <a href="/validacao-pix.html">Validação de Pix</a>, concilie em <a href="/conciliacao.html">Conciliações</a> e confira o saldo em <a href="/fluxo-caixa.html">Fluxo de Caixa</a>.</li>
+        </ol>
+      </article>
+
+      <article class="guia-card">
+        <h3>Tesouraria e Caixa</h3>
+        <ol class="guia-passos">
+          <li><strong>Contas e Chaves Pix:</strong> cadastre seus bancos, caixas físicos e chaves Pix em <a href="/cadastro.html">Bancos e Chaves Pix</a>.</li>
+          <li><strong>Saldo Inicial e Transferências:</strong> em <a href="/bancos-movimentacoes.html">Bancos e Movimentações</a>, defina o saldo inicial de cada conta, lance entradas/saídas manuais ou faça transferências entre banco e caixa.</li>
+          <li><strong>Fluxo de Caixa:</strong> acompanhe em <a href="/fluxo-caixa.html">Fluxo de Caixa</a> o saldo realizado (entradas e saídas efetivas) e o saldo projetado (com títulos a receber e a pagar em aberto).</li>
+          <li><strong>Relatórios Financeiros:</strong> gere relatórios detalhados por período em <a href="/relatorios-financeiro.html">Relatórios Financeiros</a> e exporte em CSV ou PDF.</li>
+        </ol>
+      </article>
+
+      <article class="guia-card">
+        <h3>Fechamento de Mês, SPED e DRE</h3>
+        <ol class="guia-passos">
+          <li><strong>Rastrear Documentos:</strong> se precisar auditar qualquer código (<code>CP</code>, <code>CR</code>, <code>OC</code>, <code>PV</code>, <code>PDV</code>, NF ou Estoque), use <a href="/fiscal-consulta-documento.html">Consulta de Documento</a> e clique em <em>Abrir Documento</em> para ver na tela original.</li>
+          <li><strong>Conferir SPED Gerencial:</strong> em <a href="/fiscal-sped.html">SPED Gerencial</a>, selecione a competência do mês para revisar notas de entrada, vendas, recebimentos, pagamentos, movimentações e saldo valorizado do estoque (TXT e CSV).</li>
+          <li><strong>Apurar Lucro/Prejuízo (DRE):</strong> em <a href="/fiscal-dre.html">DRE Gerencial</a>, escolha o regime (<em>Competência</em> para Lucro/Prejuízo, <em>Caixa</em> para Superávit/Déficit, ou <em>Ambos</em>) e exporte o CSV resumo ou o CSV analítico para Power BI.</li>
+          <li><strong>Travar o Mês (Fechamento Fiscal):</strong> após tudo conferido, acesse <a href="/fiscal-fechamento.html">Fechamento Fiscal</a> e feche a competência com sua senha para impedir alterações retroativas indevidas.</li>
+        </ol>
+        <div class="dica-box">
+          <strong>Dica rápida:</strong> <strong>Competência</strong> mostra o lucro econômico (<em>Vendas − Custo do que foi vendido − Despesas</em>). <strong>Caixa</strong> mostra o dinheiro real que entrou e saiu no banco/caixa no mês.
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>2. Mapa Completo de Telas por Módulo</h2>
+    <div class="guia-grid">
+      <div class="guia-card">
+        <h3>Estoque</h3>
+        <div class="mapa-links">
+          <a href="/estoque.html">Operações de Estoque</a>
+          <a href="/inventario.html">Inventário Físico</a>
+          <a href="/relatorios-estoque.html">Relatórios de Estoque</a>
+        </div>
+      </div>
+
+      <div class="guia-card">
+        <h3>Compras e Suprimentos</h3>
+        <div class="mapa-links">
+          <a href="/solicitacao-compra.html">Solicitações de Compra</a>
+          <a href="/ordens-compra.html">Ordens de Compra</a>
+          <a href="/recebimentos-compra.html">Recebimentos</a>
+        </div>
+      </div>
+
+      <div class="guia-card">
+        <h3>Vendas</h3>
+        <div class="mapa-links">
+          <a href="/vendas-orcamentos.html">Orçamentos (Pedido)</a>
+          <a href="/vendas-pedidos.html">Pedidos de Venda</a>
+          <a href="/vendas-relatorios.html">Relatórios de Vendas</a>
+          <a href="/vendas-pdv.html">Abrir PDV</a>
+        </div>
+      </div>
+
+      <div class="guia-card">
+        <h3>Fiscal</h3>
+        <div class="mapa-links">
+          <a href="/fiscal-lancamento-nf.html">Lançamento de NF</a>
+          <a href="/fiscal-sped.html">SPED Gerencial</a>
+          <a href="/fiscal-dre.html">DRE Gerencial</a>
+          <a href="/fiscal-consulta-documento.html">Consulta de Documento</a>
+          <a href="/fiscal-fechamento.html">Fechamento Fiscal</a>
+        </div>
+      </div>
+
+      <div class="guia-card">
+        <h3>Tesouraria e Caixa</h3>
+        <div class="mapa-links">
+          <a href="/bancos-movimentacoes.html">Bancos e Movimentações</a>
+          <a href="/fluxo-caixa.html">Fluxo de Caixa</a>
+          <a href="/relatorios-financeiro.html">Relatórios Financeiros</a>
+          <a href="/cadastro.html">Bancos e Chaves Pix</a>
+        </div>
+      </div>
+
+      <div class="guia-card">
+        <h3>Financeiro (Contas a Pagar / Receber)</h3>
+        <div class="mapa-links">
+          <a href="/contas-pagar.html">Contas a Pagar</a>
+          <a href="/contas-receber.html">Títulos a Receber</a>
+          <a href="/extrato.html">Extrato Bancário</a>
+          <a href="/recebimento-pix.html">Recebimento Pix</a>
+          <a href="/conciliacao.html">Conciliações</a>
+          <a href="/validacao-pix.html">Validação de Pix</a>
+          <a href="/pix-divergencias.html">Divergências Pix</a>
+        </div>
+      </div>
+
+      <div class="guia-card">
+        <h3>Cadastros e Sistema</h3>
+        <div class="mapa-links">
+          <a href="/produtos.html">Produtos</a>
+          <a href="/cadastros-margens-lucro.html">Margens de Lucro</a>
+          <a href="/fornecedores.html">Fornecedores</a>
+          <a href="/clientes.html">Clientes</a>
+          <a href="/cadastro.html">Bancos e Chaves Pix</a>
+          <a href="/condicoes-pagamento.html">Condições de Pagamento</a>
+          <a href="/centros-custo.html">Centros de Custo</a>
+          <a href="/categorias-produtos.html">Categorias de Produtos</a>
+          <a href="/categorias-despesa.html">Categorias de Despesa</a>
+          <a href="/grupos-caixa.html">Grupos de Caixa</a>
+          <a href="/cadastros-depositos.html">Depósitos</a>
+          <a href="/cadastros-tipos-documento.html">Tipos de Documento</a>
+          <a href="/opcoes.html">Usuários e Permissões</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>3. Manual de Instrução para Uso do Sistema</h2>
+    <div class="guia-grid">
+      <article class="guia-card">
+        <h3>Acesso, Segurança e Navegação</h3>
+        <ul class="guia-passos">
+          <li><strong>Menu Lateral:</strong> reúne apenas os módulos liberados para o seu usuário.</li>
+          <li><strong>Hard Refresh (amarelo):</strong> recarrega a tela limpando cache; pede confirmação antes de executar.</li>
+          <li><strong>Logout (vermelho):</strong> encerra sua sessão com segurança; também solicita confirmação.</li>
+          <li><strong>Ações críticas:</strong> exclusões, estornos e fechamento/reabertura fiscal exigem confirmação de senha e ficam gravados na auditoria.</li>
+          <li><strong>Tema Claro / Escuro e Backup:</strong> o tema fica no rodapé do menu lateral; o backup completo (<code>.sqlite</code>) pode ser baixado em <a href="/opcoes.html">Usuários e Permissões</a>.</li>
+        </ul>
+      </article>
+
+      <article class="guia-card">
+        <h3>Operação Diária no PDV (Balcão e Balança)</h3>
+        <ul class="guia-passos">
+          <li><strong>Abrir o turno:</strong> entre em <a href="/vendas-pdv.html">Vendas (PDV)</a>, faça login do operador e clique em <em>Abrir Caixa</em> informando o fundo de troco.</li>
+          <li><strong>Buscar produtos:</strong> pressione <code>F8</code> para ir à busca, digite nome/código e aperte <code>F9</code> para pesquisar (se houver vários parecidos, abre a lista de escolha) ou <code>Enter</code> para adicionar direto.</li>
+          <li><strong>Produtos de peso (KG/G):</strong> digite o peso (ex.: <code>0.350</code>) ou informe o valor em <em>R$ p/ Peso</em> (ex.: <code>10,00</code>) para calcular o peso automaticamente; etiquetas de balança EAN-13 (iniciadas em <code>2</code>) são lidas direto na busca.</li>
+          <li><strong>Pagamento e Cupom:</strong> finalize com <code>F2</code> em Dinheiro, Cartão, Pix (com QR Code) ou marque <em>Pagamento Misto</em> para dividir em 2 formas. Ao concluir, confirme a impressão/PDF do cupom.</li>
+        </ul>
+      </article>
+
+      <article class="guia-card">
+        <h3>Compras, Despesas Fixas e Conferência</h3>
+        <ul class="guia-passos">
+          <li><strong>Reposição de estoque:</strong> crie a <em>Solicitação</em> → elabore a <em>Ordem de Compra</em> (consultando a referência das 2 últimas compras) → registre o <em>Recebimento Físico</em> → lance a NF no <em>Fiscal</em> → confira e pague no <em>Contas a Pagar</em>.</li>
+          <li><strong>Despesas mensais (aluguel, energia, folha):</strong> em <a href="/contas-pagar.html">Contas a Pagar</a> → <em>Novo lançamento / NF</em>, informe o valor mensal, a quantidade de meses em <em>Despesa fixa</em> e clique em <em>Gerar despesa mensal</em>.</li>
+          <li><strong>Vencimentos do dia:</strong> use o botão <em>Vencendo hoje</em> em Contas a Pagar e pague individualmente ou em lote.</li>
+        </ul>
+      </article>
+
+      <article class="guia-card">
+        <h3>Conferência Mensal, DRE e Fechamento</h3>
+        <ul class="guia-passos">
+          <li><strong>Rastrear qualquer código:</strong> use <a href="/fiscal-consulta-documento.html">Consulta de Documento</a> para pesquisar um ou vários códigos (<code>CP</code>, <code>CR</code>, <code>OC</code>, <code>PV</code>, <code>PDV</code>, NF) e abrir o módulo original em popup.</li>
+          <li><strong>SPED vs DRE:</strong> o <a href="/fiscal-sped.html">SPED Gerencial</a> lista todas as notas, movimentações e estoque; o <a href="/fiscal-dre.html">DRE Gerencial</a> apura se houve <strong>Lucro/Prejuízo</strong> (Competência) e <strong>Superávit/Déficit</strong> (Caixa), com exportação analítica pronta para Power BI.</li>
+          <li><strong>Fechar o mês:</strong> após conferir, trave a competência em <a href="/fiscal-fechamento.html">Fechamento Fiscal</a> para proteger os dados contra alterações acidentais.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</div>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
+</body>
+</html>

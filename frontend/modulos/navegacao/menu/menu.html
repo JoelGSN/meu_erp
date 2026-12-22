@@ -112,6 +112,91 @@
           </table>
         </div>
       </section>
+
+      <section id="setorPdv" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Vendas (PDV) &amp; Caixa</h2>
+            <p class="sub">Status do caixa, vendas de balcão hoje e acumulado do mês</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/vendas-pdv.html">Abrir PDV</a>
+        </div>
+        <div id="kpisPdv" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Venda</th><th>Cliente</th><th>Data</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyDashPdv"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorTesouraria" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Tesouraria, Bancos &amp; Fluxo de Caixa</h2>
+            <p class="sub">Saldos em contas/caixa e movimentação realizada no mês</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/fluxo-caixa.html">Abrir Fluxo de Caixa</a>
+        </div>
+        <div id="kpisTesouraria" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Conta / Caixa</th><th>Tipo</th><th>Saldo atual</th></tr></thead>
+            <tbody id="tbodyDashTesouraria"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorLucroBruto" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Lucro Bruto e CMV por Produto (Mês Atual)</h2>
+            <p class="sub">Receita bruta faturada, CMV estimado, lucro bruto e principais produtos</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/fiscal-dre.html">Abrir DRE</a>
+        </div>
+        <div id="kpisLucroBruto" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Código</th><th>Produto</th><th>Qtd. Vendida</th><th>Receita</th><th>CMV</th><th>Lucro Bruto</th><th>Margem (%)</th></tr></thead>
+            <tbody id="tbodyDashLucroBruto"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorLucroCategoria" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Lucro por Categoria (Mês Atual)</h2>
+            <p class="sub">Receita faturada, custo estimado de reposição, lucro bruto e margem por categoria de produto</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/vendas-relatorios.html">Relatórios de Vendas</a>
+        </div>
+        <div id="kpisLucroCategoria" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Categoria</th><th>Vendas</th><th>Receita</th><th>Custo</th><th>Lucro</th><th>Margem (%)</th></tr></thead>
+            <tbody id="tbodyDashLucroCategoria"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setorPix" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Pix &amp; Conciliação</h2>
+            <p class="sub">Cobranças Pix pendentes e divergências de sincronização</p>
+          </div>
+          <a class="link-botao sec btn-atalho" href="/conciliacao.html">Abrir Conciliações</a>
+        </div>
+        <div id="kpisPix" class="dash-kpis"></div>
+        <div class="table-wrap dash-tabela-wrap">
+          <table>
+            <thead><tr><th>Pagador</th><th>Motivo</th><th>Data</th><th>Valor</th></tr></thead>
+            <tbody id="tbodyDashPix"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </div>
   <script src="/compartilhado/js/permissoesUi.js"></script>

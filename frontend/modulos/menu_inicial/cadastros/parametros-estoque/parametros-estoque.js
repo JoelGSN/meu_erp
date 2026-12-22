@@ -77,26 +77,44 @@
   function renderTabela() {
     const tbody = $('tbodyParametros');
     if (!state.lista.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="muted">Nenhum parâmetro encontrado.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.className = 'muted';
+      td.textContent = 'Nenhum parâmetro encontrado.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
       return;
     }
     tbody.replaceChildren(...state.lista.map((p) => {
       const tr = document.createElement('tr');
       const inativo = p.status === 'INATIVO';
-      tr.innerHTML = `
-        <td></td><td></td><td></td><td></td><td></td><td></td>
-        <td><div class="acoes-linha">
-          <button type="button" class="sec" data-acao="editar">Editar</button>
-          <button type="button" class="sec" data-acao="excluir">Excluir</button>
-        </div></td>
-      `;
-      tr.children[0].textContent = `${p.produtoCodigo} — ${p.produtoNome} (${p.unidadeMedida})`;
-      tr.children[1].textContent = `${p.depositoCodigo} — ${p.depositoNome}`;
-      tr.children[2].textContent = fmt(p.estoqueMinimo);
-      tr.children[3].textContent = fmt(p.pontoReposicao);
-      tr.children[4].textContent = fmt(p.estoqueMaximo);
-      tr.children[5].textContent = inativo ? 'Inativo' : 'Ativo';
-      tr.querySelectorAll('button').forEach((b) => { b.dataset.id = p.id; });
+      [
+        `${p.produtoCodigo} — ${p.produtoNome} (${p.unidadeMedida})`,
+        `${p.depositoCodigo} — ${p.depositoNome}`,
+        fmt(p.estoqueMinimo),
+        fmt(p.pontoReposicao),
+        fmt(p.estoqueMaximo),
+        inativo ? 'Inativo' : 'Ativo',
+      ].forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      const tdAc = document.createElement('td');
+      const box = document.createElement('div');
+      box.className = 'acoes-linha';
+      [['editar', 'Editar'], ['excluir', 'Excluir']].forEach(([acao, txt]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sec';
+        btn.dataset.acao = acao;
+        btn.dataset.id = p.id;
+        btn.textContent = txt;
+        box.appendChild(btn);
+      });
+      tdAc.appendChild(box);
+      tr.appendChild(tdAc);
       return tr;
     }));
   }

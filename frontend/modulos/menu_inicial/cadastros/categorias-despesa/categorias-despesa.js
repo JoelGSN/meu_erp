@@ -42,23 +42,41 @@
   function renderTabela() {
     const tbody = $('tbodyCatDesp');
     if (!state.lista.length) {
-      tbody.innerHTML = '<tr><td colspan="4" class="muted">Nenhuma categoria cadastrada.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.className = 'muted';
+      td.textContent = 'Nenhuma categoria cadastrada.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
       return;
     }
     tbody.replaceChildren(...state.lista.map((c) => {
       const tr = document.createElement('tr');
       const inativa = c.status === 'INATIVA';
-      tr.innerHTML = `
-        <td></td><td></td><td></td>
-        <td><div class="acoes-linha">
-          <button type="button" class="sec" data-acao="editar">Editar</button>
-          <button type="button" class="sec" data-acao="status">${inativa ? 'Ativar' : 'Inativar'}</button>
-        </div></td>
-      `;
-      tr.children[0].textContent = c.nome;
-      tr.children[1].textContent = c.centro_custo_nome || '—';
-      tr.children[2].textContent = inativa ? 'Inativa' : 'Ativa';
-      tr.querySelectorAll('button').forEach((b) => { b.dataset.id = c.id; });
+      [c.nome, c.centro_custo_nome || '—', inativa ? 'Inativa' : 'Ativa'].forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      const tdAc = document.createElement('td');
+      const box = document.createElement('div');
+      box.className = 'acoes-linha';
+      const btnEd = document.createElement('button');
+      btnEd.type = 'button';
+      btnEd.className = 'sec';
+      btnEd.dataset.acao = 'editar';
+      btnEd.dataset.id = c.id;
+      btnEd.textContent = 'Editar';
+      const btnSt = document.createElement('button');
+      btnSt.type = 'button';
+      btnSt.className = 'sec';
+      btnSt.dataset.acao = 'status';
+      btnSt.dataset.id = c.id;
+      btnSt.textContent = inativa ? 'Ativar' : 'Inativar';
+      box.append(btnEd, btnSt);
+      tdAc.appendChild(box);
+      tr.appendChild(tdAc);
       return tr;
     }));
   }

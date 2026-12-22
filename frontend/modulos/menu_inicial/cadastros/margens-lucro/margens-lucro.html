@@ -29,6 +29,10 @@
   <section id="painelEdicaoMargem" class="panel" data-permissao="cadastros.margem_lucro.gerenciar">
     <h2>Editar Margem de Lucro do Produto</h2>
     <div class="grade-campos">
+      <div>
+        <label for="mlBuscaProdutoForm">Pesquisar Produto</label>
+        <input id="mlBuscaProdutoForm" type="search" placeholder="Filtrar por código ou nome (Enter seleciona)..." autocomplete="off"/>
+      </div>
       <div class="campo-largo">
         <label for="mlProdutoSelect">Produto *</label>
         <select id="mlProdutoSelect" required>
@@ -69,9 +73,23 @@
 
   <section id="painelTabelaMargens" class="panel" style="margin-top:0;" hidden>
     <h2>Margens e Preços Tabelados</h2>
-    <div class="linha-acoes" style="margin-top:0; margin-bottom:12px;">
-      <input id="mlFiltroBusca" placeholder="Buscar por código ou nome do produto..." style="max-width:340px;"/>
+    <div class="linha-acoes" style="margin-top:0; margin-bottom:12px; flex-wrap:wrap;">
+      <input id="mlFiltroBusca" placeholder="Buscar por código ou nome do produto..." style="max-width:280px;"/>
+      <select id="mlFiltroMargem" style="max-width:250px;">
+        <option value="TODAS">Margem: Todas</option>
+        <option value="ZERADA">Margem zerada ou não definida (0%)</option>
+        <option value="COM_MARGEM">Com margem (&gt; 0%)</option>
+        <option value="SEM_PRECO">Sem preço de venda</option>
+        <option value="PROGRAMADA">Com margem programada</option>
+      </select>
+      <select id="mlFiltroOrigem" style="max-width:210px;">
+        <option value="TODAS">Origem: Todas</option>
+        <option value="NOTAS_ENTRADA">Média NFs de Entrada</option>
+        <option value="MANUAL">Base Manual</option>
+        <option value="SEM_CUSTO">Sem custo</option>
+      </select>
       <button id="btnBuscarMargens" class="sec" type="button">Atualizar</button>
+      <button id="btnLimparFiltrosMargens" class="sec" type="button">Limpar</button>
       <span id="statusListaMargens" class="status-msg" role="status"></span>
     </div>
     <div class="table-wrap">

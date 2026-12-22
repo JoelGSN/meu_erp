@@ -199,6 +199,122 @@
         );
       }
 
+      if (data.pdv) {
+        algum = true;
+        $('setorPdv').hidden = false;
+        renderKpis($('kpisPdv'), [
+          { label: 'Caixa PDV', valor: data.pdv.caixaAberto ? 'Aberto' : 'Fechado', classe: data.pdv.caixaAberto ? 'sucesso' : 'alerta' },
+          { label: 'Vendas PDV hoje', valor: String(data.pdv.vendasHojeQtd || 0) },
+          { label: 'Faturado PDV hoje', valor: money(data.pdv.vendasHojeValor || 0), classe: 'sucesso' },
+          { label: 'Vendas PDV no mês', valor: `${data.pdv.vendasMesQtd || 0} (${money(data.pdv.vendasMesValor || 0)})` },
+        ]);
+        renderTabela(
+          $('tbodyDashPdv'),
+          (data.pdv.ultimasVendas || []).map((v) => [
+            v.numero,
+            v.cliente,
+            dataBR(v.data),
+            money(v.valor),
+          ]),
+          4,
+          'Nenhuma venda no PDV registrada ainda.'
+        );
+      }
+
+      if (data.tesouraria) {
+        algum = true;
+        $('setorTesouraria').hidden = false;
+        renderKpis($('kpisTesouraria'), [
+          { label: 'Saldo total em contas', valor: money(data.tesouraria.saldoTotalContas || 0), classe: 'sucesso' },
+          { label: 'Entradas no mês', valor: money(data.tesouraria.entradasMes || 0), classe: 'sucesso' },
+          { label: 'Saídas no mês', valor: money(data.tesouraria.saidasMes || 0), classe: 'alerta' },
+          { label: 'Saldo projetado mês', valor: money(data.tesouraria.saldoProjetadoMes || 0) },
+        ]);
+        renderTabela(
+          $('tbodyDashTesouraria'),
+          (data.tesouraria.contas || []).map((c) => [
+            c.nome,
+            c.provedor,
+            money(c.saldoAtual),
+          ]),
+          3,
+          'Nenhuma conta bancária ou caixa ativo.'
+        );
+      }
+
+      if (data.lucroBruto) {
+        algum = true;
+        $('setorLucroBruto').hidden = false;
+        const lb = data.lucroBruto;
+        renderKpis($('kpisLucroBruto'), [
+          { label: 'Receita bruta', valor: money(lb.receitaBruta || 0) },
+          { label: 'CMV estimado', valor: money(lb.cmvTotal || 0) },
+          { label: 'Lucro bruto', valor: money(lb.lucroBruto || 0), classe: (lb.lucroBruto || 0) >= 0 ? 'sucesso' : 'perigo' },
+          { label: 'Margem bruta', valor: `${Number(lb.margemBrutaPercentual || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`, classe: (lb.margemBrutaPercentual || 0) >= 0 ? 'sucesso' : 'perigo' },
+        ]);
+        renderTabela(
+          $('tbodyDashLucroBruto'),
+          (lb.topProdutos || []).map((p) => [
+            p.codigo,
+            p.produto,
+            Number(p.qtdVendida || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
+            money(p.receita || 0),
+            money(p.cmv || 0),
+            money(p.lucroBruto || 0),
+            `${Number(p.margemPercentual || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+          ]),
+          7,
+          'Nenhuma venda faturada no mês atual.'
+        );
+      }
+
+      if (data.lucroPorCategoria) {
+        algum = true;
+        $('setorLucroCategoria').hidden = false;
+        const lpc = data.lucroPorCategoria;
+        renderKpis($('kpisLucroCategoria'), [
+          { label: 'Receita no mês', valor: money(lpc.receitaTotal || 0) },
+          { label: 'Custo estimado', valor: money(lpc.custoTotal || 0) },
+          { label: 'Lucro bruto no mês', valor: money(lpc.lucroTotal || 0), classe: (lpc.lucroTotal || 0) >= 0 ? 'sucesso' : 'perigo' },
+          { label: 'Margem média', valor: `${Number(lpc.margemGeralPercentual || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`, classe: (lpc.margemGeralPercentual || 0) >= 0 ? 'sucesso' : 'perigo' },
+        ]);
+        renderTabela(
+          $('tbodyDashLucroCategoria'),
+          (lpc.categorias || []).map((c) => [
+            c.categoria,
+            String(c.qtdPedidos || 0),
+            money(c.receita || 0),
+            money(c.custo || 0),
+            money(c.lucro || 0),
+            `${Number(c.margemPercentual || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+          ]),
+          6,
+          'Nenhuma venda faturada no mês atual.'
+        );
+      }
+
+      if (data.pix) {
+        algum = true;
+        $('setorPix').hidden = false;
+        renderKpis($('kpisPix'), [
+          { label: 'Pix pendentes', valor: String(data.pix.pendentesQtd || 0), classe: (data.pix.pendentesQtd || 0) > 0 ? 'alerta' : '' },
+          { label: 'Valor Pix pendente', valor: money(data.pix.pendentesValor || 0) },
+          { label: 'Pix concluídos', valor: String(data.pix.concluidosQtd || 0), classe: 'sucesso' },
+          { label: 'Divergências abertas', valor: String(data.pix.divergenciasAbertas || 0), classe: (data.pix.divergenciasAbertas || 0) > 0 ? 'perigo' : '' },
+        ]);
+        renderTabela(
+          $('tbodyDashPix'),
+          (data.pix.divergenciasLista || []).map((d) => [
+            d.cobrarDe,
+            d.motivo,
+            dataBR(d.data),
+            money(d.valor),
+          ]),
+          4,
+          'Nenhuma divergência Pix pendente.'
+        );
+      }
+
       $('semDashboard').hidden = algum;
       if (status) status.textContent = '';
     } catch (e) {

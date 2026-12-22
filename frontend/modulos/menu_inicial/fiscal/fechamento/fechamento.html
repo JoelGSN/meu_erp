@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Fechamento Fiscal</title>
+  <link rel="stylesheet" href="/modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.css" />
+</head>
+<body data-permission="fiscal.fechamento.gerenciar">
+<div class="wrap">
+  <header class="topbar compras-topo">
+    <div>
+      <h1>Fechamento Fiscal</h1>
+      <p class="sub">Feche competências para bloquear alterações retroativas em notas, vendas, financeiro e estoque, ou reabra com justificativa.</p>
+    </div>
+    <nav class="topbar-acoes">
+      <a class="link-botao sec btn-topo" href="/menu.html">Menu Iniciar</a>
+      <a class="link-botao sec btn-topo nav-contexto" href="/fiscal-sped.html">SPED Gerencial</a>
+      <button id="botaoHardRefresh" class="sec btn-topo" type="button">Hard Refresh</button>
+      <button id="botaoSair" class="sec btn-topo" type="button">Sair</button>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <h2>Gerenciar Competência</h2>
+    <div class="grade-campos">
+      <div>
+        <label for="fechCompetencia">Competência (Mês) *</label>
+        <input id="fechCompetencia" type="month" />
+      </div>
+      <div class="campo-largo">
+        <label for="fechJustificativa">Observação / Justificativa</label>
+        <input id="fechJustificativa" type="text" maxlength="300" placeholder="Opcional ao fechar; obrigatória (mín. 5 caracteres) ao reabrir" />
+      </div>
+    </div>
+    <div class="linha-acoes" style="margin-top:12px;">
+      <button id="btnFecharCompetencia" class="danger" type="button">Fechar Período (Travar Alterações)</button>
+      <button id="btnReabrirCompetencia" class="sec" type="button">Reabrir Período</button>
+      <button id="btnAtualizarFechamentos" class="sec" type="button">Atualizar Lista</button>
+    </div>
+    <p id="statusFechamento" class="status-compras" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Competências Registradas</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Competência</th>
+            <th>Status</th>
+            <th>Fechado por</th>
+            <th>Data Fechamento</th>
+            <th>Resumo Consolidado</th>
+            <th>Observações</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyCompetenciasFiscais"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Histórico de Fechamentos e Reaberturas</h2>
+    <div class="table-wrap" style="max-height:300px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Competência</th>
+            <th>Evento</th>
+            <th>Usuário</th>
+            <th>Data/Hora</th>
+            <th>Observação / Justificativa</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyHistoricoFechamentos"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script src="/compartilhado/js/permissoesUi.js"></script>
+<script src="/compartilhado/js/senhaModal.js"></script>
+<script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
+<script src="/modulos/menu_inicial/fiscal/fechamento/fechamento.js"></script>
+</body>
+</html>

@@ -20,7 +20,13 @@
     </nav>
   </header>
 
-  <section class="panel">
+  <nav class="linha-acoes" aria-label="Abas de Bancos e Movimentações" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;">
+    <button id="tabBtnSaldos" type="button" style="width:auto;">Saldos das Contas</button>
+    <button id="tabBtnTransferencias" type="button" class="sec" style="width:auto;">Transferência entre Contas</button>
+    <button id="tabBtnHistorico" type="button" class="sec" style="width:auto;">Histórico de Movimentações</button>
+  </nav>
+
+  <section id="secBancosSaldos" class="panel">
     <h2>Saldos das Contas Bancárias</h2>
     <div class="table-wrap">
       <table>
@@ -32,7 +38,7 @@
     </div>
   </section>
 
-  <section class="panel" data-permissao="financeiro.bancos.transferencia">
+  <section id="secBancosTransferenciaForm" class="panel" data-permissao="financeiro.bancos.transferencia" hidden>
     <h2>Transferência entre Contas Próprias</h2>
     <form id="formTransferencia" class="grade-campos">
       <div><label for="trOrigem">Conta Origem *</label><select id="trOrigem" required></select></div>
@@ -44,18 +50,87 @@
     </form>
   </section>
 
-  <section class="panel">
+  <section id="secBancosHistorico" class="panel" hidden>
     <h2>Histórico de Movimentações</h2>
+    <div class="grade-campos" style="margin-bottom:10px;">
+      <div><label for="filtroMovBanco">Banco</label><select id="filtroMovBanco"><option value="">Todos</option></select></div>
+      <div><label for="filtroMovDataIni">Data de</label><input id="filtroMovDataIni" type="date"/></div>
+      <div><label for="filtroMovDataFim">Data até</label><input id="filtroMovDataFim" type="date"/></div>
+      <div>
+        <label for="filtroMovOrigem">Origem</label>
+        <select id="filtroMovOrigem">
+          <option value="">Todas</option>
+          <option value="CONTAS_PAGAR">Contas a Pagar</option>
+          <option value="CONTAS_RECEBER">Contas a Receber</option>
+          <option value="TRANSFERENCIA_BANCARIA">Transferência</option>
+          <option value="MANUAL">Lançamento Manual</option>
+        </select>
+      </div>
+      <div><label for="filtroMovBancoOrigem">Banco Origem (Transf.)</label><select id="filtroMovBancoOrigem"><option value="">Todos</option></select></div>
+      <div><label for="filtroMovBancoDestino">Banco Destino (Transf.)</label><select id="filtroMovBancoDestino"><option value="">Todos</option></select></div>
+      <div class="campo-largo"><label for="filtroMovBusca">Descrição / Documento</label><input id="filtroMovBusca" placeholder="Filtrar por descrição ou documento..."/></div>
+      <div style="display:flex;gap:8px;align-items:end;">
+        <button id="btnFiltrarMovs" type="button">Filtrar</button>
+        <button id="btnLimparMovs" type="button" class="sec">Limpar</button>
+      </div>
+    </div>
+    <p id="statusMovs" class="sub" style="margin:0 0 8px;"></p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Data</th><th>Banco</th><th>Tipo</th><th>Descrição</th><th>Origem</th><th>Valor</th></tr></thead>
+        <thead><tr><th>Data</th><th>Banco</th><th>Tipo</th><th>Descrição</th><th>Origem</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead>
         <tbody id="tbodyMovs"></tbody>
       </table>
     </div>
   </section>
+
+  <section id="secBancosTransferenciaLista" class="panel" hidden>
+    <h2>Transferências entre Contas (Origem × Destino)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Data</th><th>Banco Origem</th><th>Banco Destino</th><th>Descrição</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody id="tbodyTransfs"></tbody>
+      </table>
+    </div>
+  </section>
 </div>
+
+<dialog id="dlgConfirmarTransfBanco" style="max-width:440px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+  <h3 id="tituloConfirmarTransfBanco" style="margin-top:0;color:#38bdf8;">Confirmar Transferência</h3>
+  <p id="msgConfirmarTransfBanco" style="margin:8px 0 16px;line-height:1.45;"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <button id="btnCancelarTransfBanco" type="button" class="sec">Cancelar</button>
+    <button id="btnConfirmarTransfBanco" type="button">Sim, transferir</button>
+  </div>
+</dialog>
+
+<dialog id="dlgEditarMovBanco" style="max-width:440px;width:92%;border-radius:12px;border:2px solid rgba(255,255,255,0.85);background:#1e293b;color:#f1f5f9;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+  <form id="formEditarMovBanco">
+    <h3 style="margin-top:0;">Editar Movimentação Bancária</h3>
+    <input type="hidden" id="editMovId"/>
+    <div style="margin-bottom:10px;">
+      <label for="editMovData">Data *</label>
+      <input id="editMovData" type="date" required/>
+    </div>
+    <div style="margin-bottom:10px;">
+      <label for="editMovValor">Valor (R$) *</label>
+      <input id="editMovValor" required/>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label for="editMovDesc">Descrição *</label>
+      <input id="editMovDesc" maxlength="240" required/>
+    </div>
+    <p id="statusEditMov" class="sub" style="min-height:18px;margin-bottom:10px;"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button id="btnCancelarEditMov" type="button" class="sec">Cancelar</button>
+      <button type="submit">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="/compartilhado/js/permissoesUi.js"></script>
 <script src="/compartilhado/js/menuNavegacao.js"></script>
+<script src="/compartilhado/js/senhaModal.js"></script>
+<script src="/compartilhado/js/sidebar.js"></script>
 <script src="/modulos/menu_inicial/financeiro/bancos-movimentacoes/bancos-movimentacoes.js"></script>
 </body>
 </html>

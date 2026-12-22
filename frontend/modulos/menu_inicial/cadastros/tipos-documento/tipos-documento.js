@@ -59,29 +59,51 @@
   function renderTabela() {
     const tbody = $('tbodyTiposDoc');
     if (!state.lista.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="muted">Nenhum tipo de documento encontrado.</td></tr>';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 9;
+      td.className = 'muted';
+      td.textContent = 'Nenhum tipo de documento encontrado.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
       return;
     }
     tbody.replaceChildren(...state.lista.map((t) => {
       const tr = document.createElement('tr');
       const inativo = t.status === 'INATIVO';
-      tr.innerHTML = `
-        <td></td><td><strong></strong></td><td></td><td><span class="badge-cat"></span></td>
-        <td></td><td></td><td></td><td></td>
-        <td><div class="acoes-linha">
-          <button type="button" class="sec" data-acao="editar">Editar</button>
-          <button type="button" class="sec" data-acao="status">${inativo ? 'Ativar' : 'Inativar'}</button>
-        </div></td>
-      `;
-      tr.children[0].textContent = t.codigoFormatado || t.codigo;
-      tr.children[1].firstChild.textContent = t.sigla;
-      tr.children[2].textContent = t.nome;
-      tr.children[3].firstChild.textContent = LABELS_CAT[t.categoria] || t.categoria;
-      tr.children[4].textContent = t.modeloFiscal || '—';
-      tr.children[5].textContent = t.exigeChaveAcesso ? 'Sim' : 'Não';
-      tr.children[6].textContent = t.exigeNumero ? 'Sim' : 'Não';
-      tr.children[7].textContent = inativo ? 'Inativo' : 'Ativo';
-      tr.querySelectorAll('button').forEach((b) => { b.dataset.id = t.id; });
+      const tdCod = document.createElement('td');
+      tdCod.textContent = t.codigoFormatado || t.codigo;
+      const tdSigla = document.createElement('td');
+      const st = document.createElement('strong');
+      st.textContent = t.sigla;
+      tdSigla.appendChild(st);
+      const tdNome = document.createElement('td');
+      tdNome.textContent = t.nome;
+      const tdCat = document.createElement('td');
+      const spCat = document.createElement('span');
+      spCat.className = 'badge-cat';
+      spCat.textContent = LABELS_CAT[t.categoria] || t.categoria;
+      tdCat.appendChild(spCat);
+      tr.append(tdCod, tdSigla, tdNome, tdCat);
+      [t.modeloFiscal || '—', t.exigeChaveAcesso ? 'Sim' : 'Não', t.exigeNumero ? 'Sim' : 'Não', inativo ? 'Inativo' : 'Ativo'].forEach((val) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      const tdAc = document.createElement('td');
+      const box = document.createElement('div');
+      box.className = 'acoes-linha';
+      [['editar', 'Editar'], ['status', inativo ? 'Ativar' : 'Inativar']].forEach(([acao, txt]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sec';
+        btn.dataset.acao = acao;
+        btn.dataset.id = t.id;
+        btn.textContent = txt;
+        box.appendChild(btn);
+      });
+      tdAc.appendChild(box);
+      tr.appendChild(tdAc);
       return tr;
     }));
   }
