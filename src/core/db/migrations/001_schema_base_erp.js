@@ -942,7 +942,7 @@ export const migracao001SchemaBaseErp = {
     FOREIGN KEY (parcela_id) REFERENCES contas_pagar_parcelas(id) ON DELETE RESTRICT,
     FOREIGN KEY (pagamento_original_id) REFERENCES contas_pagar_pagamentos(id) ON DELETE RESTRICT
   )`);
-  await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_estorno_unico ON contas_pagar_pagamentos(pagamento_original_id) WHERE tipo="ESTORNO"');
+  await run(`CREATE UNIQUE INDEX IF NOT EXISTS ux_contas_pagar_estorno_unico ON contas_pagar_pagamentos(pagamento_original_id) WHERE tipo='ESTORNO'`);
   await run('CREATE INDEX IF NOT EXISTS idx_contas_pagar_pagamentos_parcela ON contas_pagar_pagamentos(parcela_id,criado_em)');
   await run(`CREATE TABLE IF NOT EXISTS contas_pagar_itens (
     id TEXT PRIMARY KEY,

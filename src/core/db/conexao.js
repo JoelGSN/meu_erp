@@ -21,7 +21,12 @@ function abrirComNodeSqlite(caminho, criarSeNaoExistir) {
     err.code = 'DB_NAO_ENCONTRADO';
     throw err;
   }
-  const nativeDb = new DatabaseSync(caminho);
+  let nativeDb;
+  try {
+    nativeDb = new DatabaseSync(caminho, { enableDoubleQuotedStringLiterals: true });
+  } catch {
+    nativeDb = new DatabaseSync(caminho);
+  }
   const norm = (p) => (Array.isArray(p) ? p : p === undefined ? [] : [p]).map((v) => (
     v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v
   ));
