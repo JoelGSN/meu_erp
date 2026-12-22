@@ -251,6 +251,7 @@ try {
 } catch (erro) {
   console.error(`[startup-bloqueado] ${erro?.message || erro}`);
   try { await closeDb(); } catch {}
+  if (process.env.VERCEL === '1') throw erro;
   process.exit(1);
 }
 registrarHandlersOutboxFinanceiro();

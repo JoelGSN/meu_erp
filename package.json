@@ -4,6 +4,9 @@
   "description": "Integração Pluggy Open Finance com SQLite",
   "main": "src/core/server.js",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node src/core/server.js",
     "dev": "node --watch src/core/server.js",
