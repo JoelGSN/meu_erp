@@ -205,10 +205,24 @@ export async function verificarEstruturaEssencial() {
 }
 
 export async function initDb() {
+  if (process.env.VERCEL === '1' && !fs.existsSync(dbPath)) {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    const bancoEmpacotado = path.join(RAIZ_PROJETO, 'database', 'banco.sqlite');
+    if (fs.existsSync(bancoEmpacotado)) {
+      fs.copyFileSync(bancoEmpacotado, dbPath);
+    } else {
+      await aplicarMigracoesExplicitamente({ confirmarProducao: true });
+    }
+  }
+
   abrirConexao({ criarSeNaoExistir: false });
   await configurarPragmasConexao();
 
-  const status = await verificarMigracoesPendentes(MIGRACOES_ERP);
+  let status = await verificarMigracoesPendentes(MIGRACOES_ERP);
+  if (process.env.VERCEL === '1' && (!status.inicializado || status.pendentes.length > 0) && !status.parcial) {
+    await aplicarMigracoesExplicitamente({ confirmarProducao: true });
+    status = await verificarMigracoesPendentes(MIGRACOES_ERP);
+  }
   if (!status.inicializado) {
     if (status.parcial) {
       throw new Error(
