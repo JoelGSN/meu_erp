@@ -260,6 +260,102 @@ body.sidebar-recolhida .sidebar-marca {
   opacity: 0.85;
 }
 
+.sidebar-busca-wrap {
+  padding: 8px 10px 4px;
+}
+
+.sidebar-busca-btn {
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--cor-borda);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--cor-texto-secundario);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+.sidebar-busca-btn:hover {
+  border-color: var(--cor-destaque);
+  color: var(--cor-texto-principal);
+}
+.sidebar-busca-kbd {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--cor-borda);
+  opacity: 0.8;
+}
+body.sidebar-recolhida .sidebar-busca-wrap { display: none; }
+
+.pix-abas-topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pix-abas-topo a {
+  text-decoration: none;
+  padding: 7px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--cor-borda);
+  color: var(--cor-texto-principal);
+  background: var(--cor-fundo-janela-secundaria);
+}
+.pix-abas-topo a.ativo {
+  background: var(--cor-destaque);
+  color: var(--cor-texto-botao-primario);
+  border-color: var(--cor-destaque);
+}
+
+#dlgBuscaRapidaErp {
+  max-width: 520px;
+  width: 92%;
+  border-radius: 14px;
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-fundo-painel);
+  color: var(--cor-texto-principal);
+  padding: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+#dlgBuscaRapidaErp::backdrop { background: rgba(2, 6, 23, 0.65); }
+.busca-rapida-lista {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.busca-rapida-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--cor-texto-principal);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+.busca-rapida-item:hover, .busca-rapida-item:focus {
+  border-color: var(--cor-destaque);
+  background: rgba(56, 189, 248, 0.12);
+  outline: none;
+}
+.busca-rapida-grupo {
+  font-size: 11px;
+  color: var(--cor-texto-secundario);
+}
+}
+
 .sidebar-link {
   position: relative;
   display: flex;

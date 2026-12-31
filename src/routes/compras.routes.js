@@ -5,7 +5,7 @@ import {
   listarCentrosCusto, criarCentroCusto, atualizarStatusCentroCusto,
   listarCondicoesPagamento,
   buscarProdutosCompras, listarProdutosReposicaoCompras, listarFornecedoresCompras,
-  criarSolicitacaoCompra, listarSolicitacoesCompra, obterSolicitacaoCompra,
+  criarSolicitacaoCompra, gerarSolicitacaoReposicaoAutomatica, listarSolicitacoesCompra, obterSolicitacaoCompra,
   criarOrdensCompra, listarOrdensCompra, obterOrdemCompra, cancelarOrdemCompra,
   registrarRecebimentoCompra, estornarRecebimentoCompra, listarHistoricoCompras,
   listarUltimasComprasProdutos,
@@ -59,6 +59,14 @@ export function criarRouterCompras() {
       const solicitacao = await criarSolicitacaoCompra(req.body || {}, req.usuarioAutenticado);
       await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'COMPRAS_SOLICITACAO_CRIADA', detalhe: `Solicitação ${solicitacao.numero} finalizada`, ip: ipDoReq(req) });
       res.status(201).json({ ok: true, solicitacao });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/api/compras/solicitacoes/gerar-reposicao', exigirPermissaoEspecial('compras.solicitacao.criar'), async (req, res, next) => {
+    try {
+      const resultado = await gerarSolicitacaoReposicaoAutomatica(req.body || {}, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'COMPRAS_SOLICITACAO_REPOSICAO', detalhe: `Solicitação automática ${resultado.solicitacao.numero} (${resultado.qtdItens} item(ns))`, ip: ipDoReq(req) });
+      res.status(201).json({ ok: true, ...resultado });
     } catch (e) { next(e); }
   });
 

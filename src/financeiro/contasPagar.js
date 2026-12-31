@@ -1125,6 +1125,77 @@ function numeroNfDoTitulo(documentoOrigem, documentoNumero) {
   return /^NF/i.test(String(documentoOrigem || '')) && documentoNumero ? String(documentoNumero) : null;
 }
 
+export async function gerarDespesasRecorrentesMes({ competencia } = {}, u) {
+  const comp = texto(competencia, 7) || new Date().toISOString().slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(comp)) throw erro('Competência inválida. Use o formato AAAA-MM.');
+  const refRow = await get(
+    `SELECT substr(data_competencia, 1, 7) AS mes
+     FROM contas_pagar
+     WHERE origem = 'MANUAL' AND documento_origem = 'FATURA' AND status <> 'CANCELADO'
+       AND substr(data_competencia, 1, 7) < ?
+     ORDER BY mes DESC LIMIT 1`,
+    [comp]
+  );
+  if (!refRow?.mes) {
+    throw erro('Nenhuma despesa recorrente de mês anterior encontrada para copiar.', 409);
+  }
+  const modelos = await all(
+    `SELECT c.*, COALESCE(MIN(p.vencimento), c.data_competencia) AS primeiro_venc
+     FROM contas_pagar c
+     LEFT JOIN contas_pagar_parcelas p ON p.conta_id = c.id
+     WHERE c.origem = 'MANUAL' AND c.documento_origem = 'FATURA' AND c.status <> 'CANCELADO'
+       AND substr(c.data_competencia, 1, 7) = ?
+     GROUP BY c.id
+     ORDER BY c.codigo ASC`,
+    [refRow.mes]
+  );
+  const limparMes = (d) => String(d || '').replace(/\s*\(\d{4}-\d{2}\)\s*$/g, '').trim();
+  const existentesRows = await all(
+    `SELECT descricao FROM contas_pagar
+     WHERE origem = 'MANUAL' AND status <> 'CANCELADO' AND substr(data_competencia, 1, 7) = ?`,
+    [comp]
+  );
+  const existentesSet = new Set(existentesRows.map((r) => limparMes(r.descricao).toLowerCase()));
+  const vistasNoModelo = new Set();
+  const geradas = [];
+  let jaExistentes = 0;
+
+  for (const m of modelos) {
+    const baseDesc = limparMes(m.descricao);
+    const chave = baseDesc.toLowerCase();
+    if (!baseDesc || vistasNoModelo.has(chave)) continue;
+    vistasNoModelo.add(chave);
+    if (existentesSet.has(chave)) {
+      jaExistentes++;
+      continue;
+    }
+    const dia = String(m.primeiro_venc || `${refRow.mes}-10`).slice(8, 10) || '10';
+    const dataAlvo = `${comp}-${dia}`;
+    const nova = await criarContaPagar({
+      operacaoId: `rec-${comp}-${chave.replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`,
+      origem: 'MANUAL',
+      fornecedorId: m.fornecedor_id || undefined,
+      favorecido: m.favorecido || baseDesc,
+      categoriaId: m.categoria_id || undefined,
+      centroCustoId: m.centro_custo_id || undefined,
+      documentoOrigem: 'FATURA',
+      documentoNumero: `REC-${comp}-${geradas.length + 1}`,
+      descricao: `${baseDesc} (${comp})`,
+      dataEmissao: dataAlvo,
+      dataCompetencia: `${comp}-01`,
+      dataLancamento: new Date().toISOString().slice(0, 10),
+      valorOriginal: (Number(m.valor_original_centavos || 0) / 100).toFixed(2),
+      desconto: '0.00',
+      acrescimos: '0.00',
+      valorReconhecido: (Number(m.valor_reconhecido_centavos || m.valor_original_centavos || 0) / 100).toFixed(2),
+      parcelas: [{ numero: 1, vencimento: dataAlvo, valor: (Number(m.valor_reconhecido_centavos || m.valor_original_centavos || 0) / 100).toFixed(2) }],
+      observacoes: `Gerada automaticamente por recorrência a partir de ${refRow.mes}`,
+    }, u);
+    geradas.push(nova);
+  }
+  return { competencia: comp, mesReferencia: refRow.mes, geradas: geradas.length, jaExistentes, contas: geradas };
+}
+
 export async function listarOrdensParaReconhecimento() {
   return all(
     `SELECT o.id, printf('OC%06d',o.codigo) AS numero, o.origem, o.fornecedor_id, f.nome_sistema AS fornecedor,

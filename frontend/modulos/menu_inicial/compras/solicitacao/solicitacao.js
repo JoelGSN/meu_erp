@@ -375,6 +375,27 @@
 
       const btnTodos = $('btnAdicionarTodosReposicao');
       if (btnTodos) btnTodos.onclick = adicionarTodosReposicao;
+      const btnAuto = $('btnGerarReposicaoAuto');
+      if (btnAuto && !btnAuto.__bound) {
+        btnAuto.__bound = true;
+        btnAuto.addEventListener('click', async () => {
+          btnAuto.disabled = true;
+          try {
+            const respAuto = await api('/api/compras/solicitacoes/gerar-reposicao', {
+              method: 'POST',
+              body: JSON.stringify({ centroCustoId: $('centroCusto')?.value || undefined }),
+            });
+            const msg = `Solicitação ${respAuto.solicitacao?.numero || ''} gerada automaticamente com ${respAuto.qtdItens || 0} item(ns)!`;
+            setStatus(msg);
+            window.erpToast?.(msg, 'sucesso');
+          } catch (e) {
+            setStatus(e.message, true);
+            window.erpToast?.(e.message, 'erro');
+          } finally {
+            btnAuto.disabled = false;
+          }
+        });
+      }
 
       painel.hidden = false;
       if (new URLSearchParams(window.location.search).get('reposicao') === '1') {

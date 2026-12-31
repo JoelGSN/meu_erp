@@ -631,3 +631,35 @@ export async function listarUltimasComprasProdutos(produtoIds = []) {
   }
   return resultado;
 }
+
+export async function gerarSolicitacaoReposicaoAutomatica(payload = {}, usuario) {
+  const itensReposicao = (await listarProdutosReposicaoCompras()).filter((p) => Number(p.sugestao_compra || 0) > 0);
+  if (!itensReposicao.length) {
+    throw erro('Nenhum produto abaixo do estoque mínimo ou ponto de reposição.', 409);
+  }
+  const porProduto = new Map();
+  for (const it of itensReposicao) {
+    const atual = porProduto.get(it.id) || 0;
+    porProduto.set(it.id, Number((atual + Number(it.sugestao_compra || 0)).toFixed(6)));
+  }
+  let centroId = texto(payload?.centroCustoId, 80);
+  if (!centroId) {
+    const cc = await get("SELECT id FROM centros_custo WHERE status='ATIVO' ORDER BY codigo ASC LIMIT 1");
+    if (!cc) throw erro('Nenhum centro de custo ativo cadastrado para gerar solicitação.', 409);
+    centroId = cc.id;
+  }
+  const opId = texto(payload?.operacaoId, 120) || `rep-auto-${crypto.randomUUID()}`;
+  const itens = [...porProduto.entries()].map(([produtoId, qtd]) => ({
+    produtoId,
+    quantidadeSolicitada: String(qtd),
+    observacaoItem: 'Reposição automática pelo estoque mínimo/ponto de reposição',
+  }));
+  const solicitacao = await criarSolicitacaoCompra({
+    operacaoId: opId,
+    centroCustoId: centroId,
+    justificativa: texto(payload?.justificativa, 500) || 'Reposição automática de itens abaixo do mínimo/ponto de reposição',
+    prioridade: String(payload?.prioridade || 'ALTA').toUpperCase(),
+    itens,
+  }, usuario);
+  return { solicitacao, qtdItens: itens.length };
+}

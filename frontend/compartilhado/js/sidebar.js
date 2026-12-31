@@ -46,6 +46,7 @@
     repeat: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
     check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>',
     calendar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    search: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
   };
 
   const GRUPOS = [
@@ -517,6 +518,132 @@
 
     aside.append(topo, nav, rodape);
     document.body.prepend(backdrop, aside);
+
+    const rotasDisponiveis = [];
+    for (const g of GRUPOS) {
+      const itens = Array.isArray(g.subgrupos)
+        ? g.subgrupos.flatMap((sg) => sg.itens.map((it) => ({ ...it, grupoTitulo: `${g.titulo} › ${sg.titulo}` })))
+        : (g.itens || []).map((it) => ({ ...it, grupoTitulo: g.titulo }));
+      for (const it of itens) {
+        if (temPermissaoItem(usuario, it)) rotasDisponiveis.push(it);
+      }
+    }
+
+    const buscaWrap = document.createElement('div');
+    buscaWrap.className = 'sidebar-busca-wrap';
+    const btnBusca = document.createElement('button');
+    btnBusca.type = 'button';
+    btnBusca.className = 'sidebar-busca-btn';
+    btnBusca.innerHTML = `<span style="display:flex;align-items:center;gap:6px;">${ICONS.search}<span>Ir para tela...</span></span><span class="sidebar-busca-kbd">Ctrl+K</span>`;
+    buscaWrap.appendChild(btnBusca);
+    aside.insertBefore(buscaWrap, nav);
+
+    function abrirBuscaRapida() {
+      let dlg = document.getElementById('dlgBuscaRapidaErp');
+      if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = 'dlgBuscaRapidaErp';
+        dlg.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:15px;">Navegação Rápida</strong>
+            <button type="button" id="btnFecharBuscaRapida" class="sec" style="width:auto;margin:0;padding:4px 10px;">Esc</button>
+          </div>
+          <input id="inpBuscaRapidaErp" type="search" placeholder="Digite o nome da tela (ex: pdv, dre, estoque, pagar)..." style="width:100%;margin:0;" />
+          <div id="listaBuscaRapidaErp" class="busca-rapida-lista"></div>
+        `;
+        document.body.appendChild(dlg);
+        dlg.querySelector('#btnFecharBuscaRapida').addEventListener('click', () => dlg.close());
+        const inp = dlg.querySelector('#inpBuscaRapidaErp');
+        const listaEl = dlg.querySelector('#listaBuscaRapidaErp');
+        const renderLista = (q) => {
+          const termo = String(q || '').trim().toLowerCase();
+          const filtrados = rotasDisponiveis.filter((r) => !termo || r.label.toLowerCase().includes(termo) || r.grupoTitulo.toLowerCase().includes(termo));
+          listaEl.replaceChildren(...filtrados.slice(0, 18).map((r) => {
+            const a = document.createElement('a');
+            a.className = 'busca-rapida-item';
+            a.href = r.href;
+            const s1 = document.createElement('span');
+            s1.textContent = r.label;
+            const s2 = document.createElement('span');
+            s2.className = 'busca-rapida-grupo';
+            s2.textContent = r.grupoTitulo;
+            a.append(s1, s2);
+            return a;
+          }));
+          if (!filtrados.length) {
+            const vazio = document.createElement('div');
+            vazio.style.cssText = 'padding:12px;color:var(--cor-texto-secundario);font-size:13px;';
+            vazio.textContent = 'Nenhuma tela encontrada.';
+            listaEl.appendChild(vazio);
+          }
+        };
+        inp.addEventListener('input', () => renderLista(inp.value));
+        inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            const first = listaEl.querySelector('a.busca-rapida-item');
+            if (first) { ev.preventDefault(); window.location.href = first.href; }
+          }
+        });
+        dlg.__renderLista = renderLista;
+      }
+      const inp = dlg.querySelector('#inpBuscaRapidaErp');
+      inp.value = '';
+      dlg.__renderLista('');
+      dlg.showModal();
+      setTimeout(() => inp.focus(), 20);
+    }
+
+    btnBusca.addEventListener('click', abrirBuscaRapida);
+    if (!window.__erpAtalhosGlobaisBound) {
+      window.__erpAtalhosGlobaisBound = true;
+      document.addEventListener('keydown', (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+          ev.preventDefault();
+          abrirBuscaRapida();
+        }
+      });
+    }
+
+    const pixRotas = [
+      { href: '/recebimento-pix.html', label: 'Recebimento Pix', anyFlag: ['flag_recebimento'] },
+      { href: '/conciliacao.html', label: 'Conciliações', anyFlag: ['flag_conciliacao'] },
+      { href: '/validacao-pix.html', label: 'Validação de Pix', anyFlag: ['flag_validacao_pix'] },
+      { href: '/pix-divergencias.html', label: 'Divergências Pix', anyPerm: ['financeiro.contas_receber.visualizar', 'financeiro.contas_receber.receber'] },
+    ];
+    if (pixRotas.some((p) => p.href === rotaAtual)) {
+      const container = document.querySelector('.container') || document.querySelector('main');
+      const topbar = container?.querySelector('.topbar');
+      if (container && !container.querySelector('.pix-abas-topo')) {
+        const abas = document.createElement('nav');
+        abas.className = 'pix-abas-topo';
+        for (const p of pixRotas) {
+          if (!temPermissaoItem(usuario, p)) continue;
+          const a = document.createElement('a');
+          a.href = p.href;
+          a.textContent = p.label;
+          if (p.href === rotaAtual) a.className = 'ativo';
+          abas.appendChild(a);
+        }
+        if (topbar && topbar.nextSibling) container.insertBefore(abas, topbar.nextSibling);
+        else container.prepend(abas);
+      }
+    }
+
+    if (!window.erpToast) {
+      window.erpToast = (mensagem, tipo = 'info') => {
+        let wrap = document.querySelector('.erp-toast-wrap');
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.className = 'erp-toast-wrap';
+          document.body.appendChild(wrap);
+        }
+        const t = document.createElement('div');
+        t.className = `erp-toast ${tipo}`;
+        t.textContent = String(mensagem || '');
+        wrap.appendChild(t);
+        setTimeout(() => { t.remove(); }, 3800);
+      };
+    }
 
     const btnToggle = document.getElementById('btnToggleSidebar');
     if (btnToggle) {

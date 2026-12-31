@@ -316,6 +316,143 @@
       }
 
       $('semDashboard').hidden = algum;
+      if (algum) {
+        const resumoCards = [];
+        if (data.tesouraria) resumoCards.push({ label: 'Saldo em Contas', valor: money(data.tesouraria.saldoTotalContas || 0), classe: (data.tesouraria.saldoTotalContas || 0) >= 0 ? 'sucesso' : 'perigo' });
+        if (data.vendas) resumoCards.push({ label: 'Faturado (Pedidos Mês)', valor: money(data.vendas.valorFaturadoMes || 0), classe: 'sucesso' });
+        if (data.pdv) resumoCards.push({ label: 'Faturado (PDV Mês)', valor: money(data.pdv.vendasMesValor || 0), classe: 'sucesso' });
+        if (data.lucroBruto) resumoCards.push({ label: 'Lucro Bruto (Mês)', valor: money(data.lucroBruto.lucroBruto || 0), classe: (data.lucroBruto.lucroBruto || 0) >= 0 ? 'sucesso' : 'perigo' });
+        if (data.contasReceber) resumoCards.push({ label: 'CR em Atraso', valor: money(data.contasReceber.totalAtraso || 0), classe: (data.contasReceber.totalAtraso || 0) > 0 ? 'perigo' : '' });
+        if (data.financeiro) resumoCards.push({ label: 'CP Vencido', valor: money(data.financeiro.totalVencido || 0), classe: (data.financeiro.totalVencido || 0) > 0 ? 'perigo' : '' });
+        if (data.estoque) resumoCards.push({ label: 'Estoque Abaixo Mínimo', valor: String(data.estoque.abaixoMinimo || 0), classe: (data.estoque.abaixoMinimo || 0) > 0 ? 'alerta' : '' });
+
+        const secResumo = $('setorResumoGeral');
+        if (secResumo && resumoCards.length) {
+          secResumo.hidden = false;
+          renderKpis($('kpisResumoGeral'), resumoCards);
+          const grafGrid = $('dashGraficosGrid');
+          if (grafGrid) {
+            const cardsGraf = [];
+            if (data.lucroBruto) {
+              const maxV = Math.max(1, data.lucroBruto.receitaBruta || 0, data.lucroBruto.cmvTotal || 0, Math.abs(data.lucroBruto.lucroBruto || 0));
+              cardsGraf.push({
+                titulo: 'Resultado Bruto do Mês (R$)',
+                itens: [
+                  { nome: 'Receita Bruta', valor: data.lucroBruto.receitaBruta || 0, pct: ((data.lucroBruto.receitaBruta || 0) / maxV) * 100, classe: '' },
+                  { nome: 'CMV Estimado', valor: data.lucroBruto.cmvTotal || 0, pct: ((data.lucroBruto.cmvTotal || 0) / maxV) * 100, classe: 'alerta' },
+                  { nome: 'Lucro Bruto', valor: data.lucroBruto.lucroBruto || 0, pct: (Math.max(0, data.lucroBruto.lucroBruto || 0) / maxV) * 100, classe: (data.lucroBruto.lucroBruto || 0) >= 0 ? 'sucesso' : 'perigo' },
+                ],
+              });
+            }
+            if (data.lucroPorCategoria?.categorias?.length) {
+              const topCat = data.lucroPorCategoria.categorias.slice(0, 6);
+              const maxC = Math.max(1, ...topCat.map((c) => Math.abs(c.lucro || 0)));
+              cardsGraf.push({
+                titulo: 'Top Categorias por Lucro (R$)',
+                itens: topCat.map((c) => ({
+                  nome: c.categoria,
+                  valor: c.lucro || 0,
+                  pct: (Math.max(0, c.lucro || 0) / maxC) * 100,
+                  classe: (c.lucro || 0) >= 0 ? 'sucesso' : 'perigo',
+                })),
+              });
+            }
+            grafGrid.replaceChildren(...cardsGraf.map((g) => {
+              const card = document.createElement('div');
+              card.className = 'dash-grafico-card';
+              const h3 = document.createElement('h3');
+              h3.textContent = g.titulo;
+              card.appendChild(h3);
+              for (const it of g.itens) {
+                const row = document.createElement('div');
+                row.className = 'dash-barra-linha';
+                const lbl = document.createElement('span');
+                lbl.textContent = it.nome;
+                lbl.style.overflow = 'hidden';
+                lbl.style.textOverflow = 'ellipsis';
+                lbl.style.whiteSpace = 'nowrap';
+                const trilha = document.createElement('div');
+                trilha.className = 'dash-barra-trilha';
+                const fill = document.createElement('div');
+                fill.className = `dash-barra-fill${it.classe ? ` ${it.classe}` : ''}`;
+                fill.style.width = `${Math.min(100, Math.max(2, it.pct))}%`;
+                trilha.appendChild(fill);
+                const val = document.createElement('strong');
+                val.textContent = money(it.valor);
+                val.style.textAlign = 'right';
+                row.append(lbl, trilha, val);
+                card.appendChild(row);
+              }
+              return card;
+            }));
+          }
+        }
+
+        const btnRep = $('btnDashGerarReposicao');
+        if (btnRep && data.estoque && (data.estoque.abaixoMinimo || 0) > 0) {
+          btnRep.hidden = false;
+          if (!btnRep.__bound) {
+            btnRep.__bound = true;
+            btnRep.addEventListener('click', async () => {
+              btnRep.disabled = true;
+              try {
+                const r = await fetch('/api/compras/solicitacoes/gerar-reposicao', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'x-session-token': token },
+                  body: JSON.stringify({}),
+                });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.error || 'Falha ao gerar solicitação de reposição.');
+                window.erpToast?.(`Solicitação ${d.solicitacao?.numero || ''} gerada com ${d.qtdItens || 0} item(ns)!`, 'sucesso');
+                carregarDashboard();
+              } catch (err) {
+                window.erpToast?.(err.message, 'erro');
+              } finally {
+                btnRep.disabled = false;
+              }
+            });
+          }
+        }
+
+        const abasNav = $('dashAbasNav');
+        if (abasNav) {
+          abasNav.hidden = false;
+          const gruposAbas = {
+            geral: ['setorResumoGeral', 'setorEstoque', 'setorCompras', 'setorFinanceiro', 'setorContasReceber', 'setorVendas', 'setorPdv', 'setorTesouraria', 'setorLucroBruto', 'setorLucroCategoria', 'setorPix'],
+            vendas: ['setorVendas', 'setorPdv', 'setorLucroBruto', 'setorLucroCategoria'],
+            financeiro: ['setorTesouraria', 'setorContasReceber', 'setorFinanceiro', 'setorPix'],
+            estoque: ['setorEstoque', 'setorCompras'],
+          };
+          const disponiveis = {
+            setorResumoGeral: Boolean(resumoCards.length),
+            setorEstoque: Boolean(data.estoque),
+            setorCompras: Boolean(data.compras),
+            setorFinanceiro: Boolean(data.financeiro),
+            setorContasReceber: Boolean(data.contasReceber),
+            setorVendas: Boolean(data.vendas),
+            setorPdv: Boolean(data.pdv),
+            setorTesouraria: Boolean(data.tesouraria),
+            setorLucroBruto: Boolean(data.lucroBruto),
+            setorLucroCategoria: Boolean(data.lucroPorCategoria),
+            setorPix: Boolean(data.pix),
+          };
+          const aplicarAba = (aba) => {
+            const alvos = new Set(gruposAbas[aba] || gruposAbas.geral);
+            for (const [id, tem] of Object.entries(disponiveis)) {
+              const sec = $(id);
+              if (sec) sec.hidden = !(tem && alvos.has(id));
+            }
+            abasNav.querySelectorAll('.dash-aba-btn').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === aba));
+          };
+          if (!abasNav.__bound) {
+            abasNav.__bound = true;
+            abasNav.addEventListener('click', (ev) => {
+              const btn = ev.target.closest('.dash-aba-btn');
+              if (btn) aplicarAba(btn.dataset.aba);
+            });
+          }
+        }
+      }
       if (status) status.textContent = '';
     } catch (e) {
       if (status) {

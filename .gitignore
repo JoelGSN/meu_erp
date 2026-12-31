@@ -1,5 +1,6 @@
-﻿node_modules/
+node_modules/
 .env
+backups/
 database/*.sqlite
 database/*.sqlite-journal
 database/*.sqlite-shm

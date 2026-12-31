@@ -48,6 +48,55 @@
   --border: var(--cor-borda);
 }
 
+.erp-toast-wrap {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+  pointer-events: none;
+}
+
+.erp-toast {
+  pointer-events: auto;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--cor-fundo-janela-secundaria);
+  color: var(--cor-texto-principal);
+  border: 1px solid var(--cor-borda);
+  border-left: 4px solid var(--cor-destaque);
+  box-shadow: 0 12px 28px var(--cor-sombra-forte);
+  font-size: 13px;
+  line-height: 1.4;
+  animation: erpToastIn 0.18s ease-out;
+}
+.erp-toast.sucesso { border-left-color: var(--cor-sucesso); }
+.erp-toast.erro { border-left-color: var(--cor-erro); }
+.erp-toast.aviso { border-left-color: var(--cor-aviso); }
+
+@keyframes erpToastIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.badge-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--cor-texto-principal);
+}
+.badge-status.sucesso { background: rgba(52, 211, 153, 0.16); color: var(--cor-sucesso); }
+.badge-status.alerta { background: rgba(251, 191, 36, 0.16); color: var(--cor-aviso); }
+.badge-status.perigo { background: rgba(248, 113, 113, 0.16); color: var(--cor-erro); }
+
 html[data-tema="claro"] {
   --cor-fundo-pagina: #f1f5f9;
   --cor-fundo-gradiente-inicio: #f8fafc;

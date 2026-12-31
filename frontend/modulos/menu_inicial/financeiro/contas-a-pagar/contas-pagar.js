@@ -1011,6 +1011,28 @@
   $('btnGerarRelatorioCP').addEventListener('click', gerarRelatorioGerencial);
   $('btnImprimirRelatorioCP').addEventListener('click', () => window.print());
   $('btnExportarRelatorioCP').addEventListener('click', exportarRelatorioCP);
+  $('btnGerarRecorrenciaCP')?.addEventListener('click', async () => {
+    const mesPadrao = new Date().toISOString().slice(0, 7);
+    const comp = window.prompt('Informe a competência (AAAA-MM) para gerar as despesas fixas recorrentes:', mesPadrao);
+    if (!comp) return;
+    const btn = $('btnGerarRecorrenciaCP');
+    btn.disabled = true;
+    try {
+      const r = await api('/api/financeiro/contas-pagar/gerar-recorrencia', {
+        method: 'POST',
+        body: JSON.stringify({ competencia: comp.trim() }),
+      });
+      const msg = `Competência ${r.competencia}: ${r.geradas} despesa(s) gerada(s)${r.jaExistentes ? ` (${r.jaExistentes} já existente(s))` : ''}.`;
+      setStatus('statusConta', msg);
+      window.erpToast?.(msg, 'sucesso');
+      await carregarContas();
+    } catch (e) {
+      setStatus('statusConta', e.message, true);
+      window.erpToast?.(e.message, 'erro');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   $('valorOriginal').addEventListener('input', () => {
     const v = Number($('valorOriginal').value || 0) - Number($('descontoConta').value || 0) + Number($('acrescimosConta').value || 0);

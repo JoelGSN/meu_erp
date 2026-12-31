@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { initDb, closeDb } from './db.js';
 import { anexarCorrelationId, tratadorErros } from './erros.js';
-import { iniciarWorkerOutbox, pararWorkerOutbox } from './outbox.js';
+import { iniciarWorkerOutbox, pararWorkerOutbox, processarOutboxPendente } from './outbox.js';
 import { registrarHandlersOutboxFinanceiro } from '../financeiro/outboxHandlers.js';
 import { limparDocumentosPendentesExclusao } from './documentos.js';
 import { BANCO_INTER_CONFIG, obterUrlLocal } from '../config/bancoInterConfig.js';
@@ -233,6 +233,19 @@ app.use('/api', (req, res, next) => {
   if (!ok) return res.status(403).json({ ok: false, error: 'Acesso negado para este modulo.' });
   return next();
 });
+
+if (process.env.VERCEL === '1') {
+  app.use('/api', (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.on('finish', () => {
+        if (res.statusCode < 400) {
+          processarOutboxPendente({ limite: 20 }).catch(() => {});
+        }
+      });
+    }
+    next();
+  });
+}
 
 app.use(criarRouterBancosPix({ caminhoUploadsBancos }));
 app.use(criarRouterCadastros());

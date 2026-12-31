@@ -13,7 +13,7 @@ import {
   listarContasPagar, obterContaPagar, criarContaPagar, editarDadosContaPagar, conferirContaPagar,
   registrarPagamento, registrarPagamentoEmLote, estornarPagamento, cancelarContaPagar,
   listarRelatorioContasPagar, exportarRelatorioContasPagarCsv, listarOrdensParaReconhecimento,
-  listarRecebimentosPendentesNF,
+  listarRecebimentosPendentesNF, gerarDespesasRecorrentesMes,
 } from '../financeiro/contasPagar.js';
 import {
   listarContasReceber, obterContaReceber, criarContaReceber,
@@ -108,6 +108,14 @@ export function criarRouterFinanceiroFiscal() {
       res.send(csv);
     } catch (e) { next(e); }
   });
+  router.post('/api/financeiro/contas-pagar/gerar-recorrencia', exigirPermissaoEspecial('financeiro.contas_pagar.criar'), async (req, res, next) => {
+    try {
+      const resultado = await gerarDespesasRecorrentesMes(req.body || {}, req.usuarioAutenticado);
+      await registrarAuditoria({ usuarioId: req.usuarioAutenticado.id, username: req.usuarioAutenticado.username, acao: 'CONTAS_PAGAR_RECORRENCIA', detalhe: `Geradas ${resultado.geradas} despesa(s) recorrente(s) para ${resultado.competencia}`, ip: ipDoReq(req) });
+      res.status(201).json({ ok: true, ...resultado });
+    } catch (e) { next(e); }
+  });
+
   router.post('/api/financeiro/contas-pagar/pagamentos-lote', exigirPermissaoEspecial('financeiro.contas_pagar.pagar'), async (req, res, next) => {
     try {
       const resultado = await registrarPagamentoEmLote(req.body || {}, req.usuarioAutenticado);

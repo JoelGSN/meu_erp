@@ -22,19 +22,40 @@
 
     <div id="statusDashboard" class="status" role="status">Carregando indicadores...</div>
 
+    <div id="dashAbasNav" class="dash-abas" hidden>
+      <button type="button" class="dash-aba-btn ativa" data-aba="geral">Visão Geral</button>
+      <button type="button" class="dash-aba-btn" data-aba="vendas">Vendas &amp; Lucro</button>
+      <button type="button" class="dash-aba-btn" data-aba="financeiro">Financeiro &amp; Caixa</button>
+      <button type="button" class="dash-aba-btn" data-aba="estoque">Estoque &amp; Compras</button>
+    </div>
+
     <div id="semDashboard" class="panel dashboard-vazio" hidden>
       <h2>Bem-vindo ao sistema</h2>
       <p class="sub" style="margin:0;">Utilize o menu lateral à esquerda para acessar os módulos liberados para o seu perfil.</p>
     </div>
 
     <div id="painelDashboard" class="dashboard-setores">
+      <section id="setorResumoGeral" class="panel dashboard-setor" hidden>
+        <div class="dashboard-setor-topo">
+          <div>
+            <h2>Resumo Executivo (Mês Atual)</h2>
+            <p class="sub">Principais números consolidados do negócio e gráficos rápidos</p>
+          </div>
+        </div>
+        <div id="kpisResumoGeral" class="dash-kpis"></div>
+        <div id="dashGraficosGrid" class="dash-graficos-grid"></div>
+      </section>
+
       <section id="setorEstoque" class="panel dashboard-setor" hidden>
         <div class="dashboard-setor-topo">
           <div>
             <h2>Estoque</h2>
             <p class="sub">Posição, rupturas e inventários</p>
           </div>
-          <a class="link-botao sec btn-atalho" href="/estoque.html">Abrir Estoque</a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btnDashGerarReposicao" type="button" class="sec btn-atalho" hidden>Gerar Solicitação do Mínimo</button>
+            <a class="link-botao sec btn-atalho" href="/estoque.html">Abrir Estoque</a>
+          </div>
         </div>
         <div id="kpisEstoque" class="dash-kpis"></div>
         <div class="table-wrap dash-tabela-wrap">
