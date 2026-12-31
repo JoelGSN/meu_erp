@@ -5,6 +5,12 @@
 */
 const CHAVE_SESSAO = 'api_banco_sessao_token';
 
+function obterDestinoPosLogin() {
+  const next = new URLSearchParams(window.location.search).get('next') || '';
+  if (/^\/[^/]/.test(next)) return next;
+  return '/menu.html';
+}
+
 function el(id) { return document.getElementById(id); }
 function setStatus(id, msg, erro) {
   const n = el(id);
@@ -30,7 +36,7 @@ async function carregarStatus() {
   try {
     const s = await api('/api/auth/status');
     if (s.sessaoValida) {
-      window.location.replace('/menu.html');
+      window.location.replace(obterDestinoPosLogin());
       return;
     }
     if (!s.cadastroPermitido) {
@@ -74,7 +80,7 @@ async function entrar() {
     const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, senha }) });
     sessionStorage.setItem(CHAVE_SESSAO, r.tokenSessao || '');
     el('loginSenha').value = '';
-    window.location.replace('/menu.html');
+    window.location.replace(obterDestinoPosLogin());
   } catch (e) {
     setStatus('statusLogin', e.message, true);
   } finally {

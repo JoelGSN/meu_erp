@@ -511,3 +511,44 @@ async function baixarBackupBanco() {
 }
 
 el('btnBaixarBackupBanco')?.addEventListener('click', baixarBackupBanco);
+
+const MODELOS_PERFIL = {
+  FINANCEIRO: [
+    'flagExtrato', 'flagRecebimento', 'flagConciliacao', 'flagValidacaoPix',
+    'permReceberVisualizar', 'permReceberCriar', 'permReceberReceber', 'permReceberEstornar', 'permReceberCancelar', 'permReceberRelatorios',
+    'permPagarVisualizar', 'permPagarCriar', 'permPagarEditar', 'permPagarPagar', 'permPagarEstornar', 'permPagarCancelar', 'permPagarConferir', 'permPagarRelatorios', 'permPagarExportar',
+    'permBancosMovVisualizar', 'permBancosMovCriar', 'permBancosTransferencia', 'permFluxoCaixaVisualizar',
+    'permDashboardFinanceiro', 'permCadastroGruposCaixa', 'permCadastroContas', 'permCadastroCentrosCusto', 'permCadastroCategoriasDespesa',
+  ],
+  VENDAS_PDV: [
+    'permVendasOrcamentoVisualizar', 'permVendasOrcamentoCriar', 'permVendasOrcamentoAprovar', 'permVendasOrcamentoReabrir', 'permVendasOrcamentoCancelar',
+    'permVendasPedidoVisualizar', 'permVendasPedidoCriar', 'permVendasPedidoConfirmar', 'permVendasPedidoFaturar', 'permVendasPedidoCancelar',
+    'permVendasPdvOperar', 'permVendasPdvEstornar', 'permVendasReservaConsultar', 'permVendasReservaCriar', 'permVendasReservaLiberar',
+    'permVendasRelatoriosVisualizar', 'permVendasRelatoriosExportar', 'permDashboardVendas', 'permCadastroClientes', 'permCadastroMargemVisualizar',
+  ],
+  PDV_CAIXA: ['permVendasPdvOperar', 'permDashboardVendas'],
+  COMPRAS_ESTOQUE: [
+    'permComprasSolicitacao', 'permComprasOrdemVisualizar', 'permComprasOrdem', 'permComprasDireta',
+    'permEstoquePosicao', 'permEstoqueHistorico', 'permEstoqueEntrada', 'permEstoqueSaida', 'permEstoqueAjuste', 'permEstoqueTransferencia',
+    'permEstoqueInventarioVisualizar', 'permEstoqueInventarioRealizar', 'permEstoqueRelatorios',
+    'permDashboardCompras', 'permDashboardEstoque', 'permCadastroProdutos', 'permCadastroFornecedores', 'permCadastroDepositos',
+    'permCadastroMotivosEstoque', 'permCadastroParametrosEstoque', 'permCadastroCategorias', 'permCadastroCondicoesPagamento',
+  ],
+  FISCAL: [
+    'permFiscalLancarNF', 'permPagarConferir', 'permCadastroTiposDocumento', 'permCadastroCentrosCusto', 'permCadastroCategoriasDespesa',
+  ],
+  LIMPAR: [],
+};
+
+document.querySelectorAll('.btn-modelo-perfil').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const chave = btn.dataset.modelo;
+    const idsMarcados = new Set(MODELOS_PERFIL[chave] || []);
+    const todosIds = new Set([...Object.values(PERMISSOES_NOVAS), 'flagExtrato', 'flagRecebimento', 'flagConciliacao', 'flagValidacaoPix', 'flagOpcoes']);
+    todosIds.forEach((id) => {
+      const cb = el(id);
+      if (cb && !cb.disabled) cb.checked = idsMarcados.has(id);
+    });
+    setStatus('statusUsuario', chave === 'LIMPAR' ? 'Permissões desmarcadas.' : `Modelo "${btn.textContent.trim()}" aplicado. Ajuste os itens desejados e salve.`);
+  });
+});

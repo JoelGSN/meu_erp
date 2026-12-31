@@ -51,6 +51,17 @@
         <input id="usuarioSenha" type="password" autocomplete="new-password" />
         <label for="usuarioSenha2">Confirmar senha</label>
         <input id="usuarioSenha2" type="password" autocomplete="new-password" />
+        <div id="modelosPerfilBox" style="margin:10px 0;padding:10px;border:1px solid var(--cor-borda);border-radius:10px;background:rgba(255,255,255,0.02);">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--cor-texto-secundario);">Modelos pré-estabelecidos (marque um perfil e ajuste abaixo se desejar):</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button type="button" class="sec btn-modelo-perfil" data-modelo="FINANCEIRO" style="width:auto;margin:0;padding:5px 10px;font-size:12px;">Financeiro</button>
+            <button type="button" class="sec btn-modelo-perfil" data-modelo="VENDAS_PDV" style="width:auto;margin:0;padding:5px 10px;font-size:12px;">Vendas &amp; PDV</button>
+            <button type="button" class="sec btn-modelo-perfil" data-modelo="PDV_CAIXA" style="width:auto;margin:0;padding:5px 10px;font-size:12px;">Operador PDV</button>
+            <button type="button" class="sec btn-modelo-perfil" data-modelo="COMPRAS_ESTOQUE" style="width:auto;margin:0;padding:5px 10px;font-size:12px;">Compras &amp; Estoque</button>
+            <button type="button" class="sec btn-modelo-perfil" data-modelo="FISCAL" style="width:auto;margin:0;padding:5px 10px;font-size:12px;">Fiscal</button>
+            <button type="button" class="sec btn-modelo-perfil" data-modelo="LIMPAR" style="width:auto;margin:0;padding:5px 10px;font-size:12px;">Limpar seleção</button>
+          </div>
+        </div>
         <fieldset class="permissoes-especiais">
           <legend>PERMISSÕES DE CONTAS A RECEBER</legend>
           <label><input type="checkbox" id="flagExtrato" style="width:auto"> Extrato Bancário</label>
@@ -180,7 +191,7 @@
         <h3 style="margin:0 0 8px">Usuários</h3>
         <div class="table-wrap" style="max-height:260px">
           <table>
-            <thead><tr><th>Usuário</th><th>Perfil</th><th>Flags</th><th>Ativo</th><th>Ação</th></tr></thead>
+            <thead><tr><th>Usuário</th><th>Perfil</th><th class="col-flags-usuario">Flags</th><th>Ativo</th><th>Ação</th></tr></thead>
             <tbody id="tabelaUsuarios"><tr><td colspan="5" style="color:var(--muted)">Carregando...</td></tr></tbody>
           </table>
         </div>

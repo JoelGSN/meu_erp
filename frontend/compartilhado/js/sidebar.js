@@ -5,7 +5,13 @@
     document.documentElement.dataset.tema = t;
     localStorage.setItem(CHAVE_TEMA, t);
     const btn = document.getElementById('btnAlternarTemaErp');
-    if (btn) btn.textContent = t === 'claro' ? 'Tema: Claro (mudar p/ Escuro)' : 'Tema: Escuro (mudar p/ Claro)';
+    if (btn) {
+      btn.title = t === 'claro' ? 'Mudar para tema escuro' : 'Mudar para tema claro';
+      btn.setAttribute('aria-pressed', t === 'claro' ? 'true' : 'false');
+      btn.innerHTML = t === 'claro'
+        ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg><span>Claro</span>'
+        : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Escuro</span>';
+    }
   }
   aplicarTemaSalvo(localStorage.getItem(CHAVE_TEMA) || 'escuro');
 
@@ -90,7 +96,7 @@
       id: 'pdv',
       titulo: 'Vendas (PDV)',
       itens: [
-        { label: 'Frente de Caixa (PDV)', href: '/vendas-pdv.html', icone: 'cart', anyPerm: ['vendas.pdv.operar'] },
+        { label: 'Frente de Caixa (PDV)', href: '/vendas-pdv.html', aliases: ['/pdv.html'], icone: 'cart', anyPerm: ['vendas.pdv.operar'] },
       ],
     },
     {
@@ -504,16 +510,21 @@
           <div style="font-size:11px;opacity:.75">${perfilUsuario}</div>
         </div>
       </div>
-      <button id="btnAlternarTemaErp" type="button" class="btn-tema-sidebar"></button>
     `;
     rodape.querySelector('.sidebar-usuario-nome').textContent = nomeUsuario;
-    const btnTema = rodape.querySelector('#btnAlternarTemaErp');
-    if (btnTema) {
-      aplicarTemaSalvo(localStorage.getItem(CHAVE_TEMA) || 'escuro');
+
+    const topbarAcoes = document.querySelector('.topbar-acoes');
+    if (topbarAcoes && !document.getElementById('btnAlternarTemaErp')) {
+      const btnTema = document.createElement('button');
+      btnTema.id = 'btnAlternarTemaErp';
+      btnTema.type = 'button';
+      btnTema.className = 'btn-tema-toggle';
       btnTema.addEventListener('click', () => {
         const atual = document.documentElement.dataset.tema === 'claro' ? 'claro' : 'escuro';
         aplicarTemaSalvo(atual === 'claro' ? 'escuro' : 'claro');
       });
+      topbarAcoes.prepend(btnTema);
+      aplicarTemaSalvo(localStorage.getItem(CHAVE_TEMA) || 'escuro');
     }
 
     aside.append(topo, nav, rodape);
@@ -655,6 +666,36 @@
 
     inserirBotaoMobile();
     inserirBreadcrumb(grupoAtivo, itemAtivo);
+
+    if (rotaAtual === '/mapa-site.html') {
+      const mapaItensPorHref = new Map();
+      for (const g of GRUPOS) {
+        const lista = Array.isArray(g.subgrupos) ? g.subgrupos.flatMap((sg) => sg.itens) : (g.itens || []);
+        for (const it of lista) {
+          mapaItensPorHref.set(it.href.toLowerCase(), it);
+          for (const al of (it.aliases || [])) mapaItensPorHref.set(al.toLowerCase(), it);
+        }
+      }
+      document.querySelectorAll('.mapa-links a[href], .guia-passos a[href]').forEach((a) => {
+        const href = (a.getAttribute('href') || '').split('?')[0].toLowerCase();
+        const item = mapaItensPorHref.get(href);
+        if (item && !temPermissaoItem(usuario, item)) {
+          if (a.closest('.mapa-links')) {
+            a.remove();
+          } else {
+            const strong = document.createElement('strong');
+            strong.textContent = a.textContent;
+            a.replaceWith(strong);
+          }
+        }
+      });
+      document.querySelectorAll('.mapa-links').forEach((box) => {
+        if (!box.querySelector('a')) {
+          const card = box.closest('.guia-card');
+          if (card) card.hidden = true;
+        }
+      });
+    }
   }
 
   window.iniciarSidebarGlobal = montarSidebar;

@@ -95,6 +95,7 @@ const paginasHtml = {
   '/vendas-orcamentos.html': 'modulos/menu_inicial/vendas/orcamentos/orcamentos.html',
   '/vendas-pedidos.html': 'modulos/menu_inicial/vendas/pedidos/pedidos.html',
   '/vendas-pdv.html': 'modulos/menu_inicial/vendas/pdv/pdv.html',
+  '/pdv.html': 'modulos/menu_inicial/vendas/pdv/pdv.html',
   '/vendas-relatorios.html': 'modulos/menu_inicial/vendas/relatorios/relatorios-vendas.html',
   '/fiscal-lancamento-nf.html': 'modulos/menu_inicial/fiscal/lancamento-nf/lancamento-nf.html',
   '/fiscal-sped.html': 'modulos/menu_inicial/fiscal/sped/sped.html',

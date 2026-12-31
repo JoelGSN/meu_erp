@@ -25,7 +25,7 @@
         <h2 id="tituloCategoria">Nova categoria</h2>
         <form id="formCategoria">
           <input id="categoriaId" type="hidden" />
-          <label for="categoriaCodigo">Código</label><input id="categoriaCodigo" value="Gerado automaticamente ao salvar" readonly />
+          <label for="categoriaCodigo">Código (opcional)</label><input id="categoriaCodigo" placeholder="Automático se vazio (ex.: 150)" />
           <label for="categoriaNome">Nome *</label><input id="categoriaNome" maxlength="120" required />
           <label for="categoriaCentroCusto">Centro de custo padrão *</label><select id="categoriaCentroCusto" required><option value="">Selecione o centro de custo...</option></select>
           <label for="categoriaDescricao">Descrição</label><textarea id="categoriaDescricao" rows="3" maxlength="500"></textarea>

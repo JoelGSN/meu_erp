@@ -23,14 +23,14 @@
   async function api(path, options = {}) {
     const token = getSessaoToken();
     if (!token) {
-      window.location.replace('/login.html');
+      window.location.replace(window.location.pathname.toLowerCase() === '/pdv.html' ? '/login.html?next=/pdv.html' : '/login.html');
       throw new Error('Sessão expirada.');
     }
     const headers = { 'Content-Type': 'application/json', 'x-session-token': token, ...(options.headers || {}) };
     const resp = await fetch(path, { ...options, headers });
     if (resp.status === 401 && !options.ignorar401) {
       try { sessionStorage.removeItem('api_banco_sessao_token'); } catch { }
-      window.location.replace('/login.html');
+      window.location.replace(window.location.pathname.toLowerCase() === '/pdv.html' ? '/login.html?next=/pdv.html' : '/login.html');
       throw new Error('Sessão expirada.');
     }
     const data = await resp.json().catch(() => ({}));

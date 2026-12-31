@@ -229,16 +229,33 @@ export async function criarCategoriaProduto(payload = {}) {
   const descricao = texto(payload.descricao, 500, 'a descrição');
   const status = normalizarStatusCategoria(payload.status);
   const cc = await validarCentroCustoCategoria(payload.centroCustoId);
+  const codigoRaw = String(payload.codigo ?? '').trim().replace(/^CAT0*/i, '');
+  let codigoManual = null;
+  if (codigoRaw && !/gerado automaticamente/i.test(codigoRaw)) {
+    const n = Number(codigoRaw);
+    if (!Number.isInteger(n) || n <= 0 || n > 99999999) {
+      throw new AppError('Código da categoria inválido. Informe um número inteiro positivo ou deixe vazio para gerar automaticamente.', 400);
+    }
+    codigoManual = n;
+  }
   const id = crypto.randomUUID();
   const agora = new Date().toISOString();
   try {
     return await withTransaction(async () => {
-      const sequencia = await run('INSERT INTO categorias_produtos_codigos (reservado_em) VALUES (?)', [agora]);
+      let codigoNum = codigoManual;
+      if (codigoNum !== null) {
+        const dupCod = await get('SELECT id FROM categorias_produtos WHERE codigo = ?', [codigoNum]);
+        if (dupCod) throw new AppError(`Já existe uma categoria com o código ${formatarCodigo('CAT', codigoNum)}.`, 409);
+        await run('INSERT OR IGNORE INTO categorias_produtos_codigos (id, reservado_em) VALUES (?, ?)', [codigoNum, agora]);
+      } else {
+        const sequencia = await run('INSERT INTO categorias_produtos_codigos (reservado_em) VALUES (?)', [agora]);
+        codigoNum = sequencia.lastID;
+      }
       await run(`INSERT INTO categorias_produtos (id, codigo, nome, nome_normalizado, descricao, centro_custo_id, status, criado_em, atualizado_em)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, sequencia.lastID, nome, normalizado, descricao, cc?.id || null, status, agora, agora]);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, codigoNum, nome, normalizado, descricao, cc?.id || null, status, agora, agora]);
       return {
         id,
-        codigo: formatarCodigo('CAT', sequencia.lastID),
+        codigo: formatarCodigo('CAT', codigoNum),
         nome,
         descricao,
         centroCustoId: cc?.id || null,

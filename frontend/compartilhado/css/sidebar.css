@@ -1,6 +1,6 @@
 :root {
-  --sidebar-largura: 280px;
-  --sidebar-largura-recolhida: 64px;
+  --sidebar-largura: 272px;
+  --sidebar-largura-recolhida: 52px;
 }
 
 body.layout-com-sidebar {
@@ -424,7 +424,7 @@ body.sidebar-recolhida .sidebar-grupo-itens {
 
 body.sidebar-recolhida .sidebar-link {
   justify-content: center;
-  padding: 10px 0;
+  padding: 7px 0;
 }
 
 body.sidebar-recolhida .sidebar-texto {
@@ -432,10 +432,32 @@ body.sidebar-recolhida .sidebar-texto {
 }
 
 body.sidebar-recolhida .sidebar-subgrupo {
-  border: none;
-  padding: 0;
-  margin-bottom: 2px;
-  background: transparent;
+  border: 1px solid rgba(90, 169, 255, 0.28);
+  border-radius: 8px;
+  padding: 3px;
+  margin-bottom: 5px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.btn-tema-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 36px;
+  padding: 6px 10px !important;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-fundo-janela-secundaria);
+  color: var(--cor-texto-principal);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-tema-toggle:hover {
+  border-color: var(--cor-destaque);
 }
 
 body.sidebar-recolhida .sidebar-subgrupo-titulo {
